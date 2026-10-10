@@ -1,0 +1,7 @@
+{
+  "date": "2026-10-10",
+  "foreground_selection_tests": 2,
+  "native_password_control_recognition": "passed: Win32 styles and UI Automation GetCurrentPropertyValueEx(IsPassword, ignoreDefault=True)",
+  "live_privacy_focus_transition": "not verified: Windows refused foreground activation of the extra test window",
+  "profile": "temporary; no personal text read"
+}

@@ -1,0 +1,125 @@
+# Manually written evaluation sentences: everyday, chat and email language with commas, compounds and
+# inflections. One sentence per line, independent of the model training corpora.
+Ich glaube, dass wir das heute noch schaffen.
+Kannst du mir bitte kurz sagen, wann du morgen Zeit hast?
+Das Treffen wurde auf nächste Woche verschoben, weil zwei Kollegen krank sind.
+Wir haben lange darüber gesprochen und sind zu keinem Ergebnis gekommen.
+Die Rechnung liegt seit drei Wochen auf meinem Schreibtisch.
+Ich weiß nicht, ob das eine gute Idee ist.
+Vielen Dank für deine schnelle Antwort.
+Am Wochenende fahren wir mit den Kindern an den See.
+Er sagte, er komme später nach.
+Wenn du willst, kann ich dir die Datei schicken.
+Das Auto muss dringend in die Werkstatt, die Bremsen quietschen.
+Obwohl es geregnet hat, war die Wanderung sehr schön.
+Meine Schwester arbeitet seit einem Jahr in einer kleinen Softwarefirma.
+Bitte schick mir die Unterlagen bis Freitag.
+Ich habe das Gefühl, dass hier etwas nicht stimmt.
+Der Zug hatte wieder einmal zwanzig Minuten Verspätung.
+Hast du die Nachricht gestern Abend noch gelesen?
+Wir sollten uns bald mal wieder treffen.
+Die Kinder spielen im Garten, während wir das Essen vorbereiten.
+Er hat sich entschuldigt, nachdem er den Fehler bemerkt hatte.
+Ich bin mir ziemlich sicher, dass der Termin am Donnerstag ist.
+Das neue Büromöbel wird erst nächsten Monat geliefert.
+Sie hat den Vertrag unterschrieben, ohne ihn richtig zu lesen.
+Falls es Probleme gibt, melde dich einfach.
+Die Sitzung dauerte länger als geplant.
+Wir müssen die Kundendaten bis zum Jahresende migrieren.
+Ich finde es schade, dass du nicht kommen kannst.
+Das Wetter soll am Sonntag besser werden.
+Kannst du das Fenster zumachen, es zieht.
+Der Hund hat den ganzen Nachmittag geschlafen.
+Wir haben die Wohnung besichtigt und sofort zugesagt.
+Es wäre gut, wenn du vorher anrufst.
+Ich habe gestern einen alten Freund aus der Schulzeit getroffen.
+Die Präsentation muss bis Montag fertig sein.
+Sobald ich mehr weiß, gebe ich Bescheid.
+Das Restaurant an der Ecke hat neue Öffnungszeiten.
+Meine Mutter backt jedes Jahr denselben Kuchen.
+Er wollte wissen, warum das Programm abstürzt.
+Die Heizung im Schlafzimmer funktioniert seit Tagen nicht.
+Ich denke, das können wir so machen.
+Wir haben uns für das günstigere Angebot entschieden.
+Der Bericht enthält einige Fehler, die wir noch korrigieren müssen.
+Bitte vergiss nicht, den Müll rauszubringen.
+Sie ist gestern nach Hamburg gefahren.
+Ich brauche noch ein paar Tage, um alles durchzugehen.
+Das Passwort muss mindestens acht Zeichen haben.
+Wir sind gespannt, wie das Spiel ausgeht.
+Er hat die Prüfung beim zweiten Versuch bestanden.
+Die Bahnverbindung nach München ist ziemlich gut.
+Ich habe vergessen, die Waschmaschine anzustellen.
+Das Konzert war ausverkauft, deshalb sind wir zu Hause geblieben.
+Kannst du mir erklären, wie das funktioniert?
+Die Nachbarn haben sich über den Lärm beschwert.
+Ich habe mich so gefreut, als ich die Nachricht bekam.
+Wir treffen uns um sieben vor dem Kino.
+Der Arzt meinte, ich solle mich schonen.
+Sie hat den Job bekommen, obwohl sie wenig Erfahrung hatte.
+Das Meeting fällt heute aus.
+Ich habe das Buch in einer Nacht durchgelesen.
+Wir fahren erst los, wenn alle da sind.
+Die Stadtverwaltung hat die Baustelle wieder freigegeben.
+Ich hoffe, dass es dir bald besser geht.
+Er kam zu spät, weil der Bus nicht gefahren ist.
+Die Kollegen aus der Buchhaltung haben heute frei.
+Wenn das so weitergeht, müssen wir umplanen.
+Das Kind hat den ganzen Tag gefragt, wann Oma kommt.
+Wir haben das Regal selbst aufgebaut.
+Ich glaube nicht, dass er das ernst gemeint hat.
+Die Firma sucht dringend neue Mitarbeiter.
+Bitte antworte möglichst bald.
+Sie hat mir versprochen, dass sie sich meldet.
+Der Kaffee ist alle, ich gehe schnell einkaufen.
+Das Handy liegt irgendwo im Wohnzimmer.
+Ich verstehe nicht, was du damit meinst.
+Wir haben die ganze Nacht durchgearbeitet.
+Er hat die Schlüssel im Auto vergessen.
+Die Ferien beginnen nächste Woche.
+Ich wollte dich fragen, ob du mitkommst.
+Das Projekt läuft besser als erwartet.
+Sie hat gesagt, dass sie den Termin verschieben muss.
+Wir warten immer noch auf die Lieferung.
+Ich habe das Gefühl, wir drehen uns im Kreis.
+Der Chef hat die Besprechung kurzfristig abgesagt.
+Wenn du magst, koche ich heute Abend.
+Die Tasche steht neben der Tür.
+Er arbeitet gerade an einem neuen Programm.
+Ich habe die Mail an alle Beteiligten weitergeleitet.
+Das Auto springt bei Kälte schlecht an.
+Wir freuen uns auf euren Besuch.
+Sie wusste nicht, wie sie reagieren sollte.
+Der Drucker im zweiten Stock ist schon wieder kaputt.
+Ich muss noch schnell die Steuererklärung fertig machen.
+Es ist wichtig, dass alle rechtzeitig informiert werden.
+Die Wohnung ist klein, aber gemütlich.
+Wir haben gestern den Vertrag verlängert.
+Ich glaube, er hat es einfach vergessen.
+Das Team hat die ganze Woche an dem Fehler gesucht.
+Sie hat sich für das Studium in Berlin entschieden.
+Der Bericht ist fertig, du kannst ihn dir ansehen.
+Ich komme heute etwas später nach Hause.
+Wir haben den Fehler gefunden und behoben.
+Er weiß noch nicht, ob er die Stelle annimmt.
+Die Software wird automatisch aktualisiert.
+Ich habe den Termin beim Zahnarzt verschoben.
+Das Kind ist gestern zum ersten Mal ohne Stützräder gefahren.
+Wir müssen die Kommasetzung im Text noch prüfen.
+Die Autokorrektur hat mir das Wort schon wieder kaputt gemacht.
+Ich schreibe dir später eine längere Nachricht.
+Das Wochenende war viel zu kurz.
+Sie meinte, das Ganze sei nicht so schlimm.
+Wir haben lange überlegt, welches Modell wir nehmen.
+Er hat sich bei der Arbeit den Finger eingeklemmt.
+Die Nachricht kam erst heute Morgen an.
+Ich denke, wir sollten das anders angehen.
+Das Ergebnis hängt davon ab, wie viele mitmachen.
+Wir haben die Tagesordnung noch einmal angepasst.
+Sie hat den ganzen Sommer in Spanien verbracht.
+Der Laptop braucht ewig, bis er hochfährt.
+Ich wollte nur kurz fragen, ob alles in Ordnung ist.
+Dennoch gibt es einige Fehler, die es zu beheben gibt.
+So testen wir das Ganze mal in der Praxis.
+Die Grafikkarte wird beim Spielen ziemlich heiß.
+Wir haben das Ganze jetzt zusammengefügt und getestet.

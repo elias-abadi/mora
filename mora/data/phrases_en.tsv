@@ -1,0 +1,200 @@
+# 14 September 2026: three keys recalibrated manually. tools/data/check_phrases.py automatically
+# updates only keys with at least 1,000 corpus occurrences, preserving conversational expressions
+# absent from news. These ordinary sequences fall just below that limit: "for instance" 0.6%, "work
+# in" 4.2%, "on my" 2.5%. Their former 0.98 confidence caused unwanted next-word cards.
+# Reviewed direct phrase continuations; not co-occurrence probabilities.
+thank	you	0.9
+thank you	for
+thanks	for	0.116
+thanks in	advance
+looking forward	to
+i look forward	to
+as soon as	possible
+as much as	possible
+as far as i	know
+as a matter of	fact
+for	example	0.02
+for instance	the	0.006
+in other	words	0.146
+in my	opinion	0.069
+in the	meantime	0.002
+by the	way	0.008
+on the other	hand
+at the same	time
+at the end of the	day
+from time to	time
+once upon a	time
+first of	all
+last but not	least
+sooner or	later
+better late than	never
+to be	honest	0.008
+to be honest	with
+please let me	know
+let me	know
+let us	know
+i would like	to
+i'd like	to
+i am looking forward	to
+i'm looking forward	to
+have a nice	day
+have a great	weekend
+good	morning	0.038
+see you	soon
+talk to you	soon
+you are	welcome	0.003
+of	course	0.012
+make sure	that	0.257
+take care	of
+it depends	on
+in order	to	0.896
+with respect	to
+according	to	0.95
+due	to	0.95
+instead	of	0.95
+in addition	to	0.656
+in front	of	0.917
+# Greetings and sign-offs. A news corpus does not contain them; the
+# confidence here is editorial and deliberately below one, so that the
+# core's display threshold has a say.
+best	regards	0.5
+kind	regards	0.8
+you're	welcome	0.5
+no	problem	0.4
+# 13 September 2026: office and chat English. This file had 59 rows versus 146 in German; reviewed
+# expressions support reliable suggestions where news lacks greetings and email formulas. Multiword
+# expressions default to 0.98; ambiguous continuations have an editorial share in column three and
+# remain subject to the display threshold.
+# Email: openings
+i hope you	are	0.5
+i hope you're	doing
+hope you're	doing	0.6
+hope you are	doing	0.6
+i hope you're doing	well
+i hope this	finds
+i hope this email	finds
+hope this email finds	you
+i am writing	to
+i'm writing	to
+just a quick	note	0.5
+just wanted to	let	0.4
+i wanted to	ask	0.3
+following up	on
+just following up	on
+as	discussed	0.01
+as we	discussed	0.5
+per our	conversation	0.6
+further to	our
+# Email: attachments and references
+please find	attached
+please find attached	the
+attached	is	0.2
+attached you	will
+you will	find	0.3
+as you can	see
+as	mentioned	0.01
+as mentioned	above	0.4
+in the attached	file	0.4
+# Email: requests and offers
+feel	free	0.08
+feel free	to
+please do not	hesitate
+please don't	hesitate
+do not	hesitate	0.2
+don't	hesitate	0.05
+hesitate	to
+please let me know if	you
+let me know if	you	0.6
+let me know if you	have
+if you have any	questions
+you have any	questions	0.7
+any questions	please	0.3
+questions please	let
+happy	to	0.3
+i am happy	to
+i'd be happy	to
+would you be	able	0.4
+are you	available	0.2
+does that work	for
+work for	you	0.5
+# Mail: Schluss
+looking forward to hearing	from
+forward to hearing from	you
+i look forward to hearing	from
+thank you in	advance
+thanks again	for
+many	thanks	0.2
+thanks a	lot
+all the	best	0.012
+have a good	weekend	0.3
+have a great	day	0.4
+enjoy your	weekend	0.5
+speak	soon	0.1
+warm	regards	0.4
+best	wishes	0.2
+# References and connections
+in	terms	0.01
+in terms	of
+with	regard	0.01
+with regard	to
+with regards	to
+in	regard	0.01
+regarding	the	0.3
+on	behalf	0.01
+on behalf	of
+in	charge	0.005
+in charge	of
+a	couple	0.01
+a couple	of	0.757
+a	lot	0.03
+a lot	of	0.738
+plenty	of	0.848
+keep in	mind
+bear in	mind
+take a	look	0.4
+have a	look	0.4
+take	care	0.1
+make	sure	0.15
+based	on	0.6
+depending	on	0.7
+as	well	0.05
+as well	as	0.849
+such	as	0.5
+rather	than	0.5
+in case	you
+just in	case
+either	way	0.2
+in any	case	0.3
+in that	case	0.4
+at	least	0.1
+at	most	0.01
+# Work and software
+pull	request	0.05
+merge	conflict	0.05
+code	review	0.08
+unit	test	0.1
+out of	office	0.05
+work in	progress	0.042
+by the end of the	day
+by the end of the	week
+end of the	day	0.4
+let's	go	0.1
+let's	take	0.05
+i'll get back	to
+get back	to	0.5
+get in	touch	0.4
+reach out	to
+# Chat
+sounds	good	0.4
+sounds	great	0.2
+no	worries	0.1
+got	it	0.2
+on my	way	0.025
+be right	back
+talk	later	0.1
+see	you	0.2
+see you	later	0.3
+what do you	think	0.5
+let me	check	0.2
+i'll	check	0.1
+never	mind	0.2

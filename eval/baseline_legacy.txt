@@ -1,0 +1,96 @@
+System: legacy baseline (historical, undated; not current mora measurements)
+
+== a  Error detection (gold list) ==
+  fixed %                                            50.476
+  unchanged %                                       47.619
+  harmful changes %                                    1.905
+    Class d1 fixed                              44/73
+    Class d2 fixed                              7/16
+    Class capitalization fixed                           0/4
+    Class joined fixed                            2/8
+    Class multiple fixed                            0/2
+    Class split fixed                            0/2
+    WRONG:  'weildas' -> 'Weildass', intended 'weil das'
+    WRONG: mir 'gefä llt' -> 'Gefäß llt', intended 'gefällt'
+   (0.2 s)
+
+== b  Protection of correct words ==
+  rare words, false corrections %                  3.125
+  common words, false corrections %                 0.000
+  correct sentences changed %                          3.252
+    'apart' -> 'Apart'
+    'fließender' -> 'Fließenoder'
+    'Burgsdorff' -> 'Burgsdorf'
+    'notfallmedizinisch' -> 'Notfallmedizinische'
+    'verzogene' -> 'verzogen'
+    'Alzbeta' -> 'Salzbeta'
+    'davonkam' -> 'Davonkaum'
+    'Drossel' -> 'Drosseln'
+    'evangelisch' -> 'evangelische'
+    'zusammenkam' -> 'Zusammenkaum'
+    'Corsage' -> 'Chorsage'
+    'Telearbeit' -> 'Teilearbeit'
+    'schwertut' -> 'Schwertust'
+    'invasiv' -> 'invasive'
+    'Willeke' -> 'Willecke'
+    'Freudental' -> 'Freudenteal'
+    'Trainergespann' -> 'Trainergespannt'
+    'anzuschmeißen' -> 'Anzugschmeißen'
+    'Himberg' -> 'Heimberg'
+    'Kiddies' -> 'Kinddies'
+    'Herzogtum' -> 'Herzogturm'
+    'gluck' -> 'Gluck'
+    'gehendes' -> 'Gehendies'
+    'Volume' -> 'Volumen'
+    'Herbeiführung' -> 'Hierbeiführung'
+    'Finnair' -> 'Finnfair'
+    'trauernden' -> 'Trauernden'
+    'Frühshoppen' -> 'Frühschoppen'
+    'schleusen' -> 'Schleusen'
+    'batteriebetriebene' -> 'Batteriebetrieben'
+    SENTENCE: 'Das Auto muss dringend in die Werkstatt, die Bremsen Quietschen.'
+    SENTENCE: 'Bitte Vergiss nicht, den Müll rauszubringen.'
+    SENTENCE: 'Ich wollte dich Fragen, ob du mitkommst.'
+    SENTENCE: 'Ich wollte nur kurz Fragen, ob alles in Ordnung ist.'
+   (12.9 s)
+
+== c  Segmentation ==
+  joined pairs split %                             0.000
+  split words with nonword parts joined %        6.000
+  split compounds joined %                        0.000
+  valid pairs incorrectly changed %                  0.200
+    MERGE dinnerkrimi in -> 'Dinnerkrim in und dann '
+    MERGE einzelausstellung in -> 'Einzelnausstellung in und dann '
+    MERGE webauftritt zu -> 'Weibauftritt zu und dann '
+    MERGE reisebus zu -> 'Reisebugs zu und dann '
+    MERGE geislingen an -> 'Geilsingen an und dann '
+    MERGE inklusiv zu -> 'inklusive zu und dann '
+   (5.3 s)
+
+== d  Latency per keystroke (core only, excluding Windows) ==
+  p50 ms                                                0.016
+  p99 ms                                                1.093
+  max ms                                                9.487
+  mean ms                                             0.059
+   (0.3 s)
+
+== e  Simulated typing session ==
+  keystrokes                                             6927
+  backspaces per 1000 keystrokes                       69.150
+  residual errors per 1000 words                           16.563
+  words fixed by system                             36
+  words damaged by system                       4
+    Baseline without assistant: backspaces per 1000      93.716
+    Baseline without assistant: residual errors per 1000 words     21.739
+    DAMAGED: intended ...'n die Werkstatt, die Bremsen quietschen.'  shown ...'n die Werkstatt, die Bremsen Quietschen.'
+    DAMAGED: intended ...'Bitte vergiss'  shown ...'Bitte Vergiss'
+    DAMAGED: intended ...'Ich wollte dich fragen,'  shown ...'Ich wollte dich Fragen,'
+    DAMAGED: intended ...'Ich wollte nur kurz fragen,'  shown ...'Ich wollte nur kurz Fragen,'
+   (0.5 s)
+
+== f  Generalization (error types outside the design) ==
+  Umlauts written as ae/oe/ue (6)                          0/6
+  Repeated word (3)                                 0/3
+  Hand shifted by one key (3)                  0/3
+  Phonetic (6)                                   2/6
+   (0.0 s)

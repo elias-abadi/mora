@@ -1,0 +1,118 @@
+{
+  "checks": [
+    {
+      "budget": 2000.0,
+      "name": "warm_start",
+      "passed": true,
+      "unit": "ms",
+      "value": 1090.325
+    },
+    {
+      "budget": 500.0,
+      "name": "core_working_set",
+      "passed": true,
+      "unit": "MB",
+      "value": 488.448
+    },
+    {
+      "budget": 2.0,
+      "name": "decoder_p50",
+      "passed": true,
+      "unit": "ms",
+      "value": 1.59
+    },
+    {
+      "budget": 10.0,
+      "name": "decoder_p99",
+      "passed": true,
+      "unit": "ms",
+      "value": 8.444
+    },
+    {
+      "budget": 150.0,
+      "name": "ui_settings",
+      "passed": true,
+      "unit": "ms",
+      "value": 59.773
+    },
+    {
+      "budget": 100.0,
+      "name": "ui_calc",
+      "passed": true,
+      "unit": "ms",
+      "value": 46.827
+    },
+    {
+      "budget": 20.0,
+      "name": "ui_activity_1000",
+      "passed": true,
+      "unit": "ms",
+      "value": 6.31
+    }
+  ],
+  "engine": {
+    "languages": [
+      "de",
+      "en"
+    ],
+    "load_ms": {
+      "de": 618.144,
+      "en": 472.153
+    },
+    "total_ms": 1090.325,
+    "word_forms": {
+      "de": 244845,
+      "en": 148551
+    },
+    "working_set_mb": 488.448
+  },
+  "latency": {
+    "between_run_stdev_ms": 0.096,
+    "p50_median_ms": 1.59,
+    "p99_max_ms": 8.604,
+    "p99_median_ms": 8.444,
+    "p99_min_ms": 8.431,
+    "runs": 3,
+    "samples": [
+      {
+        "max ms": 119.8869999989256,
+        "mean ms": 2.003299313545619,
+        "p50 ms": 1.5848000002733897,
+        "p99 ms": 8.44419999884849,
+        "p99 range ms": 0.4070000013598474
+      },
+      {
+        "max ms": 125.82450000081735,
+        "mean ms": 2.046768079627265,
+        "p50 ms": 1.6039000001910608,
+        "p99 ms": 8.604000000559608,
+        "p99 range ms": 0.14929999997548293
+      },
+      {
+        "max ms": 120.87400000018533,
+        "mean ms": 2.0176984897817998,
+        "p50 ms": 1.5901000006124377,
+        "p99 ms": 8.431199999904493,
+        "p99 range ms": 0.34269999923708383
+      }
+    ],
+    "within_run_spread_max_ms": 0.407
+  },
+  "live_app": null,
+  "passed": true,
+  "ui": {
+    "activity_1000_frames_ms": 6.31,
+    "calc_median_ms": 46.827,
+    "settings_median_ms": 59.773
+  },
+  "environment": {
+    "date": "2026-10-10",
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "processor": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+    "command": "python tools/performance_audit.py --latency-runs 3 --skip-live-app --json",
+    "profile": "temporary empty profile",
+    "legacy_app": "stopped",
+    "notes": "Warm snapshots; full application memory measured separately. No concurrent build or test run."
+  }
+}

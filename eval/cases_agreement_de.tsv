@@ -1,0 +1,25 @@
+# Noun-phrase agreement regression, 11 September 2026: "einigen großen fortschr" -> "Fortschritte".
+# Typed prefix<TAB>Expected suggestion (or !form = forbidden suggestion)<TAB>Tag
+aber ich sehe auf jeden Fall einigen großen fortschr	!Fortschritte	meldung
+ich sehe einen großen Fortschr	Fortschritt	akk-sg
+das ist ein großer Fortschr	Fortschritt	nom-sg
+mit einem großen Fortschr	Fortschritt	dat-sg
+wir haben große Fortschr	Fortschritte	pl
+wir haben viele Fortschr	Fortschritte	pl
+mit großen Fortschr	!Fortschritte	dat-pl
+trotz des Fortschr	!Fortschritte	gen-sg
+ich habe einen Beri	!Berichte	akk-sg
+ich habe alle Beri	!Bericht	pl
+in den letzten Tag	!Tage	dat-pl
+an einem Ta	!Tage	dat-sg
+ich habe einen Termi	!Termine	akk-sg
+wir haben zwei Termi	!Termin	pl
+das war ein gutes Jah	!Jahre	nom-sg
+in den nächsten Jah	!Jahre	dat-pl
+ich habe einen Vorschl	!Vorschläge	akk-sg
+wir haben mehrere Vorschl	Vorschläge	pl
+das ist ein Probl	!Probleme	nom-sg
+wir haben keine Probl	!Problem	pl
+im Grunde	!Gründe	idiom
+ich gehe nach Hau	Hause	idiom
+im Lau	!Läufe	idiom

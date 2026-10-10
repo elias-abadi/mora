@@ -1,0 +1,17 @@
+# User shorthands: short=target text, one per line. Initial casing is inherited.
+# Typos, spaces, commas and casing are handled probabilistically by core.py.
+# This file contains explicit abbreviations and fixed replacements, applied without validation.
+
+[de]
+bvzw=bzw.
+zb=z. B.
+jedenfall=jeden Fall
+aufjedenfall=auf jeden Fall
+dejenfall=jeden Fall
+abund=ab und
+mfg=Mit freundlichen Grüßen
+vg=Viele Grüße
+
+[en]
+thx=thanks
+pls=please

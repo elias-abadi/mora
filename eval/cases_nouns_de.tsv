@@ -1,0 +1,19 @@
+# Targeted noun regressions; cases_de.tsv remains the original comparison.
+# Grammar without the spell checker. Windows already capitalizes "und kleinschreibung"; this
+# protection case isolates grammar.
+# typed<TAB>expected<TAB>class
+hast du den bericht schon	hast du den Bericht schon	gross
+hast du den termin schon	hast du den Termin schon	gross
+den bericht habe ich	den Bericht habe ich	gross
+der bericht ist fertig	der Bericht ist fertig	gross
+hast du die rechnung schon	hast du die Rechnung schon	gross
+hast du den neuen bericht schon	hast du den neuen Bericht schon	gross
+hast du den wichtigen termin schon	hast du den wichtigen Termin schon	gross
+das schreiben fällt mir schwer	das Schreiben fällt mir schwer	gross
+wir Fragen ihn morgen	wir fragen ihn morgen	gross
+das ist gut	das ist gut	gross_schutz
+das können wir so machen	das können wir so machen	gross_schutz
+das machen wir morgen	das machen wir morgen	gross_schutz
+und kleinschreibung ist wichtig	und kleinschreibung ist wichtig	gross_schutz
+der Mann, den ich sah	der Mann, den ich sah	gross_schutz
+ich weiß, dass du den neuen Bericht liest	ich weiß, dass du den neuen Bericht liest	gross_schutz

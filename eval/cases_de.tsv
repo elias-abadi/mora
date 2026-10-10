@@ -1,0 +1,182 @@
+# Cases from use: typed<TAB>expected<TAB>historical class.
+# Classes: comma conjunction/protection (komma_konj, komma_schutz), typo (tippfehler), compound
+# (kompositum), umlaut, case/protection (gross, gross_schutz), abbreviation (abkuerzung), sentence
+# start (satzanfang), spacing/protection (abstand, abstand_schutz), joined words (kleb).
+Es gefällt mir es macht seinen Job	Es gefällt mir, es macht seinen Job	komma_konj
+seinen Job dennoch würde ich testen	seinen Job, dennoch würde ich testen	komma_konj
+ich würde gerne mal testen ob er das kann	ich würde gerne mal testen, ob er das kann	komma_konj
+leider nicht so wirklich aber mal schauen	leider nicht so wirklich, aber mal schauen	komma_konj
+ich komme nicht weil ich krank bin	ich komme nicht, weil ich krank bin	komma_konj
+er sagte dass er kommt	er sagte, dass er kommt	komma_konj
+ich weiß nicht wann er kommt	ich weiß nicht, wann er kommt	komma_konj
+es regnet dennoch gehen wir raus	es regnet, dennoch gehen wir raus	komma_konj
+sie ist müde trotzdem arbeitet sie	sie ist müde, trotzdem arbeitet sie	komma_konj
+ich bleibe denn es regnet	ich bleibe, denn es regnet	komma_konj
+nicht heute sondern morgen	nicht heute, sondern morgen	komma_konj
+sag mir ob du kommst	sag mir, ob du kommst	komma_konj
+das ist der Fehler den wir suchen	das ist der Fehler, den wir suchen	komma_konj
+ich hoffe dass es jetzt geht	ich hoffe, dass es jetzt geht	komma_konj
+wir warten bis du fertig bist	wir warten, bis du fertig bist	komma_konj
+ich und du gehen zusammen	ich und du gehen zusammen	komma_schutz
+er ist so schnell wie du	er ist so schnell wie du	komma_schutz
+das ist besser als du denkst	das ist besser als du denkst	komma_schutz
+das Buch und der Stift liegen da	das Buch und der Stift liegen da	komma_schutz
+wir haben Brot und Milch gekauft	wir haben Brot und Milch gekauft	komma_schutz
+sie kommt am Montag oder Dienstag	sie kommt am Montag oder Dienstag	komma_schutz
+ich würde gerene mal testen	ich würde gerne mal testen	tippfehler
+das ist nciht so wirkluch gut	das ist nicht so wirklich gut	tippfehler
+wir müssen das behebn	wir müssen das beheben	tippfehler
+das war ein grosser Fehelr	das war ein großer Fehler	tippfehler
+ich habe es imemr wieder versucht	ich habe es immer wieder versucht	tippfehler
+kannst du das nochmal erklaeren	kannst du das nochmal erklären	umlaut
+ich habe fuenf Aepfel gekauft	ich habe fünf Äpfel gekauft	umlaut
+das ist wirklich schoen	das ist wirklich schön	umlaut
+ob er auch komma setzungen hinbekommt	ob er auch Kommasetzungen hinbekommt	kompositum
+wir brauchen eine tastatur belegung	wir brauchen eine Tastaturbelegung	kompositum
+das ist ein haus tuer schluessel	das ist ein Haustürschlüssel	kompositum
+wir haben es zusammengefügt	wir haben es zusammengefügt	komma_schutz
+das Auto ist neu es fährt gut	das Auto ist neu, es fährt gut	komma_konj
+ich habe ihn gesehen er war müde	ich habe ihn gesehen, er war müde	komma_konj
+sie hat mir gesagt sie kommt	sie hat mir gesagt, sie kommt	komma_konj
+das ist aber schön	das ist aber schön	komma_schutz
+ich weiß aber nicht wie	ich weiß aber nicht, wie	komma_konj
+Machen wir im Standardmodus auch dass er direkt gross und Kleinschreibung anpasst je nachdem ob Verb oder Nomen	Machen wir im Standardmodus auch, dass er direkt groß und Kleinschreibung anpasst, je nachdem, ob Verb oder Nomen	komma_schutz
+es kommt darauf an je nachdem wie viel Zeit bleibt	es kommt darauf an, je nachdem, wie viel Zeit bleibt	komma_schutz
+wir entscheiden das je nachdem ob es klappt	wir entscheiden das, je nachdem, ob es klappt	komma_schutz
+Hier bei dem satz muss er auch aufpassen dass er nicht zu viele Kommas setzt das siehst du hier bei der Eingabe	Hier bei dem Satz muss er auch aufpassen, dass er nicht zu viele Kommas setzt, das siehst du hier bei der Eingabe	komma_konj
+vorallem ist das wichtig	vor allem ist das wichtig	kleb
+das ist vorallem ein Problem	das ist vor allem ein Problem	kleb
+ich komme aufjedenfall mit	ich komme auf jeden Fall mit	kleb
+das schreiben faellt mir schwer	das Schreiben fällt mir schwer	gross
+wir Fragen ihn morgen	wir fragen ihn morgen	gross
+beim laufen habe ich mir wehgetan	beim Laufen habe ich mir wehgetan	gross
+du kannst mich gerne Fragen	du kannst mich gerne fragen	gross
+Hallo,wie geht es dir	Hallo, wie geht es dir	abstand
+Das ist gut.das war schoen	Das ist gut. Das war schön	abstand
+Wirklich?ja klar	Wirklich? Ja klar	abstand
+Super!das freut mich	Super! Das freut mich	abstand
+ich schreibe dir spaeter;heute geht es nicht	ich schreibe dir später; heute geht es nicht	abstand
+Wir treffen uns um 3,5 Stunden	Wir treffen uns um 3,5 Stunden	abstand_schutz
+Der Preis ist 1.000 Euro	Der Preis ist 1.000 Euro	abstand_schutz
+Schau auf www.beispiel.de nach	Schau auf www.beispiel.de nach	abstand_schutz
+Um 14:30 Uhr treffen wir uns	Um 14:30 Uhr treffen wir uns	abstand_schutz
+Die Datei heisst bericht.txt bitte	Die Datei heißt bericht.txt bitte	abstand_schutz
+Ich komme z.B. morgen	Ich komme z.B. morgen	abstand_schutz
+schreib mir an test@beispiel.de danke	schreib mir an test@beispiel.de danke	abstand_schutz
+das war gut. das machen wir wieder	das war gut. Das machen wir wieder	satzanfang
+kommst du mit? ich warte	kommst du mit? Ich warte	satzanfang
+super! das freut mich	super! Das freut mich	satzanfang
+wir sehen uns bzw. wir telefonieren	wir sehen uns bzw. wir telefonieren	satzanfang
+# 6 September 2026: reports of missing capitals, incorrect capitalization of "wie", and capitals after
+# usw./etc.
+der aktuelle stand ist gut	der aktuelle Stand ist gut	gross
+das ist mein gutes recht	das ist mein gutes Recht	gross
+wir haben einen guten grund	wir haben einen guten Grund	gross
+in diesem fall ist es anders	in diesem Fall ist es anders	gross
+der weg ist das ziel	der Weg ist das Ziel	gross
+um fehler schnell zu erkennen	um Fehler schnell zu erkennen	gross
+wir brauchen viele tests	wir brauchen viele Tests	gross
+das neue haus ist schön	das neue Haus ist schön	gross
+mit dem alten auto fahren	mit dem alten Auto fahren	gross
+die schnelle antwort kam	die schnelle Antwort kam	gross
+ich schicke dir den bericht morgen	ich schicke dir den Bericht morgen	gross
+wir treffen uns am montag	wir treffen uns am Montag	gross
+das ergebnis der arbeit	das Ergebnis der Arbeit	gross
+er hat den termin verschoben	er hat den Termin verschoben	gross
+die frage ist berechtigt	die Frage ist berechtigt	gross
+ein teil der lösung	ein Teil der Lösung	gross
+das hat keinen sinn	das hat keinen Sinn	gross
+vielen dank für die hilfe	vielen Dank für die Hilfe	gross
+am ende des tages	am Ende des Tages	gross
+der punkt ist wichtig	der Punkt ist wichtig	gross
+wir entscheiden das je nachdem ob es klappt	wir entscheiden das, je nachdem, ob es klappt	gross_schutz
+das hier ist gut	das hier ist gut	gross_schutz
+die meisten kommen morgen	die meisten kommen morgen	gross_schutz
+am besten machen wir es so	am besten machen wir es so	gross_schutz
+die anderen laufen weg	die anderen laufen weg	gross_schutz
+die letzten wissen es	die letzten wissen es	gross_schutz
+er will das nicht machen	er will das nicht machen	gross_schutz
+wir müssen viel lernen	wir müssen viel lernen	gross_schutz
+das ist gut so	das ist gut so	gross_schutz
+ich kann dich gerne fragen	ich kann dich gerne fragen	gross_schutz
+das eine oder das andere	das eine oder das andere	gross_schutz
+er ist der erste	er ist der erste	gross_schutz
+das war nur so dahin gesagt	das war nur so dahin gesagt	gross_schutz
+sie hat ihn ganz sicher gesehen	sie hat ihn ganz sicher gesehen	gross_schutz
+wir haben Äpfel, Birnen usw. das ist alles	wir haben Äpfel, Birnen usw. das ist alles	abkuerzung
+wir haben Äpfel, Birnen etc. das ist alles	wir haben Äpfel, Birnen etc. das ist alles	abkuerzung
+es gibt Äpfel, Kirschen usf. alles da	es gibt Äpfel, Kirschen usf. alles da	abkuerzung
+wir brauchen mind. drei Tests	wir brauchen mind. drei Tests	abkuerzung
+das ist z.B. der Fall	das ist z.B. der Fall	abkuerzung
+wir brauchen u.a. mehr Tests	wir brauchen u.a. mehr Tests	abkuerzung
+das gilt bzw. das galt	das gilt bzw. das galt	abkuerzung
+es kostet ca. zehn Euro	es kostet ca. zehn Euro	abkuerzung
+er kommt ggf. später	er kommt ggf. später	abkuerzung
+das ist inkl. aller Kosten	das ist inkl. aller Kosten	abkuerzung
+wir sehen uns evtl. morgen	wir sehen uns evtl. morgen	abkuerzung
+das ist i.d.R. so	das ist i.d.R. so	abkuerzung
+das ist o.ä. gemeint	das ist o.ä. gemeint	abkuerzung
+die Nr. drei ist dran	die Nr. drei ist dran	abkuerzung
+das ist d.h. so gemeint	das ist d.h. so gemeint	abkuerzung
+vgl. dazu die Tabelle	vgl. dazu die Tabelle	abkuerzung
+siehe Abb. drei	siehe Abb. drei	abkuerzung
+wir treffen H. Meier	wir treffen H. Meier	abkuerzung
+das gilt z. B. hier	das gilt z. B. hier	abkuerzung
+wir sind in D. angekommen	wir sind in D. angekommen	abkuerzung
+Punkt b. folgt gleich	Punkt b. folgt gleich	abkuerzung
+wir gehen ins Kino. das ist gut	wir gehen ins Kino. Das ist gut	satzanfang
+er kommt nicht! das ist schade	er kommt nicht! Das ist schade	satzanfang
+kommst du mit? wir gehen jetzt	kommst du mit? Wir gehen jetzt	satzanfang
+es regnet. wir bleiben hier	es regnet. Wir bleiben hier	satzanfang
+das war es. bis morgen dann	das war es. Bis morgen dann	satzanfang
+ich bin fertig. und du	ich bin fertig. Und du	satzanfang
+viele wissen es nicht	viele wissen es nicht	gross_schutz
+einige kommen später	einige kommen später	gross_schutz
+mehrere haben gefragt	mehrere haben gefragt	gross_schutz
+wenige sagen etwas dazu	wenige sagen etwas dazu	gross_schutz
+viel besser geht es nicht	viel besser geht es nicht	gross_schutz
+Ich denke das ist so. das war es	Ich denke, das ist so. Das war es	satzanfang
+Wir treffen uns So. das passt	Wir treffen uns So. das passt	abkuerzung
+Ich brauche noch ein paar Tage, um alles durchzugehen	Ich brauche noch ein paar Tage, um alles durchzugehen	gross_schutz
+Ich glaube nicht, dass er das ernst gemeint hat	Ich glaube nicht, dass er das ernst gemeint hat	gross_schutz
+# 8 September 2026: reports of missed spelling and casing corrections, including the reported
+# sentences themselves.
+Ich glaube du musst das machen	Ich glaube, du musst das machen	komma_konj
+ich denke er kommt heute noch	ich denke, er kommt heute noch	komma_konj
+sie meint es ist zu spaet	sie meint, es ist zu spät	komma_konj
+Schau dir den letzten Satz an was da steht	Schau dir den letzten Satz an, was da steht	komma_konj
+schau dir das an wie das geht	schau dir das an, wie das geht	komma_konj
+Ich glaube dir das nicht	Ich glaube dir das nicht	komma_schutz
+Ich finde das gut so	Ich finde das gut so	komma_schutz
+ich denke sehr oft daran	ich denke sehr oft daran	komma_schutz
+das denke ich auch	das denke ich auch	komma_schutz
+beim englischen wird das anders	beim Englischen wird das anders	gross
+das steht auf englisch da	das steht auf Englisch da	gross
+sein englisch ist wirklich gut	sein Englisch ist wirklich gut	gross
+von deutsch nach englisch ist das leicht	von Deutsch nach Englisch ist das leicht	gross
+sei es bei deutsch oder englisch	sei es bei Deutsch oder Englisch	gross
+im englischen Text steht das anders	im englischen Text steht das anders	gross_schutz
+am besten machen wir das so	am besten machen wir das so	gross_schutz
+das ist im ganzen Haus so	das ist im ganzen Haus so	gross_schutz
+im letzten Jahr war das anders	im letzten Jahr war das anders	gross_schutz
+ich habe zu schnell getiptp	ich habe zu schnell getippt	tippfehler
+chatgpt hat eine neue Oberflaeche	chatgpt hat eine neue Oberfläche	gross_schutz
+# 17 September 2026: "ansonsten" was capitalized unexpectedly; the corpus capital occurred only at
+# sentence start.
+ich mache das ansonsten selbst	ich mache das ansonsten selbst	gross_schutz
+das ist allerdings noch offen	das ist allerdings noch offen	gross_schutz
+wir haben das trotzdem gemacht	wir haben das trotzdem gemacht	gross_schutz
+das ist beispielsweise ein Problem	das ist beispielsweise ein Problem	gross_schutz
+er hat das zudem noch geprüft	er hat das zudem noch geprüft	gross_schutz
+einige kommen später	einige kommen später	gross_schutz
+viele arbeiten daran	viele arbeiten daran	gross_schutz
+alle warten auf dich	alle warten auf dich	gross_schutz
+# 26 September 2026: a word after an article was capitalized although it was a verb, "die sehen es
+# anders". Here "die" is a demonstrative pronoun.
+aber die sehen es anders	aber die sehen es anders	gross_schutz
+die wissen das schon	die wissen das schon	gross_schutz
+die kommen gleich	die kommen gleich	gross_schutz
+ich finde die sehen gut aus	ich finde die sehen gut aus	gross_schutz
+die fragen immer nach	die fragen immer nach	gross_schutz
+das essen war gut	das Essen war gut	gross
+die fragen sind schwer	die Fragen sind schwer	gross

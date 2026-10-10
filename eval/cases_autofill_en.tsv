@@ -1,0 +1,34 @@
+# 14 September 2026: five keys now expect silence ("-"). Fixed phrases defaulted to 0.98 when column
+# three was absent. The decoder corpus instead gives: "by the" -> way 0.8% (16,187 key occurrences),
+# "to be" -> honest 0.8% (27,819), "you are" -> welcome 0.3% (2,538), "in other" -> words 14.6%
+# (1,605). A card after "by the" is wrong in roughly 99 of 100 cases. These cases now protect against
+# that unwanted display.
+# Typed prefix<TAB>Expected suggestion<TAB>Tag
+thank 	you	phrase
+thank you 	for	phrase
+thanks in 	advance	phrase
+best reg	regards	phrase
+kind 	regards	phrase
+looking forward 	to	phrase
+as soon as 	possible	phrase
+in other 	-	phrase
+by the 	-	phrase
+on the other 	hand	phrase
+at the same 	time	phrase
+first of 	all	phrase
+please let me 	know	phrase
+i would like 	to	phrase
+have a nice 	day	phrase
+of cou	course	phrase
+in order 	to	phrase
+to be 	-	phrase
+you are 	-	phrase
+see you 	soon	phrase
+I will send the docu	document	word
+please check the attach	attachment	word
+we need a soluti	solution	word
+the meet	meeting	word
+I have a quest	question	word
+let me know your availab	availability	word
+the deadl	deadline	word
+please confir	confirm	word

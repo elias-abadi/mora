@@ -1,0 +1,52 @@
+# Handwritten evaluation sentences, 2026-09-06. Chat and email, US English.
+# One sentence per line. Never use these sentences for training or tuning.
+Could you leave the spare charger on my desk before you go?
+I don't think the delivery will arrive before lunch.
+The folder has lost its label, but the files are still there.
+It's getting late, so let's finish the remaining slides tomorrow.
+Thanks for checking the figures while I was away.
+If the link doesn't work, I'll send you a fresh copy.
+Can we move our call to Thursday afternoon?
+I've put the receipt in the blue envelope by the printer.
+We haven't heard back from the landlord yet.
+Please let me know whether the new time suits you.
+The train was packed this morning, and I had to stand the whole way.
+You can borrow my bike if you bring it back tonight.
+I'm sorry, but I can't find the attachment in your last message.
+Would you mind adding the room number to the invitation?
+That sounds good to me.
+When you get home, could you check the freezer door?
+The team has changed its plan for the afternoon.
+It's been a busy week for everyone here.
+We need bread and coffee before the guests arrive.
+I thought you were bringing the tickets.
+No, I haven't booked a table yet.
+The smaller box belongs on the top shelf.
+I'll pick you up outside the library at six.
+Do you want the notes now or after the meeting?
+Please reply by Friday so we can confirm the order.
+She said that the invoice had already been paid.
+I'm not sure why the screen keeps going dark.
+Let's keep the old version until the client approves this one.
+My headphones stopped working halfway through the call.
+Hi Nora, thanks for sending the updated schedule.
+The shop closes earlier than I expected.
+We can talk while the children finish their breakfast.
+After you save the draft, please close the shared document.
+There are two mugs in the sink and another on the balcony.
+Don't worry about the missing page.
+The package should arrive on Tuesday or Wednesday.
+I found your scarf under the passenger seat.
+Could you check that both names are spelled correctly?
+Yes, that's the address I used last time.
+The app remembers its settings after a restart.
+We'll need a little more time to review your proposal.
+I liked the first design, but the second one is easier to read.
+Please bring a notebook rather than a laptop.
+Are you still waiting for the repair shop to call?
+Once the paint is dry, we can move the chairs back inside.
+The meeting starts at 9:30 in room 204.
+I paid $12.50 for the replacement cable.
+You can reach me at alex@example.org during the week.
+The file is called budget.csv on the shared drive.
+Looks fine. Could you send it to the rest of the group?

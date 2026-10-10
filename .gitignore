@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.build-venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Build output
+build/
+dist/
+release-output/
+.sandbox-results/
+
+# Generated at runtime or from local corpora
+cache/
+corpus/
+eval/spellcache/
+eval/results/
+
+# Personal data (normally under %LOCALAPPDATA%\mora, never in the repo)
+settings.json
+snippets.json
+ui_state.json
+personal_*.json
+learned_*.json
+ai-key.bin
+*.log
+*.log.[0-9]
+mora-status.json
+startup-error.log
+
+# Editors
+.vscode/
+.idea/

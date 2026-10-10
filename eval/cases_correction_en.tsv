@@ -1,0 +1,92 @@
+# Input	Expected	Tag
+i think we can go.	I think we can go.	pronoun
+i'm ready now.	I'm ready now.	pronoun
+i've done that already.	I've done that already.	pronoun
+i'll call you later.	I'll call you later.	pronoun
+i'd like a coffee.	I'd like a coffee.	pronoun
+he said i was right.	he said I was right.	pronoun
+when i arrive i will call.	when I arrive, I will call.	pronoun
+yes i can do that.	yes, I can do that.	pronoun
+If you are ready we can go.	If you are ready, we can go.	comma
+he was tired so he went home.	he was tired, so he went home.	comma
+I like tea but she likes coffee.	I like tea, but she likes coffee.	comma
+Because it was raining we stayed home.	Because it was raining, we stayed home.	comma
+When the meeting ends we can talk.	When the meeting ends, we can talk.	comma
+Although it is late I will finish this.	Although it is late, I will finish this.	comma
+After we eat we can go out.	After we eat, we can go out.	comma
+While I was working she called.	While I was working, she called.	comma
+If you need help just ask.	If you need help, just ask.	comma
+Since you are here let us start.	Since you are here, let us start.	comma
+we need bread milk and butter.	we need bread, milk and butter.	list
+the flag is red white and blue.	the flag is red, white and blue.	list
+we meet on monday tuesday and friday.	we meet on Monday, Tuesday and Friday.	list
+I recieved your message.	I received your message.	typo
+That is definately correct.	That is definitely correct.	typo
+Please send me teh file.	Please send me the file.	typo
+I will chekc it tomorrow.	I will check it tomorrow.	typo
+This is a seperate issue.	This is a separate issue.	typo
+It occured last week.	It occurred last week.	typo
+Thank you for your responce.	Thank you for your response.	typo
+I have a quesiton for you.	I have a question for you.	typo
+Let me knwo what you think.	Let me know what you think.	typo
+The meetign starts at ten.	The meeting starts at ten.	typo
+I am availabe tomorrow.	I am available tomorrow.	typo
+That is not neccessary.	That is not necessary.	typo
+It happend yesterday.	It happened yesterday.	typo
+I dont know the answer.	I don't know the answer.	apostrophe
+It doesnt work here.	It doesn't work here.	apostrophe
+Thats not what I meant.	That's not what I meant.	apostrophe
+We cant do that today.	We can't do that today.	apostrophe
+Im on my way.	I'm on my way.	apostrophe
+Ive already sent it.	I've already sent it.	apostrophe
+Youre absolutely right.	You're absolutely right.	apostrophe
+Its been a long day.	It's been a long day.	apostrophe
+He dosent understand.	He doesn't understand.	typo
+I recieve emails daily.	I receive emails daily.	typo
+we go tomorrow.	we go tomorrow.	schutz
+she go to work.	she goes to work.	agreement
+he have a car.	he has a car.	agreement
+they was here.	they were here.	agreement
+I is ready.	I am ready.	agreement
+we is late.	we are late.	agreement
+it were broken.	it was broken.	agreement
+If I were you I would wait.	If I were you, I would wait.	comma
+I think OpenAi is good.	I think OpenAI is good.	brand
+we use openai every day.	we use OpenAI every day.	brand
+I watch Youtube every day.	I watch YouTube every day.	brand
+# 16 September 2026: English commas in conversation and office writing: introductory expressions,
+# coordinated independent clauses, nonrestrictive relatives, direct address, parentheticals and lists.
+However we should wait for the numbers.	However, we should wait for the numbers.	comma
+Therefore I will send it again tomorrow.	Therefore, I will send it again tomorrow.	comma
+Unfortunately the server was down all morning.	Unfortunately, the server was down all morning.	comma
+Meanwhile I will look at the other tickets.	Meanwhile, I will look at the other tickets.	comma
+Actually I think we should ask the client first.	Actually, I think we should ask the client first.	comma
+Before we start can you share your screen.	Before we start, can you share your screen.	comma
+Once the build is green we can deploy.	Once the build is green, we can deploy.	comma
+Unless something changes we meet at nine.	Unless something changes, we meet at nine.	comma
+As soon as I know more I will write.	As soon as I know more, I will write.	comma
+I finished the draft and she reviewed it.	I finished the draft, and she reviewed it.	comma
+We can ship today or we can wait for Monday.	We can ship today, or we can wait for Monday.	comma
+He asked for the file but I had already sent it.	He asked for the file, but I had already sent it.	comma
+The call went well so we signed the contract.	The call went well, so we signed the contract.	comma
+# Restrictive relatives remain excluded: "a small change which makes it easy" admits readings with or
+# without a comma. Tested relative clauses comment on the whole preceding sentence.
+The build passed which means we can deploy today.	The build passed, which means we can deploy today.	comma
+She left early which explains the missing notes.	She left early, which explains the missing notes.	comma
+# 16 September 2026: contractions after reports about cant. Previously missed cases include
+# demonstratives that can also be subjects (that, this), and ill, which is also an adjective.
+that cant be right.	that can't be right.	contraction
+this cant work.	this can't work.	contraction
+that wont work.	that won't work.	contraction
+this wont take long.	this won't take long.	contraction
+it cant hurt to ask.	it can't hurt to ask.	contraction
+cant make it today.	can't make it today.	contraction
+wont be there before six.	won't be there before six.	contraction
+i cant really go.	I can't really go.	contraction
+we cant just wait.	we can't just wait.	contraction
+sorry cant help.	sorry can't help.	contraction
+Ill call you.	I'll call you.	contraction
+Ill be there at five.	I'll be there at five.	contraction
+ill send it later.	I'll send it later.	contraction
+Ill never forget that.	I'll never forget that.	contraction
+and Ill let you know.	and I'll let you know.	contraction

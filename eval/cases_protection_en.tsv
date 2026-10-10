@@ -1,0 +1,141 @@
+# Text	Tag
+I will send the report tomorrow.	sentence
+Thank you for your quick reply.	phrase
+Please let me know if you need anything.	phrase
+The meeting starts at ten.	sentence
+We can discuss this later.	sentence
+She works in the marketing team.	sentence
+He has already left the office.	sentence
+They are working on the new release.	sentence
+It is a good idea.	sentence
+I would like to schedule a call.	phrase
+Looking forward to hearing from you.	phrase
+Best regards	phrase
+Kind regards and have a nice day	phrase
+Let us know if that works for you.	phrase
+I have attached the document.	sentence
+The file is in the shared folder.	sentence
+Could you review this by Friday?	question
+What do you think about the plan?	question
+When are you available?	question
+Where should we meet?	question
+Who is responsible for this?	question
+How does that sound to you?	question
+Why did the build fail?	question
+I like tea and coffee.	nocomma
+We work and learn.	nocomma
+He reads and writes well.	nocomma
+The house on the hill is old.	nocomma
+The man with the hat is here.	nocomma
+I went to Berlin and Munich.	nocomma
+There is bread and butter.	nocomma
+The big red car is parked outside.	nocomma
+A very nice day today.	nocomma
+We can go if you want.	nocomma
+I will call you when I arrive.	nocomma
+She stayed home because it was raining.	nocomma
+Let me know before you leave.	nocomma
+He works harder than I do.	nocomma
+It is as good as it gets.	nocomma
+The server restarted successfully.	tech
+The database backup completed.	tech
+Please review the pull request.	tech
+The update has been installed.	tech
+The build passed all tests.	tech
+I fixed the bug in the parser.	tech
+We deploy on Thursday evening.	tech
+The API returns a JSON object.	tech
+My email is test@example.com	address
+The site is at example.com/docs	address
+The path is C:\Users\Test	address
+Open the file config.json	address
+See README.md for details	address
+I use Python and JavaScript.	address
+His name is Thomas Miller.	name
+Mrs Smith is calling.	name
+Mr Meier is on holiday.	name
+We are flying to New York City.	name
+The team in Hamburg handles it.	name
+I spoke with Lisa yesterday.	name
+It costs 30 euros.	number
+The train leaves at 14:30.	number
+I live at 12 Main Street.	number
+We are three people.	number
+It took two hours.	number
+Good morning, how are you?	phrase
+Have a great weekend everyone.	phrase
+I wish you all the best.	phrase
+Congratulations on your new role.	phrase
+I am sorry, that was my mistake.	phrase
+Sorry for the late reply.	phrase
+Thanks for the quick feedback.	phrase
+He can go tomorrow.	modal
+They must finish today.	modal
+We should ask him first.	modal
+She will call you back.	modal
+It might rain later.	modal
+I would like to help.	modal
+You could try again.	modal
+He does not agree.	auxiliary
+They do not know yet.	auxiliary
+She did not reply.	auxiliary
+I have to leave now.	auxiliary
+He has to sign it.	auxiliary
+We had to wait.	auxiliary
+They were waiting outside.	progressive
+I was working late.	progressive
+She is reading the report.	progressive
+It was broken already.	past
+We let it run overnight.	base
+I let him decide.	base
+They help us every week.	base
+You help me a lot.	base
+We need more time.	base
+I think it works.	base
+He thinks it works.	third
+She wants to join.	third
+It takes two hours.	third
+They want to join.	base
+I want to join.	base
+He goes there daily.	third
+We go there daily.	base
+I am ready.	be
+You are ready.	be
+He is ready.	be
+We are ready.	be
+They are ready.	be
+It is ready.	be
+I was there.	be
+They were there.	be
+We were there.	be
+He was there.	be
+The OpenAI team released a new model.	brand
+We pay with PayPal and host on GitHub.	brand
+# 16 September 2026: comma protection cases for restrictive relatives, trailing subordinate clauses,
+# coordinated sentence parts and fixed expressions.
+The file that you sent is missing a page.	nocomma
+Please call me when you get home.	nocomma
+I stayed late because the report was due.	nocomma
+We can start as soon as everyone is here.	nocomma
+The change is so small that nobody will notice.	nocomma
+I would rather wait than send the wrong number.	nocomma
+Let me know if you need anything else.	nocomma
+He said that the meeting was moved.	nocomma
+We tested it on Windows and on macOS.	nocomma
+She reads the notes and writes the summary.	nocomma
+Tell me what you think about the draft.	nocomma
+This is the version that we agreed on.	nocomma
+It works better than the old one.	nocomma
+I will send it as soon as I can.	nocomma
+Everything went well until the last step.	nocomma
+# Contraction protection: ill, cant and wont are valid English words and must survive in those
+# readings.
+he is ill today.	contraction
+I feel ill.	contraction
+the ill effects of it.	contraction
+she looked ill yesterday.	contraction
+the cant of politicians.	contraction
+his wont was to sleep late.	contraction
+such cant is unbearable.	contraction
+that cant sounds hollow.	contraction
+ill fortune followed him.	contraction

@@ -1,0 +1,61 @@
+{
+  "date": "2026-10-10",
+  "python": "3.12.14",
+  "platform": "Windows 11 build 26200",
+  "isolated_suite": {
+    "command": "python tools/run_tests.py --skip typing_benchmark",
+    "passed": 1072,
+    "expected_failures": 1,
+    "unexpected_failures": 0,
+    "selected_files": 96,
+    "executed_files": 95
+  },
+  "slow_benchmark": {
+    "file": "test_typing_benchmark.py",
+    "passed": 9,
+    "seconds": 399.5,
+    "note": "Successful earlier full-suite invocation, unchanged engine behavior; the final invocation omits this slow file."
+  },
+  "foreground_selection": {
+    "file": "test_ai_selection_e2e.py",
+    "passed": 2
+  },
+  "total_passed": 1083,
+  "layout": {
+    "states": 104,
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "scales_percent": [
+      100,
+      125,
+      150,
+      200
+    ],
+    "passed": true
+  },
+  "static": "No undefined names or syntax errors in mora, tests, tools and eval.",
+  "limitations": [
+    "Expected failure: an external editor silently removes a character without exposing state; the simulator has no text oracle.",
+    "Native password classification verified with Win32 and UI Automation; a complete live privacy-focus transition could not be verified because Windows refused foreground activation.",
+    "Windows Smart App Control on the measurement machine blocks the unsigned packaged executable; the packaged self-test runs in the GitHub 'Build installer' workflow instead. The same self-test passed from source (both models, UI Automation)."
+  ],
+  "release_build_tests": {
+    "passed": 160,
+    "unexpected_failures": 0
+  },
+  "final_privacy_review": "Missing UIA IsPassword properties are queried without defaults and denied, including reserved NotSupported objects; targeted privacy tests repeated after review.",
+  "final_privacy_targeted_retest": {
+    "passed": 88,
+    "unexpected_failures": 0
+  },
+  "final_isolated_suite_rerun": {
+    "command": "python tools/run_tests.py --skip typing_benchmark",
+    "passed": 1072,
+    "expected_failures": 1,
+    "unexpected_failures": 0,
+    "files": 96,
+    "minutes": 6.9
+  }
+}

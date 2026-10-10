@@ -1,0 +1,33 @@
+# 14 September 2026: "in der" now expects silence ("-"). "Regel" had fixed-phrase confidence 0.98 but
+# follows only 1.4% of 60,699 corpus occurrences. See tools/data/check_phrases.py.
+# Typed prefix<TAB>Expected suggestion<TAB>Tag
+vielen 	Dank	floskel
+mit freundlichen 	Grüßen	floskel
+herzlichen Da	Dank	floskel
+auf jeden 	Fall	floskel
+auf keinen 	Fall	floskel
+es tut mir 	leid	floskel
+ich freue mich 	auf	floskel
+zum Bei	Beispiel	floskel
+in der 	-	floskel
+so schnell wie 	möglich	floskel
+ich stehe zur 	Verfügung	floskel
+meiner meinung 	nach	floskel
+mit anderen 	Worten	floskel
+ich gehe davon 	aus	floskel
+guten Mo	Morgen	floskel
+schönes Woch	Wochenende	floskel
+vielen dank im 	Voraus	floskel
+ich bitte um 	Entschuldigung	floskel
+im großen und 	Ganzen	floskel
+von zeit zu 	Zeit	floskel
+ich melde mich bei dir sob	sobald	wort
+ich schicke dir die Nachr	Nachricht	wort
+das ist eine gute Mögl	Möglichkeit	wort
+wir brauchen eine Lös	Lösung	wort
+bitte prüfe die Rechn	Rechnung	wort
+die Bespre	Besprechung	wort
+ich habe den Term	Termin	wort
+kannst du das über	übernehmen	wort
+das Ergeb	Ergebnis	wort
+die Unter	Unterlagen	wort

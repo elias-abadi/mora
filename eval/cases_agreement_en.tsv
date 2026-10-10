@@ -1,0 +1,17 @@
+# Number agreement after determiners - 2026-09-11.
+# Typed prefix	Expected suggestion (or !form = must NOT be suggested)	Tag
+we have several proj	!project	pl
+a few proj	!project	pl
+there are many iss	!issue	pl
+we hired many emp	!employee	pl
+several meet	!meeting	pl
+both opt	!option	pl
+I opened two fil	!film	pl
+every emp	!employees	sg
+each rep	!reports	sg
+an iss	issue	sg
+another meet	!meetings	sg
+one opt	!options	sg
+she wrote a rep	!reports	sg
+I made a great prog	!programs	sg
+these chan	changes	pl

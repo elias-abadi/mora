@@ -1,0 +1,71 @@
+{
+  "date": "2026-10-10",
+  "command": "python -m eval.benchmark --spellcheck",
+  "notes": "Regression case collections, not representative accuracy. No personal profile; native checking warmed before correction/protection. German historical interpolation weight used eval/sentences_de.txt during development.",
+  "languages": {
+    "de": {
+      "native_spelling_available": true,
+      "measurements": {
+        "correction": {
+          "cases": 120,
+          "matches": 112,
+          "misses": 7,
+          "different_or_unwanted": 1,
+          "match_percent": 93.33,
+          "seconds": 29.61,
+          "fixture_sha256": "797e04044f8fc12a57149274968533ca9e8144a7d268849b922e198904d704f5"
+        },
+        "protection": {
+          "cases": 191,
+          "matches": 191,
+          "misses": 0,
+          "different_or_unwanted": 0,
+          "match_percent": 100.0,
+          "seconds": 45.55,
+          "fixture_sha256": "ede514f7e9460c7c92683b078e9761264572e057f001dc1386ad6f121819e050"
+        },
+        "autofill": {
+          "cases": 30,
+          "matches": 25,
+          "misses": 5,
+          "different_or_unwanted": 0,
+          "match_percent": 83.33,
+          "seconds": 2.08,
+          "fixture_sha256": "3c333aeb2d4c6ac01ae5273955b6e5b20eb3c8aa802c198f2128104503c321c5"
+        }
+      }
+    },
+    "en": {
+      "native_spelling_available": true,
+      "measurements": {
+        "correction": {
+          "cases": 85,
+          "matches": 85,
+          "misses": 0,
+          "different_or_unwanted": 0,
+          "match_percent": 100.0,
+          "seconds": 24.35,
+          "fixture_sha256": "77a88cb416a37e748bb6cc0af12275c214da44b7ca9ae795172fb6a7d0f2f107"
+        },
+        "protection": {
+          "cases": 136,
+          "matches": 136,
+          "misses": 0,
+          "different_or_unwanted": 0,
+          "match_percent": 100.0,
+          "seconds": 35.23,
+          "fixture_sha256": "ff03dbfb7d658e8a167559146135d5faad908b1cae1f8a6c740923d103d6cb5c"
+        },
+        "autofill": {
+          "cases": 28,
+          "matches": 23,
+          "misses": 5,
+          "different_or_unwanted": 0,
+          "match_percent": 82.14,
+          "seconds": 1.46,
+          "fixture_sha256": "03fd354268308d251fd10f8fce48df85fd4523be442d80151ef2544a8d459d24"
+        }
+      }
+    }
+  }
+}

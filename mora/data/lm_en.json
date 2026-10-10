@@ -1,0 +1,11 @@
+{
+  "bigram_weight": 0.5,
+  "oov_char_scale": 1.0,
+  "p_compound": 0.463,
+  "p_inflection": 0.0129,
+  "p_more": 0.0693,
+  "p_oov_upper": 0.7271,
+  "transcriptions": {},
+  "bigram_kind": "cooccurrence",
+  "source": "build_lm.py from dict_en.tsv; bigram weight fixed at untuned prior 0.5; no evaluation data used"
+}

@@ -1,0 +1,32 @@
+name: Bug report
+description: A correction, keyboard, UI or installation problem
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please use invented example text. Never attach passwords, API keys or your complete personal profile. Report security issues through SECURITY.md.
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment
+      description: mora version, Windows version, keyboard layout, application and language.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce
+      description: Include exact sample input and the relevant settings or shortcut.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Optional diagnostics
+      description: Redact personal text. For performance issues include host load and repeated measurements.

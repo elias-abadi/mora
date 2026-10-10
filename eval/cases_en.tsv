@@ -1,0 +1,113 @@
+# Manually written held-out cases, 6 September 2026; chat and email, US English.
+# typed<TAB>expected<TAB>class. Never use for training or tuning.
+# Initial case belongs to the user with start_certain=False. Cases cover sentence starts after
+# punctuation and noun-case protection, clear typos, unambiguous missing apostrophes, protected
+# URL/email/decimal/time spacing and narrow comma rules.
+# Possessive its must survive; ambiguous fragments remain unchanged. Arbitrary commas, meaning-based
+# real-word errors, names and unpunctuated sentence boundaries require more understanding. No German
+# noun capitalization, mandatory Oxford comma or comma before that.
+Please chekc the attached file	Please check the attached file	typo
+I will send the udpate tonight	I will send the update tonight	typo
+The adress is in my last email	The address is in my last email	typo
+Thanks for your paitence	Thanks for your patience	typo
+Can you confimr the room number	Can you confirm the room number	typo
+The meeting starts tomorow	The meeting starts tomorrow	typo
+I have alreayd paid the invoice	I have already paid the invoice	typo
+Please keep the orginal copy	Please keep the original copy	typo
+I dont need another copy	I don't need another copy	contraction
+We didnt get your message	We didn't get your message	contraction
+She doesnt work on Fridays	She doesn't work on Fridays	contraction
+You havent attached the receipt	You haven't attached the receipt	contraction
+That isnt the right folder	That isn't the right folder	contraction
+Please dont close the window	Please don't close the window	contraction
+I think its ready now	I think it's ready now	contraction
+The app keeps it's settings	The app keeps its settings	contraction
+The team changed its schedule	The team changed its schedule	contraction
+It's been a long afternoon	It's been a long afternoon	contraction
+Its handle is broken	Its handle is broken	contraction
+I left it in its box	I left it in its box	contraction
+If you finish early please call me	If you finish early, please call me	comma
+When the parcel arrives put it on my desk	When the parcel arrives, put it on my desk	comma
+Before you leave please lock the door	Before you leave, please lock the door	comma
+Although it was raining we walked home	Although it was raining, we walked home	comma
+Yes I can join the call	Yes, I can join the call	comma
+No I haven't seen the receipt	No, I haven't seen the receipt	comma
+Hi Maya thanks for the update	Hi Maya, thanks for the update	comma
+I checked the link but it still doesn't work	I checked the link, but it still doesn't work	comma
+I think that we have enough time	I think that we have enough time	comma_schutz
+Please tell me whether the link works	Please tell me whether the link works	comma_schutz
+I don't know why the printer stopped	I don't know why the printer stopped	comma_schutz
+Call me when you get home	Call me when you get home	comma_schutz
+We need tea and milk	We need tea and milk	comma_schutz
+You can come on Monday or Tuesday	You can come on Monday or Tuesday	comma_schutz
+The blue folder on my desk is yours	The blue folder on my desk is yours	comma_schutz
+This version is easier to read than the old one	This version is easier to read than the old one	comma_schutz
+I stayed home because I felt tired	I stayed home because I felt tired	comma_schutz
+Please save the file and close the window	Please save the file and close the window	comma_schutz
+The colleague who sent the invoice is away	The colleague who sent the invoice is away	comma_schutz
+I ordered bread, milk and eggs	I ordered bread, milk and eggs	comma_schutz
+Hello,how are you	Hello, how are you	spacing
+Ready?Yes, let's go	Ready? Yes, let's go	spacing
+Great!That helps	Great! That helps	spacing
+Done.Please check the file	Done. Please check the file	spacing
+I can join;please send the link	I can join; please send the link	spacing
+The price is $4.75 today	The price is $4.75 today	spacing
+Let's meet at 10:45 tomorrow	Let's meet at 10:45 tomorrow	spacing
+Please open notes.txt first	Please open notes.txt first	spacing
+Write to sam@example.com please	Write to sam@example.com please	spacing
+Visit https://example.org/help today	Visit https://example.org/help today	spacing
+We need 1,200 labels	We need 1,200 labels	spacing
+Ask Dr. Smith tomorrow	Ask Dr. Smith tomorrow	spacing
+That works. please send it	That works. Please send it	caps
+Are you free? we could talk	Are you free? We could talk	caps
+Wonderful! thanks for checking	Wonderful! Thanks for checking	caps
+All done. the file is attached	All done. The file is attached	caps
+Please bring the invoice tomorrow	Please bring the invoice tomorrow	caps
+The meeting is in the kitchen	The meeting is in the kitchen	caps
+We need a new keyboard	We need a new keyboard	caps
+I saved the report in the folder	I saved the report in the folder	caps
+# 8 September 2026: reported as missing - no comma before but and friends.
+I wanted to go but it was too late	I wanted to go, but it was too late	komma
+she likes tea but he prefers coffee	she likes tea, but he prefers coffee	komma
+it was raining so we stayed home	it was raining, so we stayed home	komma
+he was tired yet he kept working	he was tired, yet he kept working	komma
+# 17 September 2026: the next line expected NO comma before "and" between two
+# independent clauses. Two other case sets expect the comma in exactly this
+# configuration - eval/faelle_korrektur_en.tsv ("I finished the draft, and she
+# reviewed it.") and test_english_commas.py ("I sent the file, and she checked
+# it.") - and standard US usage (Chicago 6.22) has it. No rule can satisfy both
+# readings, so the minority expectation is corrected here, not the rule.
+# Reversing this decision means dropping "and"/"or" from the coordinate rule in
+# english._comma_positions and changing those two other sets as well.
+I have a blue car and my sister has a red one	I have a blue car, and my sister has a red one	komma
+we went to the shop and the park	we went to the shop and the park	komma_schutz
+# 8 September 2026, second report: cant and I'm were corrected irregularly.
+i cant really go	I can't really go	contraction
+cant do that now	can't do that now	contraction
+sorry i cant	sorry I can't	contraction
+cant you see that	can't you see that	contraction
+im tired today	I'm tired today	contraction
+im at the office	I'm at the office	contraction
+im on my way	I'm on my way	contraction
+wont be long	won't be long	contraction
+the cant of politicians	the cant of politicians	contraction_schutz
+his wont was to travel	his wont was to travel	contraction_schutz
+# Reported 2026-09-17 (German side): a capital that only ever stood at the
+# start of a sentence in the corpus. Same list, same rule, English side.
+i will do it otherwise and then we see	I will do it otherwise and then we see	caps
+we can however do it later today	we can however do it later today	caps
+it is therefore not a good idea	it is therefore not a good idea	caps
+they will instead send a new one	they will instead send a new one	caps
+# 17 September 2026: reported missing dont/cant correction. These rows test the English engine.
+# Correction before automatic language switching needs both engines and is covered by
+# tests/test_contractions.py.
+i dont know what to do	I don't know what to do	contraction
+you cant be serious right now	you can't be serious right now	contraction
+he doesnt want to come along	he doesn't want to come along	contraction
+we wont be there tomorrow	we won't be there tomorrow	contraction
+# Reported 2026-09-17: "shes sollte auch gehen". The word is in neither
+# dictionary; "hes" stays out because "has", "his" and "hers" compete.
+shes going to call you	she's going to call you	contraction
+i think shes here	I think she's here	contraction
+she bought new shoes today	she bought new shoes today	contraction_schutz
+the shed is open	the shed is open	contraction_schutz

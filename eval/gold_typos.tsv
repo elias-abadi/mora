@@ -1,0 +1,112 @@
+# Manually reviewed real typos from the historical learned_de.json profile.
+# Columns: previous word (empty = unknown)<TAB>typed<TAB>intended<TAB>class.
+# Historical classes: d1 = one edit; d2 = two edits; kleb = missing space; riss = extra space; gross =
+# case only; mehr = multiple errors.
+	arhbeti	Arbeit	d2
+ein	anzeigefehler	Anzeigefehler	gross
+	ausgefühlt	ausgefüllt	d1
+	fufunktioniert	funktioniert	d2
+dann	lassne	lassen	d1
+	ees	es	d1
+	jtzt	jetzt	d1
+	angezeigtw	angezeigt	d1
+	psot	Post	d1
+	Arbeiit	Arbeit	d1
+	Bauhm	Baum	d1
+	krum	krumm	d1
+auf	jedenfall	jeden Fall	kleb
+	lesne	lesen	d1
+zu	behebn	beheben	d1
+	imemr	immer	d1
+	aimmer	immer	d1
+	exestieren	existieren	d1
+	sihc	sich	d1
+	arhbeit	Arbeit	d1
+	nichht	nicht	d1
+	weild	weil	d1
+	niht	nicht	d1
+der	grafikfehler	Grafikfehler	gross
+	funktioneirt	funktioniert	d1
+	jetz	jetzt	d1
+bin	icher	sicher	d1
+	asnziege	Anzeige	d2
+	beispiesweise	beispielsweise	d1
+	darau	darauf	d1
+	allzz	allzu	d1
+sieht	ausdass	aus dass	kleb
+	vollbrac	vollbracht	d2
+	moch	noch	d1
+	gelösch	gelöscht	d1
+	extre	extrem	d1
+	latebz	Latenz	d1
+	höchstwarscheinlic	höchstwahrscheinlich	d2
+	schnmal	schonmal	d1
+zu	nachen	machen	d1
+	Neogogismen	Neologismen	d1
+	autokrreigieren	autokorrigieren	d2
+	efunktioniert	funktioniert	d1
+ergab	eich	sich	d1
+so	langsman	langsam	d2
+etwas	korigere	korrigiere	d2
+ich	msus	muss	d1
+ich	willl	will	d1
+jetzt	chekcne	checken	d2
+ein	efehler	Fehler	d1
+ist	wzingen	zwingen	d1
+	effizien	effizient	d1
+	wirkich	wirklich	d1
+ich	mzuss	muss	d1
+ich	ahnhand	anhand	d1
+noch	präzier	präziser	d1
+es	gubvt	gibt	d2
+es	verbesseren	verbessern	d1
+das	leerzeichen	Leerzeichen	gross
+	beispielswes	beispielsweise	d2
+wird	bessser	besser	d1
+	wreden	werden	d1
+	richtgi	richtig	d1
+aber	trotzde	trotzdem	d1
+aber	troztdem	trotzdem	d1
+die	satzzeichen	Satzzeichen	gross
+bei	deisem	diesem	d1
+wenig	korigiert	korrigiert	d1
+	abund	ab und	kleb
+wird	beser	besser	d1
+beser	ung	und	d1
+zusammen	gefühgt	gefügt	d1
+keiner	deonnch	dennoch	d2
+es	eingei	einige	d2
+	weitergenwickelt	weiterentwickelt	d2
+zu	ewnig	wenig	d1
+das	probkem	Problem	d1
+in	macnchen	manchen	d1
+	esläuft	es läuft	kleb
+	älschlicherweise	fälschlicherweise	d1
+	jeztt	jetzt	d1
+	bringenw	bringen	d1
+in	idesem	diesem	d1
+	enwticklen	entwickeln	d2
+	priompt	Prompt	d1
+	beachttet	beachtet	d1
+	kombinineren	kombinieren	d1
+	erkentnnisse	Erkenntnisse	d1
+	weildas	weil das	kleb
+die	anwedung	Anwendung	d1
+mein	guthabne	Guthaben	d1
+	ejetzt	jetzt	d1
+	immernochund	immer noch und	kleb
+	hauptfkokjus	Hauptfokus	mehr
+	hautpfokus	Hauptfokus	d1
+	beispieslwesei	beispielsweise	mehr
+	gearbeteite	gearbeitet	d2
+	korrigeirt	korrigiert	d1
+mir	gefä llt	gefällt	riss
+	ursprünglichAutokorrektur	ursprünglich Autokorrektur	kleb
+	arbeiteb	arbeiten	d1
+	wieter	weiter	d1
+	braucheb	brauchen	d1
+So	testenwir	testen wir	kleb
+jetzt	zusammen gefügt	zusammengefügt	riss
+die	einbeldung	Einblendung	d2
+jetzt	fehler	Fehler	gross
+das	ganze	Ganze	gross

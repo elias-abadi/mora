@@ -1,0 +1,16 @@
+{
+  "bigram_weight": 0.4,
+  "oov_char_scale": 1.0,
+  "p_compound": 0.5546,
+  "p_inflection": 0.0622,
+  "p_more": 0.1759,
+  "p_oov_upper": 0.6789,
+  "transcriptions": {
+    "\u00e4": "ae",
+    "\u00f6": "oe",
+    "\u00fc": "ue",
+    "\u00df": "ss"
+  },
+  "bigram_kind": "cooccurrence",
+  "source": "build_lm.py from dict_de.tsv; bigram weight estimated on eval/sentences_de.txt"
+}

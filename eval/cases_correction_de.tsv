@@ -1,0 +1,129 @@
+# Input<TAB>Expected<TAB>Tag
+# Cases requiring a change. The first column is typed.
+ich bist da.	ich bin da.	konjugation
+du gehen nach Hause.	du gehst nach Hause.	konjugation
+ihr gehen morgen.	ihr geht morgen.	konjugation
+wir geht heute.	wir gehen heute.	konjugation
+er gehen morgen.	er geht morgen.	konjugation
+du war gestern hier.	du warst gestern hier.	konjugation
+ich habe keine Zeit weil ich arbeiten muss.	ich habe keine Zeit, weil ich arbeiten muss.	komma
+wir sinf da.	wir sind da.	tippfehler
+das ist eine gutte Idee.	das ist eine gute Idee.	tippfehler
+das ist sum Beispiel gut.	das ist zum Beispiel gut.	tippfehler
+ich gehe sum Arzt.	ich gehe zum Arzt.	tippfehler
+ich kaufe Brot Milch und Butter.	ich kaufe Brot, Milch und Butter.	aufzaehlung
+wir treffen uns Montag Dienstag und Mittwoch.	wir treffen uns Montag, Dienstag und Mittwoch.	aufzaehlung
+ich habe villeicht Zeit.	ich habe vielleicht Zeit.	tippfehler
+ich komme wiel es wichtig ist.	ich komme, weil es wichtig ist.	tippfehler
+ich weiss gennau was du meinst.	ich weiß genau, was du meinst.	tippfehler
+er hat mti dem Zug gefahren.	er hat mit dem Zug gefahren.	tippfehler
+sie kommt udn geht.	sie kommt und geht.	tippfehler
+ich bin mri sicher.	ich bin mir sicher.	tippfehler
+das ist niht richtig.	das ist nicht richtig.	tippfehler
+ich habe dsa gesehen.	ich habe das gesehen.	tippfehler
+wir sollten uns treffem.	wir sollten uns treffen.	tippfehler
+ich schreibe eine Nachrciht.	ich schreibe eine Nachricht.	tippfehler
+das Prolbem ist gelöst.	das Problem ist gelöst.	tippfehler
+die Antwrot kommt später.	die Antwort kommt später.	tippfehler
+ich brauche eine Lösnug.	ich brauche eine Lösung.	tippfehler
+er arbeitet an dem Projekt.	er arbeitet an dem Projekt.	schutz
+ich hab efragt ob es geht.	ich habe gefragt, ob es geht.	trennung
+kannst du mri bitte helfen?	kannst du mir bitte helfen?	tippfehler
+ich weiß nicht ob das stimmt.	ich weiß nicht, ob das stimmt.	komma
+sag mir bitte wann du kommst.	sag mir bitte, wann du kommst.	komma
+er sagte dass er kommt.	er sagte, dass er kommt.	komma
+wenn du willst können wir gehen.	wenn du willst, können wir gehen.	komma
+ich glaube dass es klappt.	ich glaube, dass es klappt.	komma
+sie fragt ob wir Zeit haben.	sie fragt, ob wir Zeit haben.	komma
+obwohl es regnet gehen wir raus.	obwohl es regnet, gehen wir raus.	komma
+ich rufe an sobald ich da bin.	ich rufe an, sobald ich da bin.	komma
+du kannst kommen wann du willst.	du kannst kommen, wann du willst.	komma
+ich mache das damit es fertig wird.	ich mache das, damit es fertig wird.	komma
+wir warten bis du kommst.	wir warten, bis du kommst.	komma
+ich bin müde aber ich arbeite weiter.	ich bin müde, aber ich arbeite weiter.	komma
+er kommt nicht sondern bleibt hier.	er kommt nicht, sondern bleibt hier.	komma
+ich denke also bin ich.	ich denke, also bin ich.	komma
+du gehst heute und ich gehe morgen.	du gehst heute, und ich gehe morgen.	komma_optional
+ich bin gespanntt auf das Ergebnis.	ich bin gespannt auf das Ergebnis.	tippfehler
+das ist ein Missverständniss.	das ist ein Missverständnis.	tippfehler
+die Entschiedung ist gefallen.	die Entscheidung ist gefallen.	tippfehler
+ich habe das Termin verschoben.	ich habe den Termin verschoben.	kasus
+er hat dass gemacht.	er hat das gemacht.	dassdas
+ich hoffe das es klappt.	ich hoffe, dass es klappt.	dassdas
+ich sehe das du müde bist.	ich sehe, dass du müde bist.	dassdas
+seid wann bist du hier?	seit wann bist du hier?	seitseid
+wir sind seid gestern hier.	wir sind seit gestern hier.	seitseid
+das ist standart.	das ist Standard.	tippfehler
+ich brauche ein bisschen zeit.	ich brauche ein bisschen Zeit.	grossschreibung
+kannst du mir das dokument schicken?	kannst du mir das Dokument schicken?	grossschreibung
+ich habe eine frage.	ich habe eine Frage.	grossschreibung
+das ist ein haus.	das ist ein Haus.	grossschreibung
+vielen dank für deine hilfe.	vielen Dank für deine Hilfe.	grossschreibung
+ich schreibe dir eine mail.	ich schreibe dir eine Mail.	grossschreibung
+wir brauchen mehr zeit.	wir brauchen mehr Zeit.	grossschreibung
+das war ein guter tag.	das war ein guter Tag.	grossschreibung
+ich habe die datei gefunden.	ich habe die Datei gefunden.	grossschreibung
+er hat den termin abgesagt.	er hat den Termin abgesagt.	grossschreibung
+die besprechung faellt aus.	die Besprechung fällt aus.	grossschreibung
+ich sende dir den bericht.	ich sende dir den Bericht.	grossschreibung
+das ergebnis ist gut.	das Ergebnis ist gut.	grossschreibung
+meine antwort kommt morgen.	meine Antwort kommt morgen.	grossschreibung
+unsere planung steht.	unsere Planung steht.	grossschreibung
+ich bin am arbeiten.	ich bin am Arbeiten.	grossschreibung
+ich habe gearbeitett.	ich habe gearbeitet.	tippfehler
+sie ist gekommenn.	sie ist gekommen.	tippfehler
+wir haben angefangeen.	wir haben angefangen.	tippfehler
+ich muss noch etwaas machen.	ich muss noch etwas machen.	tippfehler
+das dauert nihct lange.	das dauert nicht lange.	tippfehler
+ich versthee das nicht.	ich verstehe das nicht.	tippfehler
+kannst du das bitte erklaeren?	kannst du das bitte erklären?	umlaut
+ich moechte einen Termin.	ich möchte einen Termin.	umlaut
+wir muessen das klaeren.	wir müssen das klären.	umlaut
+das ist schoen.	das ist schön.	umlaut
+ich fuehle mich gut.	ich fühle mich gut.	umlaut
+die tuer ist zu.	die Tür ist zu.	umlaut
+ich hoere dich nicht.	ich höre dich nicht.	umlaut
+er faehrt nach Hause.	er fährt nach Hause.	umlaut
+wir koennen das machen.	wir können das machen.	umlaut
+ich habe es dir gesagt weil du gefragt hast.	ich habe es dir gesagt, weil du gefragt hast.	komma
+sie hat gefragt wo das Buch ist.	sie hat gefragt, wo das Buch ist.	komma
+ich weiß wer das war.	ich weiß, wer das war.	komma
+es ist wichtig dass wir pünktlich sind.	es ist wichtig, dass wir pünktlich sind.	komma
+nachdem wir gegessen hatten gingen wir.	nachdem wir gegessen hatten, gingen wir.	komma
+bevor du gehst ruf mich an.	bevor du gehst, ruf mich an.	komma
+falls es regnet bleiben wir hier.	falls es regnet, bleiben wir hier.	komma
+solange du hier bist ist alles gut.	solange du hier bist, ist alles gut.	komma
+ich bin sicher dass du das schaffst.	ich bin sicher, dass du das schaffst.	komma
+er behauptet dass er recht hat.	er behauptet, dass er recht hat.	komma
+ich frage mich ob das reicht.	ich frage mich, ob das reicht.	komma
+du weißt ja wie das ist.	du weißt ja, wie das ist.	komma
+ich gehe ins kino.	ich gehe ins Kino.	grossschreibung
+das ist meine meinung.	das ist meine Meinung.	grossschreibung
+er ist ein guter freund.	er ist ein guter Freund.	grossschreibung
+wir haben ein problem.	wir haben ein Problem.	grossschreibung
+die lösung ist einfach.	die Lösung ist einfach.	grossschreibung
+ich brauche deine unterstützung.	ich brauche deine Unterstützung.	grossschreibung
+das ist eine gute frage.	das ist eine gute Frage.	grossschreibung
+wir suchen eine wohnung.	wir suchen eine Wohnung.	grossschreibung
+ich habe den schlüssel verloren.	ich habe den Schlüssel verloren.	grossschreibung
+er hat das auto gekauft.	er hat das Auto gekauft.	grossschreibung
+# Sentences supplied in the user report of 8 September 2026.
+Im Deutschen Wird immer noch falsch konjugiert.	Im Deutschen wird immer noch falsch konjugiert.	meldung
+da sum Beispiel Rechtschreibfehler nicht korrigiert werden.	da zum Beispiel Rechtschreibfehler nicht korrigiert werden.	meldung
+wie sum nicht korrigiert wird.	wie zum nicht korrigiert wird.	meldung
+Zudem könnte man wenn er aufzählungen erkennt diese trennen.	Zudem könnte man, wenn er Aufzählungen erkennt, diese trennen.	meldung
+Ich finde OpenAi gut.	Ich finde OpenAI gut.	marke
+wir nutzen Youtube und Github jeden Tag.	wir nutzen YouTube und GitHub jeden Tag.	marke
+# 20 September 2026: abbreviations. "ich nutze ki" became "ich nutze kI", and "die api ist offen"
+# became "die aPI". The chosen word was correct but decoder._apply_case_of restored the user's initial
+# letter. Abbreviations own their casing, like ChatGPT, even without the internal lowercase-to-
+# uppercase transition detected by has_inner_capital. See tests/test_brand_names.py.
+ich nutze ki dafür.	ich nutze KI dafür.	abkuerzung
+die api ist offen.	die API ist offen.	abkuerzung
+# Do not test "das ist die url." at bare text end: url.de could still follow, so the engine waits for
+# another character, as with montag. or freitag. A trailing space confirms "URL." (21 September 2026).
+die url ist kaputt.	die URL ist kaputt.	abkuerzung
+die cpu ist heiß.	die CPU ist heiß.	abkuerzung
+das ram ist voll.	das RAM ist voll.	abkuerzung
+die ki hat das gemacht.	die KI hat das gemacht.	abkuerzung
+das ist die ui von der app.	das ist die UI von der app.	abkuerzung

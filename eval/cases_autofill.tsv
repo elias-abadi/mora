@@ -1,0 +1,30 @@
+# Completion cases. Columns: typed prefix<TAB>expected suggestion<TAB>class.
+# "-" means no suggestion; "~" allows a shared prefix starting with the stated text.
+# Historical class labels: fertig = already complete; laenge = a longer form displaced the intended
+# short word; kontext = contextual form; naehe = word already in current text; sicher = only a shared
+# prefix is justified; sparsam = correct suggestion saves no keystrokes.
+Ich habe gerade keine Zeit	-	fertig
+Wir treffen uns um zwei	-	fertig
+Das ist mein Auto	-	fertig
+Er ist seit gestern kra	krank	laenge
+Wir fahren nach Bre	~Brem	sicher
+Du has	-	sparsam
+Ich schicke dir die Rech	~Rech	sicher
+Wir haben zwe	~zwe	sicher
+Bitte melde dich bei mir wenn du Zeit has	-	sparsam
+Vielen Dank fuer deine schnelle Antw	Antwort	laenge
+Ich kuemmere mich morgen um die Ang	~Ange	sicher
+Der Termin wurde auf naechste Woche versch	verschoben	kontext
+Ich habe die Datei schon hochgel	hochgeladen	kontext
+Wir muessen das Ergebnis noch bespr	besprechen	kontext
+Sie hat den Vertrag noch nicht untersch	unterschrieben	kontext
+Ich melde mich sobald ich mehr weiss und schicke dir die Unterl	Unterlagen	kontext
+Ich rufe dich gleich an und sage dir Besch	Bescheid	kontext
+Der Zug hat wieder Versp	~Versp	sicher
+Das Wetter ist heute richtig schoen und wir gehen spaz	spazieren	kontext
+Ich habe die Rechnung schon bez	bezahlt	kontext
+Ich habe die Rechnung geprueft und schicke dir gleich die Rech	Rechnung	naehe
+Die Tastaturbelegung ist falsch eingestellt und ich aendere die Tastaturb	Tastaturbelegung	naehe
+Der Wartungsvertrag laeuft aus also verlaengern wir den Wartungsv	Wartungsvertrag	naehe
+Wir haben ueber die Softwarefirma gesprochen und die Softwar	Softwarefirma	naehe
+Ich schreibe gerade an dem Projektbericht und der Projektb	Projektbericht	naehe

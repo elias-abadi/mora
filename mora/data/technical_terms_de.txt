@@ -1,0 +1,895 @@
+# Technical terms in German sentences: English loanwords from office work, software, startups,
+# marketing and AI, with German inflections. Introduced 21 September 2026.
+# tools/data/extend_technical_terms.py expands forms; tools/data/extend_vocabulary.py adds them to
+# vocabulary_de.tsv with measured rates, floor 2000 and protection.
+# Row syntax:
+# N word -s -en ... : noun; -x appends x to the first word, a full word is independent.
+# V stem [participle] : regular German verb (debugg -> debuggen, debuggt, gedebuggt); specify a
+# participle only if it differs from ge+stem+t.
+# W form form ... : literal individual forms.
+# Exclude short words likely to be German typos (Case, Offer, Sale, Seed, lost, safe); otherwise they
+# suppress corrections. Hyphenated forms are unsupported by lexicon.is_word_form; use their joined
+# form.
+# Exclude joined versions of terms normally written separately (Pull Request, Use Case, Machine
+# Learning, Follow-up). A joined lexicon entry made the engine merge "Pull Request" into "Pullrequest"
+# in the technical protection benchmark on 21 September.
+
+# ---------------------------------------------------------------- Software
+N Template -s
+N Dropdown -s
+N Checkbox -en
+N Popup -s
+N Header -s
+N Footer -s
+N Sidebar -s
+N Navbar -s
+N Tooltip -s
+N Toggle -s
+N Slider -s
+N Button -s
+N Widget -s
+N Icon -s
+N Font -s
+N Layout -s
+N Mockup -s
+N Wireframe -s
+N Prototyp -en
+N Landingpage -s
+N Startseite
+N Frontend -s
+N Backend -s
+N Fullstack
+N Framework -s
+N Library Libraries
+N Repository Repositories
+N Repo -s
+N Commit -s
+N Branch Branches
+N Merge -s
+N Request -s
+N Response -s
+N Endpoint -s
+N Payload -s
+N Deployment -s
+N Rollout -s
+N Rollback -s
+N Release -s
+N Hotfix -es
+N Patch Patches
+N Bugfix -es
+N Build -s
+N Pipeline -s
+N Debugging
+N Debugger -s
+N Refactoring -s
+N Codebase -s
+N Review -s
+N Reviewer -s
+N Reviewerin -nen
+N Changelog -s
+N Backlog -s
+N Issue -s
+N Ticket -s
+N Sprint -s
+N Standup -s
+N Retro -s
+N Epic -s
+N Story Stories
+N Feature -s
+N Workaround -s
+N Bottleneck -s
+N Logging
+N Monitoring
+N Alert -s
+N Incident -s
+N Downtime -s
+N Uptime
+N Outage -s
+N Deadlock -s
+N Timeout -s
+N Crash -es
+N Exception -s
+N Breakpoint -s
+N Compiler -s
+N Runtime -s
+N Script -s
+N Skript -e -en
+N Konsole -n
+N Terminal -s
+N Shell -s
+N Container -n -s
+N Microservice -s
+N Middleware
+N Webhook -s
+N Plugin -s
+N Addon -s
+N Extension -s
+N Integration -en
+N Schnittstelle -n
+N Token -s
+N Cookie -s
+N Session -s
+N Cache -s
+N Caching
+N Hosting
+N Server -s
+N Client -s
+N Cluster -s
+N Instanz -en
+N Datenbank -en
+N Datenbankabfrage -n
+N Query Queries
+N Backup -s
+N Recovery
+N Firewall -s
+N Proxy Proxies
+N Router -s
+N Hotspot -s
+N Firmware
+N Treiber -n
+N Update -s
+N Upgrade -s
+N Downgrade -s
+N Download -s
+N Upload -s
+N Setup -s
+N Installer -s
+N Account -s
+N Login -s
+N Logout -s
+N Passwort Passwörter Passwörtern
+N Passwortmanager -n
+N Username -s
+N Admin -s
+N Adminrechte -n
+N Default -s
+N Workflow -s
+N Workspace -s
+N Dashboard -s
+N Screenshot -s
+N Screencast -s
+N Screen -s
+N Touchscreen -s
+N Touchpad -s
+N Trackpad -s
+N Headset -s
+N Webcam -s
+N Laptop -s
+N Notebook -s
+N Tablet -s
+N Smartphone -s
+N Smartwatch -es
+N Chatbot -s
+N Helpdesk -s
+N Support
+N Hotline -s
+N Callcenter -n
+N Testing
+N Testlauf Testläufe
+N Usability
+N Performance
+N Skalierbarkeit
+N Latenz -en
+N Bandbreite -n
+N Devs
+N DevOps
+N Entwicklerin -nen
+N Softwareentwickler -n -in -innen
+N Webentwickler -n -in -innen
+N Frontendentwickler -n -in -innen
+N Backendentwickler -n -in -innen
+N Programmiererin -nen
+N Designerin -nen
+N Webdesigner -n -in -innen
+N Softwarearchitektur -en
+N Dokumentation -en
+N Onlinemeeting -s
+N Teammeeting -s
+N Kickoff -s
+N Videocall -s
+N Teamcall -s
+N Meetingraum Meetingräume
+N Codezeile -n
+N Quellcode -s
+
+# ---------------------------------------------------------------- KI & Daten
+N Prompt -s
+N Finetuning
+N Training -s
+N Inference
+N Embedding -s
+N Vektordatenbank -en
+N Dataset -s
+N Datensatz Datensätze Datensätzen
+N Sprachmodell -e -en
+N Agent -en
+N Agentin -nen
+N Halluzination -en
+N Benchmark -s
+N Algorithmus Algorithmen
+N Automatisierung -en
+N Datenschutz
+N Tracking
+N Analytics
+N Insight -s
+N Metrik -en
+N Output -s
+N Input -s
+N Feedbackschleife -n
+
+# Office and work
+N Meeting -s
+N Deadline -s
+N Feedback -s
+N Feedbackrunde -n
+N Feedbackgespräch -e -en
+N Kundenfeedback -s
+N Reminder -s
+N Invite -s
+N Einladungslink -s
+N Call -s
+N Todo -s
+N Todoliste -n
+N Slide -s
+N Präsentation -en
+N Keynote -s
+N Workshop -s
+N Webinar -e -en
+N Offsite -s
+N Teamevent -s
+N Afterwork
+N Homeoffice -s
+N Remotearbeit
+N Coworking
+N Coworkingspace -s
+N Office -s
+N Stakeholder -n -s
+N Roadmap -s
+N Timeline -s
+N Milestone -s
+N Meilenstein -e -en
+N Scope -s
+N Briefing -s
+N Debriefing -s
+N Onboarding -s
+N Offboarding -s
+N Recruiting
+N Recruiter -n -in -innen
+N Headhunter -n
+N Jobinterview -s
+N Interview -s
+N Bewerbungsgespräch -e -en
+N Payroll
+N Benefit -s
+N Teamleiter -n -in -innen
+N Lead -s
+N Manager -n -in -innen
+N Projektmanager -n -in -innen
+N Produktmanager -n -in -innen
+N Consultant -s
+N Consulting
+N Freelancer -n -in -innen
+N Coach -es
+N Coaching -s
+N Mentoring
+N Mindset -s
+N Brainstorming -s
+N Challenge -s
+N Commitment -s
+N Priorität -en
+N Kapazität -en
+N Ressource -n
+N Workload -s
+N Overhead -s
+N Blocker -s
+N Update -s
+N Statusupdate -s
+N Report -s
+N Reporting -s
+N Controlling
+N Forecast -s
+N Budget -s
+N Businessplan Businesspläne
+N Business Businesses
+N Management -s
+N Teamwork
+N Know-how
+N Knowhow
+N Skill -s
+N Tool -s
+N Toolbox -en
+N Template -s
+N Newsletter -n
+N Mailing -s
+N Signatur -en
+N Anhang Anhänge Anhängen
+N Postfach Postfächer
+N Kalendereintrag Kalendereinträge
+N Terminanfrage -n
+N Termineinladung -en
+
+# ---------------------------------------------------------------- Start-up & Geld
+N Startup -s
+N Founder -s
+N Cofounder -s
+N Gründerin -nen
+N Mitgründer -n -in -innen
+N Investor -en -in -innen
+N Funding -s
+N Finanzierungsrunde -n
+N Pitch Pitches
+N Seedrunde -n
+N Exit -s
+N Equity
+N Cashflow -s
+N Revenue -s
+N Umsatz Umsätze
+N Pricing -s
+N Preismodell -e -en
+N Subscription -s
+N Abo -s
+N Marketplace -s
+N Plattform -en
+N Geschäftsmodell -e -en
+N Kunde -n
+N Kundin -nen
+N Customer -s
+N Churn
+N Retention
+N Traction
+N Growth
+N Unicorn -s
+N Accelerator -s
+N Inkubator -en
+
+# ---------------------------------------------------------------- Marketing & Social
+N Marketing -s
+N Content -s
+N Creator -s
+N Influencer -n -in -innen
+N Follower -n -in -innen
+N Community Communities
+N Post -s
+N Posting -s
+N Reels
+N Hashtag -s
+N Trend -s
+N Tweet -s
+N Kampagne -n
+N Leadgenerierung
+N Funnel -s
+N Conversion -s
+N Traffic
+N Branding -s
+N Brand -s
+N Styleguide -s
+N Claim -s
+N Storytelling
+N Engagement -s
+N Reichweite -n
+N Ads
+N Targeting
+N Retargeting
+N Sponsoring
+N Livestream -s
+N Stream -s
+N Streamer -n -in -innen
+N Podcast -s
+N Blog -s
+N Blogpost -s
+N Website -s
+N Webseite -n
+N Homepage -s
+N Domain -s
+N Onlineshop -s
+N Webshop -s
+N Checkout -s
+N Retoure -n
+N Trackingnummer -n
+N Paketnummer -n
+N Sendungsverfolgung
+N Gutscheincode -s
+N Rabattcode -s
+
+# ---------------------------------------------------------------- Werkzeuge & Marken
+W Jira Confluence Notion Slack Zoom Figma Miro Trello Asana Teams Outlook
+W OneDrive SharePoint Gmail WhatsApp Signal Telegram LinkedIn Instagram
+W TikTok YouTube Discord Twitch Spotify Netflix Dropbox Canva Excel Word
+W PowerPoint GitHub GitLab Bitbucket Docker Kubernetes Python JavaScript
+W TypeScript Java Kotlin Swift Rust Golang React Angular Vue Node Django
+W Flask Linux Ubuntu Windows macOS Android iOS iPhone iPad MacBook ChatGPT
+W OpenAI Claude Anthropic Gemini Copilot Midjourney Perplexity HubSpot
+W Salesforce Shopify Stripe PayPal Klarna Zapier Airtable Calendly Webex
+W Photoshop Illustrator Lightroom AirPods Bluetooth WLAN USB SSD
+W CPU GPU RAM API APIs URL URLs PDF PDFs JSON YAML HTML CSS SQL SaaS KPI
+W KPIs CRM ERP SEO UX UI CEO CTO CFO COO HR PR IT FAQ DSGVO VPN
+
+# ---------------------------------------------------------------- Adjektive, Adverbien
+W remote online offline live smart agil agile agilen agiler agiles
+W responsive cool nice easy fancy tricky catchy random busy happy sorry
+W okay fair digital hybrid hybride hybriden
+W nerdig nerdige nerdigen chillig chillige chilligen stylisch stylische
+W stylischen
+
+# ---------------------------------------------------------------- Verben
+V debugg
+V deploy
+V committ
+V push
+V merg
+V fix
+V check
+V manag
+V pitch
+V track
+V scroll
+V download downgeloadet
+V upload upgeloadet
+V updat upgedatet
+V upgrad upgegradet
+V forward
+V lik geliked
+V post
+V stream
+V chatt
+V mail
+V pars
+V refactor
+V clon
+V shar
+V recruit
+V coach
+V onboard
+V outsourc outgesourct
+V crash
+V launch
+V releas released
+V logg
+V einlogg eingeloggt
+V auslogg ausgeloggt
+V tweet
+V blogg
+V swip
+V tagg
+V ping
+V prompt
+V host
+V sync
+V review
+V design designt
+V brainstorm
+V benchmark
+V mut
+V fork
+V patch
+V match
+V switch
+V delet
+V perform
+V network
+V connect
+V hyp
+V leak
+V styl
+V chill
+V shopp
+V spamm
+W canceln cancelst cancelt cancelte cancelten gecancelt gecancelte gecancelten
+W googeln googelst googelt googelte googelten gegoogelt
+W recyceln recycelst recycelt recycelte gerecycelt
+W rendern rendere renderst rendert renderte renderten gerendert gerenderte gerenderten
+W followen followst followt gefollowt
+W gecheckt gefixt gepusht gemergt gedebuggt
+
+# Computer slang, added 29 September 2026: "mein ganzer pc bugt" became "beugt". Warm Windows checking
+# on "es <word> " also changed buggt->Buggy, buggen->Burgen, gebuggt->debuggt, laggen->"lag gen",
+# gelaggt->gelangt, freezt->freut, glitchen->glichen, geglitcht->geglitscht, gerestartet->"gere
+# startet", scammen->stammen, gescammt->gespammt, iwie->wie, iwann->Iwan, vllt->Volt,
+# tastenkombi->"tasten Kombi", entf->ente.
+# Exclude the noun "Lag": the German past-tense verb "lag" is much more frequent.
+N Bug -s
+N Tastenkombi -s
+N Hotkey -s
+N Shortcut -s
+N Glitch -es
+W buggy laggy verbuggt verbuggte verbuggten
+W iwie iwann vllt vlt evtl
+W PC PCs Entf
+V bug
+V bugg
+V lagg
+V freez
+V glitch
+V restart gerestartet
+V reboot gerebootet
+V scamm
+
+# 29 September 2026: everyday life, organization, devices and gaming. Specify plurals explicitly;
+# exclude arbitrary compounds and abbreviations that collide with frequent words.
+# Everyday life and household
+N Abholcode -s
+N Abholstation -en
+N Abstellgenehmigung -en
+N Abstellort -e -en
+N Ablageort -e -en
+N Adressänderung -en
+N Adresszusatz Adresszusätze Adresszusätzen
+N Anlieferung -en
+N Benachrichtigungskarte -n
+N Bestellbestätigung -en
+N Bestellübersicht -en
+N Bestellverlauf Bestellverläufe Bestellverläufen
+N Bestellstatus
+N Lieferankündigung -en
+N Lieferhinweis -e -en
+N Lieferzeitfenster
+N Paketablage -n
+N Paketannahme -n
+N Paketaufkleber -n
+N Paketbenachrichtigung -en
+N Paketetikett -en
+N Paketstation -en
+N Retourenetikett -en
+N Retourenschein -e -en
+N Rücksendeetikett -en
+N Rücksendeschein -e -en
+N Sendungsnummer -n
+N Versandbestätigung -en
+N Versandetikett -en
+N Zustellbenachrichtigung -en
+N Zustellversuch -e -en
+N Einkaufszettel -n
+N Einkaufsplanung -en
+N Essensplanung -en
+N Vorratsdose -n
+N Vorratsschrank Vorratsschränke Vorratsschränken
+N Gefrierbeutel -n
+N Frischhaltedose -n
+N Spülmaschinentab -s
+N Waschmaschinenreiniger -n
+N Entkalker
+N Ladekabel -n
+N Ladeadapter -n
+N Ladestation -en
+N Steckdosenleiste -n
+N Mehrfachsteckdose -n
+N Verlängerungskabel -n
+N Kabelbinder -n
+N Kabelkanal Kabelkanäle Kabelkanälen
+N Staubsaugerroboter -n
+N Saugroboter -n
+N Wischroboter -n
+N Wischmopp -s
+N Mülltrennung -en
+N Müllabfuhrtermin -e -en
+N Sperrmülltermin -e -en
+N Biomülltonne -n
+N Restmülltonne -n
+N Pfandautomat -en
+N Pfandbon -s
+N Schlüsselübergabe -n
+N Wohnungsübergabe -n
+N Übergabeprotokoll -e -en
+N Nebenkostenabrechnung -en
+N Betriebskostenabrechnung -en
+N Heizkostenabrechnung -en
+N Zählernummer -n
+N Zählerablesung -en
+N Stromabschlag Stromabschläge Stromabschlägen
+N Nachsendeauftrag Nachsendeaufträge Nachsendeaufträgen
+
+# Termine, Unterwegssein & Familie
+N Terminbestätigung -en
+N Terminerinnerung -en
+N Terminverschiebung -en
+N Terminübersicht -en
+N Terminbuchung -en
+N Buchungsnummer -n
+N Buchungsbestätigung -en
+N Buchungsübersicht -en
+N Reservierungsnummer -n
+N Reservierungsbestätigung -en
+N Stornierungsbestätigung -en
+N Anschlussverbindung -en
+N Ersatzverbindung -en
+N Umsteigezeit -en
+N Umstiegszeit -en
+N Verspätungsmeldung -en
+N Sitzplatzreservierung -en
+N Gepäckaufbewahrung -en
+N Gepäckfach Gepäckfächer Gepäckfächern
+N Handgepäckfach Handgepäckfächer Handgepäckfächern
+N Fahrradstellplatz Fahrradstellplätze Fahrradstellplätzen
+N Fahrradmitnahme
+N Parkberechtigung -en
+N Parkscheinautomat -en
+N Parkticket -s
+N Besucherausweis -e -en
+N Besucherparkplatz Besucherparkplätze Besucherparkplätzen
+N Abholvollmacht -en
+N Betreuungstag -e -en
+N Betreuungszeit -en
+N Elternnachricht -en
+N Elternportal -e -en
+N Elternvertretung -en
+N Krankmeldung -en
+N Schulbefreiung -en
+N Unterrichtsausfall Unterrichtsausfälle Unterrichtsausfällen
+N Stundenplanänderung -en
+N Wechselkleidung
+N Wechselwäsche
+N Regenhose -n
+N Matschhose -n
+N Trinkflasche -n
+N Brotdose -n
+N Sportbeutel -n
+N Turnbeutel -n
+N Vorsorgetermin -e -en
+N Kontrolltermin -e -en
+N Folgetermin -e -en
+N Impftermin -e -en
+N Rezeptbestellung -en
+N Patientenportal -e -en
+N Versichertenkarte -n
+N Gesundheitskarte -n
+N Überweisungsschein -e -en
+
+# Office, collaboration and administration
+N Abgabefrist -en
+N Abwesenheitsvertretung -en
+N Abstimmungsrunde -n
+N Aufgabenübersicht -en
+N Aufgabenverteilung -en
+N Bearbeitungsstand Bearbeitungsstände Bearbeitungsständen
+N Bearbeitungsstatus
+N Besprechungsnotiz -en
+N Besprechungsprotokoll -e -en
+N Besprechungseinladung -en
+N Besprechungslink -s
+N Entscheidungsvorlage -n
+N Freigabeprozess -e -en
+N Freigabeanfrage -n
+N Freigabelink -s
+N Fristverlängerung -en
+N Kalenderfreigabe -n
+N Kalendereinladung -en
+N Kalenderwoche -n
+N Kontaktformular -e -en
+N Kontaktdaten
+N Korrekturschleife -n
+N Korrekturwunsch Korrekturwünsche Korrekturwünschen
+N Krankenkassenbescheinigung -en
+N Leistungsnachweis -e -en
+N Reisekostenabrechnung -en
+N Reisekostenantrag Reisekostenanträge Reisekostenanträgen
+N Rückmeldefrist -en
+N Rückrufbitte -n
+N Rückrufnummer -n
+N Rücksprachetermin -e -en
+N Tätigkeitsnachweis -e -en
+N Teilnahmebestätigung -en
+N Urlaubsvertretung -en
+N Urlaubsfreigabe -n
+N Verfügbarkeitsabfrage -n
+N Vertretungsregelung -en
+N Videokonferenzlink -s
+N Wiedervorlage -n
+N Zeitguthaben
+N Zeitausgleich
+N Zugangsantrag Zugangsanträge Zugangsanträgen
+N Zugangsberechtigung -en
+N Zahlungszuordnung -en
+N Rechnungsanschrift -en
+N Rechnungsfreigabe -n
+N Rechnungsprüfung -en
+N Rechnungsübersicht -en
+N Mahngebühr -en
+N Erstattungsantrag Erstattungsanträge Erstattungsanträgen
+N Erstattungsbetrag Erstattungsbeträge Erstattungsbeträgen
+
+# Computer, Audio, Netzwerk & Sicherheit
+N Bildschirmfreigabe -n
+N Bildschirmaufnahme -n
+N Bildschirmübertragung -en
+N Bildschirmtastatur -en
+N Bildschirmauflösung -en
+N Bildwiederholrate -n
+N Bildwiederholfrequenz -en
+N Bildschirmskalierung -en
+N Mikrofonfreigabe -n
+N Mikrofonpegel
+N Mikrofoneingang Mikrofoneingänge Mikrofoneingängen
+N Audioausgabe -n
+N Audioeingang Audioeingänge Audioeingängen
+N Audiogerät -e -en
+N Audiotreiber -n
+N Ausgabegerät -e -en
+N Eingabegerät -e -en
+N Kopfhöreranschluss Kopfhöreranschlüsse Kopfhöreranschlüssen
+N Rauschunterdrückung -en
+N Geräuschunterdrückung -en
+N Echounterdrückung -en
+N Stummschaltung -en
+N Pushnachricht -en
+N Pushbenachrichtigung -en
+N Benachrichtigungston Benachrichtigungstöne Benachrichtigungstönen
+N Benachrichtigungseinstellung -en
+N Akkustand Akkustände Akkuständen
+N Akkulaufzeit -en
+N Akkuladung -en
+N Energiesparmodus
+N Energiespareinstellung -en
+N Geräteverwaltung -en
+N Gerätefreigabe -n
+N Geräteverknüpfung -en
+N Gerätepasswort Gerätepasswörter Gerätepasswörtern
+N Treiberaktualisierung -en
+N Firmwareupdate -s
+N Systemwiederherstellung -en
+N Wiederherstellungsschlüssel -n
+N Wiederherstellungscode -s
+N Wiederherstellungsoption -en
+N Sicherungskopie -n
+N Sicherungsdatei -en
+N Sicherungsordner -n
+N Sicherungslaufwerk -e -en
+N Sicherungszeitplan Sicherungszeitpläne Sicherungszeitplänen
+N Datensicherungsplan Datensicherungspläne Datensicherungsplänen
+N Synchronisierungsfehler -n
+N Synchronisierungsstatus
+N Verbindungsabbruch Verbindungsabbrüche Verbindungsabbrüchen
+N Verbindungsproblem -e -en
+N Verbindungsaufbau
+N Netzwerkfreigabe -n
+N Netzwerkadapter -n
+N Netzwerkeinstellung -en
+N Netzwerkschlüssel -n
+N Gastnetzwerk -e -en
+N Funkverbindung -en
+N Funkloch Funklöcher Funklöchern
+N Empfangsproblem -e -en
+N Datenvolumen
+N Datenverbrauch
+N Passwortmanager
+N Passworttresor -e -en
+N Passphrase -n
+N Passkey -s
+N Anmeldecode -s
+N Bestätigungscode -s
+N Einmalpasswort Einmalpasswörter Einmalpasswörtern
+N Einmalcode -s
+N Sicherheitsabfrage -n
+N Sicherheitswarnung -en
+N Sicherheitsupdate -s
+N Sicherheitslücke -n
+N Phishingmail -s
+N Spamfilter
+N Spamordner -n
+N Kontowiederherstellung -en
+N Kontosperrung -en
+N Sitzungsablauf Sitzungsabläufe Sitzungsabläufen
+N Sitzungsverwaltung -en
+N Zugriffsanfrage -n
+N Zugriffsbeschränkung -en
+N Datenschutzeinstellung -en
+N Privatsphäreeinstellung -en
+
+# Entwicklung & Gaming
+N Autovervollständigung -en
+N Eingabevalidierung -en
+N Fehlermeldung -en
+N Fehlerprotokoll -e -en
+N Fehleranalyse -n
+N Fehlerbehebung -en
+N Fehlerbeschreibung -en
+N Fehlerreproduktion -en
+N Protokolldatei -en
+N Konfigurationsdatei -en
+N Konfigurationsfehler -n
+N Umgebungsvariable -n
+N Abhängigkeitskonflikt -e -en
+N Versionskonflikt -e -en
+N Versionsverwaltung -en
+N Versionshistorie -n
+N Versionsvergleich -e -en
+N Änderungsprotokoll -e -en
+N Änderungsverlauf Änderungsverläufe Änderungsverläufen
+N Funktionsumfang Funktionsumfänge Funktionsumfängen
+N Funktionsanfrage -n
+N Kompatibilitätsproblem -e -en
+N Speicherleck -s
+N Speicherverbrauch
+N Speicherauslastung -en
+N Prozessorauslastung -en
+N Ladebildschirm -e -en
+N Ladebalken
+N Ladeanimation -en
+N Ladefortschritt -e -en
+N Fortschrittsanzeige -n
+N Verbindungsanzeige -n
+N Spielstand Spielstände Spielständen
+N Spielstandssicherung -en
+N Spielstandsynchronisierung -en
+N Speicherpunkt -e -en
+N Speicherplatzmangel
+N Spielebibliothek -en
+N Spieleinstellung -en
+N Grafikeinstellung -en
+N Grafiktreiber -n
+N Grafikfehler -n
+N Texturfehler -n
+N Darstellungsfehler -n
+N Framerate -s
+N Framedrop -s
+N Matchmaking
+N Multiplayer
+N Singleplayer
+N Crossplay
+N Respawn -s
+N Respawnpunkt -e -en
+N Spawnpunkt -e -en
+N Hitbox -en
+N Speedrun -s
+N Speedrunner -n
+N Gamepad -s
+N Keybind -s
+N Keybinding -s
+N Tastenbelegung -en
+N Tastenzuweisung -en
+N Controllerbelegung -en
+N Spielersuche -n
+N Spielersitzung -en
+N Spielserver
+N Serverausfall Serverausfälle Serverausfällen
+N Serverwartung -en
+N Wartungsfenster -n
+N Verbindungsqualität -en
+N Paketverlust -e -en
+N Pingzeit -en
+N Eingabeverzögerung -en
+N Verbindungsverzögerung -en
+N Verbindungsunterbrechung -en
+N Sprachchat -s
+N Voicechat -s
+N Gruppenchat -s
+N Chatverlauf Chatverläufe Chatverläufen
+N Chateinladung -en
+N Freundschaftsanfrage -n
+N Freundesliste -n
+N Wunschliste -n
+N Merkliste -n
+N Inventarplatz Inventarplätze Inventarplätzen
+N Ausrüstungsgegenstand Ausrüstungsgegenstände Ausrüstungsgegenständen
+N Erfahrungspunkt -e -en
+N Fortschrittssystem -e -en
+N Schwierigkeitsgrad -e -en
+N Schwierigkeitsstufe -n
+N Spielabsturz Spielabstürze Spielabstürzen
+N Absturzbericht -e -en
+N Absturzprotokoll -e -en
+N Crashlog -s
+N Crashreport -s
+N Hotfix -es
+N Patchnote -s
+N Changelog -s
+W respawnen respawnt respawnte respawnten gerespawnt
+W spawnen spawnt spawnte spawnten gespawnt
+W despawnen despawnt despawnte despawnten
+W looten lootest lootet lootete looteten gelootet
+W grinden grindest grindet grindete grindeten gegrindet
+W nerfen nerfst nerft nerfte nerften generft
+W buffen buffst bufft buffte bufften gebufft
+W zocken zockst zockt zockte zockten gezockt
+W stummschalten stummgeschaltet
+W entmuten entmutet entmutete entmuteten
+W gecraftet craften craftet
+W gestreamt streambar
+W lagfrei ruckelfrei ruckelarm latenzarm
+W plattformübergreifend plattformübergreifende plattformübergreifenden
+W abwärtskompatibel aufwärtskompatibel geräteübergreifend
+W synchronisierbar exportierbar importierbar konfigurierbar
+W wiederverwendbar wiederverwendbare wiederverwendbaren
+W benutzerdefiniert benutzerdefinierte benutzerdefinierten
+W schreibgeschützt schreibgeschützte schreibgeschützten
+W passwortgeschützt passwortgeschützte passwortgeschützten
+W verschlüsselbar entschlüsselbar wiederherstellbar

@@ -1,0 +1,1814 @@
+{
+  "inputs": {
+    "core.py": "ede8afe2ea79e54cd3829e9651608c36ccfe6795ba61fa5ccd1945fdbf898649",
+    "decoder.py": "ef34e40cb7ab4381cb0edc3346b06c1193a00cb3115288b9d4fa15dec1175ea8",
+    "eval/harness.py": "5c71852da0ee49aa15d5422cbfae06cd49afdda8d8c4f18c670c0485aad33fd5"
+  },
+  "floors": [
+    0.0,
+    0.4
+  ],
+  "rare": 1000,
+  "common": 300,
+  "built": 300,
+  "languages": [
+    {
+      "language": "de",
+      "seconds": 160.46,
+      "total": 2077,
+      "differences": [],
+      "failures": [
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "ausgefühlt",
+            "expected": "ausgefüllt",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "ausgefühlt",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d2",
+            "context": "",
+            "typed": "fufunktioniert",
+            "expected": "funktioniert",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "fufunktioniert",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "krum",
+            "expected": "krumm",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "krum",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "aimmer",
+            "expected": "immer",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "aimmer",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "weild",
+            "expected": "weil",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "weild",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "jetz",
+            "expected": "jetzt",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "jetz",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d2",
+            "context": "",
+            "typed": "asnziege",
+            "expected": "Anzeige",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "asnziege",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "darau",
+            "expected": "darauf",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "darau",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_kleb",
+            "context": "sieht",
+            "typed": "ausdass",
+            "expected": "aus dass",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "ausdass",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d2",
+            "context": "",
+            "typed": "vollbrac",
+            "expected": "vollbracht",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "vollbrac",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "moch",
+            "expected": "noch",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "moch",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "gelösch",
+            "expected": "gelöscht",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "gelösch",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "schnmal",
+            "expected": "schonmal",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "schnmal",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d2",
+            "context": "so",
+            "typed": "langsman",
+            "expected": "langsam",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "langsman",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "effizien",
+            "expected": "effizient",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "effizien",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "es",
+            "typed": "verbesseren",
+            "expected": "verbessern",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "verbessert",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "beser",
+            "typed": "ung",
+            "expected": "und",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "ung",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "zusammen",
+            "typed": "gefühgt",
+            "expected": "gefügt",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "gefühgt",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d2",
+            "context": "es",
+            "typed": "eingei",
+            "expected": "einige",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "eingei",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d2",
+            "context": "",
+            "typed": "enwticklen",
+            "expected": "entwickeln",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "enwticklen",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_kleb",
+            "context": "",
+            "typed": "immernochund",
+            "expected": "immer noch und",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "immernochund",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_kleb",
+            "context": "",
+            "typed": "ursprünglichAutokorrektur",
+            "expected": "ursprünglich Autokorrektur",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "ursprünglichAutokorrektur",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "arbeiteb",
+            "expected": "arbeiten",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "arbeiteb",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "wieter",
+            "expected": "weiter",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "wieter",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "braucheb",
+            "expected": "brauchen",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "braucheb",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_d2",
+            "context": "die",
+            "typed": "einbeldung",
+            "expected": "Einblendung",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "Einbildung",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "gold_gross",
+            "context": "jetzt",
+            "typed": "fehler",
+            "expected": "Fehler",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "fehler",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "gold_gross",
+            "context": "das",
+            "typed": "ganze",
+            "expected": "Ganze",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "ganze",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_tippfehler",
+            "context": "",
+            "typed": "ich gehe sum Arzt.",
+            "expected": "ich gehe zum Arzt.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "ich gehe sum Arzt.",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_trennung",
+            "context": "",
+            "typed": "ich hab efragt ob es geht.",
+            "expected": "ich habe gefragt, ob es geht.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "ich hab gefragt, ob es geht.",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "korrektur_komma_optional",
+            "context": "",
+            "typed": "du gehst heute und ich gehe morgen.",
+            "expected": "du gehst heute, und ich gehe morgen.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "du gehst heute und ich gehe morgen.",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_tippfehler",
+            "context": "",
+            "typed": "das ist ein Missverständniss.",
+            "expected": "das ist ein Missverständnis.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "das ist ein Missverständniss.",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_kasus",
+            "context": "",
+            "typed": "ich habe das Termin verschoben.",
+            "expected": "ich habe den Termin verschoben.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "ich habe das Termin verschoben.",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_tippfehler",
+            "context": "",
+            "typed": "das ist standart.",
+            "expected": "das ist Standard.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "das ist standart.",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_tippfehler",
+            "context": "",
+            "typed": "ich habe gearbeitett.",
+            "expected": "ich habe gearbeitet.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "ich habe gearbeitett.",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_tippfehler",
+            "context": "",
+            "typed": "sie ist gekommenn.",
+            "expected": "sie ist gekommen.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "sie ist gekommenn.",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_umlaut",
+            "context": "",
+            "typed": "das ist schoen.",
+            "expected": "das ist schön.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "das ist schoen.",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_meldung",
+            "context": "",
+            "typed": "wie sum nicht korrigiert wird.",
+            "expected": "wie zum nicht korrigiert wird.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "wie sum nicht korrigiert wird.",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_meldung",
+            "context": "",
+            "typed": "Zudem könnte man wenn er aufzählungen erkennt diese trennen.",
+            "expected": "Zudem könnte man, wenn er Aufzählungen erkennt, diese trennen.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "Zudem könnte man, wenn er Aufzählungen erkennt diese trennen.",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "korrektur_abkuerzung",
+            "context": "",
+            "typed": "das ist die ui von der app.",
+            "expected": "das ist die UI von der app.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "das ist die UI von der App.",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "schutz_denglisch",
+            "context": "",
+            "typed": "Der Call war heute sehr lang.",
+            "expected": "Der Call war heute sehr lang.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "Der Fall war heute sehr lang.",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_schutz",
+            "context": "das",
+            "typed": "Benutzerberechtigungsmanagement",
+            "expected": "Benutzerberechtigungsmanagement",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Benutzerberechtigungmanagement",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_schutz",
+            "context": "mit",
+            "typed": "bioinformatischen",
+            "expected": "bioinformatischen",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Bioinformatischen",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_fehler",
+            "context": "ich",
+            "typed": "vegesse",
+            "expected": "vergesse",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "vegesse",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_fehler",
+            "context": "ich",
+            "typed": "wies",
+            "expected": "weiß",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "wies",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_fehler",
+            "context": "ich",
+            "typed": "ausversehn",
+            "expected": "aus Versehen",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "ausversehn",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_fehler",
+            "context": "ich",
+            "typed": "entscheideung",
+            "expected": "Entscheidung",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "entscheidung",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_fehler",
+            "context": "ich",
+            "typed": "Wahrscheindlichkeit",
+            "expected": "Wahrscheinlichkeit",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Wahrscheindlichkeit",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "selten",
+            "context": "",
+            "typed": "schoen",
+            "expected": "schoen",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "schön",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Spitzevielleicht",
+            "expected": "Spitzevielleicht",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Spitze vielleicht",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Ausnahmee",
+            "expected": "Ausnahmee",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Ausnahme",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Coronazudem",
+            "expected": "Coronazudem",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Corona Zudem",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Sängeren",
+            "expected": "Sängeren",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Sängerin",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Johannesseht",
+            "expected": "Johannesseht",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Johannes Seht",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Straßeen",
+            "expected": "Straßeen",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Straßen",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Jakehier",
+            "expected": "Jakehier",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Jake Hier",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Inflationn",
+            "expected": "Inflationn",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Inflation",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Forschers",
+            "expected": "Forschers",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Forscher",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Problemee",
+            "expected": "Problemee",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Probleme",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Immerhinhitze",
+            "expected": "Immerhinhitze",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Immerhin Hitze",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "kompositum_und_beugung",
+            "context": "die",
+            "typed": "Forschermein",
+            "expected": "Forschermein",
+            "suffix": " und dann",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Forscher mein",
+          "result": "falsch"
+        }
+      ],
+      "stats": {
+        "gold_d1": {
+          "count": 73,
+          "old_ok": 57,
+          "new_ok": 57,
+          "old_unchanged": 15,
+          "new_unchanged": 15,
+          "old_wrong": 1,
+          "new_wrong": 1,
+          "changed": 0
+        },
+        "gold_d2": {
+          "count": 17,
+          "old_ok": 10,
+          "new_ok": 10,
+          "old_unchanged": 6,
+          "new_unchanged": 6,
+          "old_wrong": 1,
+          "new_wrong": 1,
+          "changed": 0
+        },
+        "gold_gross": {
+          "count": 6,
+          "old_ok": 4,
+          "new_ok": 4,
+          "old_unchanged": 2,
+          "new_unchanged": 2,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "gold_kleb": {
+          "count": 8,
+          "old_ok": 5,
+          "new_ok": 5,
+          "old_unchanged": 3,
+          "new_unchanged": 3,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "gold_mehr": {
+          "count": 2,
+          "old_ok": 2,
+          "new_ok": 2,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "gold_riss": {
+          "count": 2,
+          "old_ok": 2,
+          "new_ok": 2,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "haeufig": {
+          "count": 300,
+          "old_ok": 300,
+          "new_ok": 300,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "kompositum_und_beugung": {
+          "count": 300,
+          "old_ok": 288,
+          "new_ok": 288,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 12,
+          "new_wrong": 12,
+          "changed": 0
+        },
+        "korrektur_abkuerzung": {
+          "count": 7,
+          "old_ok": 6,
+          "new_ok": 6,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 1,
+          "new_wrong": 1,
+          "changed": 0
+        },
+        "korrektur_aufzaehlung": {
+          "count": 2,
+          "old_ok": 2,
+          "new_ok": 2,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_dassdas": {
+          "count": 3,
+          "old_ok": 3,
+          "new_ok": 3,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_grossschreibung": {
+          "count": 26,
+          "old_ok": 26,
+          "new_ok": 26,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_kasus": {
+          "count": 1,
+          "old_ok": 0,
+          "new_ok": 0,
+          "old_unchanged": 1,
+          "new_unchanged": 1,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_komma": {
+          "count": 27,
+          "old_ok": 27,
+          "new_ok": 27,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_komma_optional": {
+          "count": 1,
+          "old_ok": 0,
+          "new_ok": 0,
+          "old_unchanged": 1,
+          "new_unchanged": 1,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_konjugation": {
+          "count": 6,
+          "old_ok": 6,
+          "new_ok": 6,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_marke": {
+          "count": 2,
+          "old_ok": 2,
+          "new_ok": 2,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_meldung": {
+          "count": 4,
+          "old_ok": 2,
+          "new_ok": 2,
+          "old_unchanged": 1,
+          "new_unchanged": 1,
+          "old_wrong": 1,
+          "new_wrong": 1,
+          "changed": 0
+        },
+        "korrektur_schutz": {
+          "count": 1,
+          "old_ok": 1,
+          "new_ok": 1,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_seitseid": {
+          "count": 2,
+          "old_ok": 2,
+          "new_ok": 2,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_tippfehler": {
+          "count": 28,
+          "old_ok": 23,
+          "new_ok": 23,
+          "old_unchanged": 5,
+          "new_unchanged": 5,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_trennung": {
+          "count": 1,
+          "old_ok": 0,
+          "new_ok": 0,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 1,
+          "new_wrong": 1,
+          "changed": 0
+        },
+        "korrektur_umlaut": {
+          "count": 9,
+          "old_ok": 8,
+          "new_ok": 8,
+          "old_unchanged": 1,
+          "new_unchanged": 1,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_adresse": {
+          "count": 6,
+          "old_ok": 6,
+          "new_ok": 6,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_dassdas": {
+          "count": 5,
+          "old_ok": 5,
+          "new_ok": 5,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_denglisch": {
+          "count": 12,
+          "old_ok": 11,
+          "new_ok": 11,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 1,
+          "new_wrong": 1,
+          "changed": 0
+        },
+        "schutz_fach": {
+          "count": 23,
+          "old_ok": 23,
+          "new_ok": 23,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_floskel": {
+          "count": 13,
+          "old_ok": 13,
+          "new_ok": 13,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_frage": {
+          "count": 8,
+          "old_ok": 8,
+          "new_ok": 8,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_gross": {
+          "count": 18,
+          "old_ok": 18,
+          "new_ok": 18,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_gross_kein": {
+          "count": 19,
+          "old_ok": 19,
+          "new_ok": 19,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_imperativ": {
+          "count": 3,
+          "old_ok": 3,
+          "new_ok": 3,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_komma": {
+          "count": 7,
+          "old_ok": 7,
+          "new_ok": 7,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_komma_kein": {
+          "count": 10,
+          "old_ok": 10,
+          "new_ok": 10,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_konjugation": {
+          "count": 12,
+          "old_ok": 12,
+          "new_ok": 12,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_kurz": {
+          "count": 3,
+          "old_ok": 3,
+          "new_ok": 3,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_marke": {
+          "count": 1,
+          "old_ok": 1,
+          "new_ok": 1,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_meldung": {
+          "count": 5,
+          "old_ok": 5,
+          "new_ok": 5,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_name": {
+          "count": 7,
+          "old_ok": 7,
+          "new_ok": 7,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_satz": {
+          "count": 20,
+          "old_ok": 20,
+          "new_ok": 20,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_seitseid": {
+          "count": 5,
+          "old_ok": 5,
+          "new_ok": 5,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_vergleich": {
+          "count": 8,
+          "old_ok": 8,
+          "new_ok": 8,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_zahl": {
+          "count": 6,
+          "old_ok": 6,
+          "new_ok": 6,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "selten": {
+          "count": 1000,
+          "old_ok": 999,
+          "new_ok": 999,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 1,
+          "new_wrong": 1,
+          "changed": 0
+        },
+        "unregelmaessig_fehler": {
+          "count": 18,
+          "old_ok": 13,
+          "new_ok": 13,
+          "old_unchanged": 4,
+          "new_unchanged": 4,
+          "old_wrong": 1,
+          "new_wrong": 1,
+          "changed": 0
+        },
+        "unregelmaessig_schutz": {
+          "count": 40,
+          "old_ok": 38,
+          "new_ok": 38,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 2,
+          "new_wrong": 2,
+          "changed": 0
+        }
+      }
+    },
+    {
+      "language": "en",
+      "seconds": 111.18,
+      "total": 1582,
+      "differences": [],
+      "failures": [
+        {
+          "case": {
+            "group": "gold_d1",
+            "context": "",
+            "typed": "coms",
+            "expected": "comes",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": true
+          },
+          "got": "coms",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "korrektur_typo",
+            "context": "",
+            "typed": "I recieve emails daily.",
+            "expected": "I receive emails daily.",
+            "suffix": "",
+            "kind": "sentence",
+            "casefold": false
+          },
+          "got": "I recieve emails daily.",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_protect",
+            "context": "my",
+            "typed": "counterintuitiveness",
+            "expected": "counterintuitiveness",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Counterintuitiveness",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_typo",
+            "context": "I",
+            "typed": "occured",
+            "expected": "occurred",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "occured",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_typo",
+            "context": "I",
+            "typed": "adress",
+            "expected": "address",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "adress",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_typo",
+            "context": "I",
+            "typed": "compatability",
+            "expected": "compatibility",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "compatability",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "unregelmaessig_typo",
+            "context": "I",
+            "typed": "mispeling",
+            "expected": "misspelling",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "mispeling",
+          "result": "ausgelassen"
+        },
+        {
+          "case": {
+            "group": "selten",
+            "context": "",
+            "typed": "committeemembers",
+            "expected": "committeemembers",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "committee members",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "selten",
+            "context": "",
+            "typed": "landscapers",
+            "expected": "landscapers",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "landscapes",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "selten",
+            "context": "",
+            "typed": "isw",
+            "expected": "isw",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "is",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "selten",
+            "context": "",
+            "typed": "Bettel",
+            "expected": "Bettel",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Better",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "selten",
+            "context": "",
+            "typed": "ehr",
+            "expected": "ehr",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "her",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "selten",
+            "context": "",
+            "typed": "Pradhanmantri",
+            "expected": "Pradhanmantri",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Pradhan Mantri",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "selten",
+            "context": "",
+            "typed": "Comcis",
+            "expected": "Comcis",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "Comics",
+          "result": "falsch"
+        },
+        {
+          "case": {
+            "group": "haeufig",
+            "context": "",
+            "typed": "iphone",
+            "expected": "iphone",
+            "suffix": " and then",
+            "kind": "word",
+            "casefold": false
+          },
+          "got": "iPhone",
+          "result": "falsch"
+        }
+      ],
+      "stats": {
+        "gold_d1": {
+          "count": 2,
+          "old_ok": 1,
+          "new_ok": 1,
+          "old_unchanged": 1,
+          "new_unchanged": 1,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "gold_d2": {
+          "count": 1,
+          "old_ok": 1,
+          "new_ok": 1,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "gold_kleb": {
+          "count": 2,
+          "old_ok": 2,
+          "new_ok": 2,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "haeufig": {
+          "count": 300,
+          "old_ok": 299,
+          "new_ok": 299,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 1,
+          "new_wrong": 1,
+          "changed": 0
+        },
+        "korrektur_agreement": {
+          "count": 6,
+          "old_ok": 6,
+          "new_ok": 6,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_apostrophe": {
+          "count": 8,
+          "old_ok": 8,
+          "new_ok": 8,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_brand": {
+          "count": 3,
+          "old_ok": 3,
+          "new_ok": 3,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_comma": {
+          "count": 26,
+          "old_ok": 26,
+          "new_ok": 26,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_contraction": {
+          "count": 15,
+          "old_ok": 15,
+          "new_ok": 15,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_list": {
+          "count": 3,
+          "old_ok": 3,
+          "new_ok": 3,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_pronoun": {
+          "count": 8,
+          "old_ok": 8,
+          "new_ok": 8,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_schutz": {
+          "count": 1,
+          "old_ok": 1,
+          "new_ok": 1,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "korrektur_typo": {
+          "count": 15,
+          "old_ok": 14,
+          "new_ok": 14,
+          "old_unchanged": 1,
+          "new_unchanged": 1,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_address": {
+          "count": 6,
+          "old_ok": 6,
+          "new_ok": 6,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_auxiliary": {
+          "count": 6,
+          "old_ok": 6,
+          "new_ok": 6,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_base": {
+          "count": 9,
+          "old_ok": 9,
+          "new_ok": 9,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_be": {
+          "count": 10,
+          "old_ok": 10,
+          "new_ok": 10,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_brand": {
+          "count": 2,
+          "old_ok": 2,
+          "new_ok": 2,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_contraction": {
+          "count": 9,
+          "old_ok": 9,
+          "new_ok": 9,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_modal": {
+          "count": 7,
+          "old_ok": 7,
+          "new_ok": 7,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_name": {
+          "count": 6,
+          "old_ok": 6,
+          "new_ok": 6,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_nocomma": {
+          "count": 30,
+          "old_ok": 30,
+          "new_ok": 30,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_number": {
+          "count": 5,
+          "old_ok": 5,
+          "new_ok": 5,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_past": {
+          "count": 1,
+          "old_ok": 1,
+          "new_ok": 1,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_phrase": {
+          "count": 14,
+          "old_ok": 14,
+          "new_ok": 14,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_progressive": {
+          "count": 3,
+          "old_ok": 3,
+          "new_ok": 3,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_question": {
+          "count": 7,
+          "old_ok": 7,
+          "new_ok": 7,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_sentence": {
+          "count": 9,
+          "old_ok": 9,
+          "new_ok": 9,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_tech": {
+          "count": 8,
+          "old_ok": 8,
+          "new_ok": 8,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "schutz_third": {
+          "count": 4,
+          "old_ok": 4,
+          "new_ok": 4,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        },
+        "selten": {
+          "count": 1000,
+          "old_ok": 993,
+          "new_ok": 993,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 7,
+          "new_wrong": 7,
+          "changed": 0
+        },
+        "unregelmaessig_protect": {
+          "count": 38,
+          "old_ok": 37,
+          "new_ok": 37,
+          "old_unchanged": 0,
+          "new_unchanged": 0,
+          "old_wrong": 1,
+          "new_wrong": 1,
+          "changed": 0
+        },
+        "unregelmaessig_typo": {
+          "count": 18,
+          "old_ok": 14,
+          "new_ok": 14,
+          "old_unchanged": 4,
+          "new_unchanged": 4,
+          "old_wrong": 0,
+          "new_wrong": 0,
+          "changed": 0
+        }
+      }
+    }
+  ]
+}

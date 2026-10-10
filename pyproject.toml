@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mora"
+dynamic = ["version"]
+description = "A local, system-wide typing assistant for Windows: autocorrect, completion, capitalization and commas that learn how you type."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Elias Abadi" }]
+requires-python = ">=3.11"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: English",
+    "Natural Language :: German",
+    "Operating System :: Microsoft :: Windows :: Windows 10",
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Programming Language :: Python :: 3",
+    "Topic :: Text Processing :: Linguistic",
+    "Topic :: Utilities",
+]
+dependencies = [
+    "Pillow>=10.0",
+    "pystray>=0.19.5",
+    "comtypes>=1.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "psutil>=5.9", "numpy>=1.26"]
+build = ["pyinstaller>=6.0"]
+
+[project.urls]
+Homepage = "https://github.com/elias-abadi/mora"
+Issues = "https://github.com/elias-abadi/mora/issues"
+
+[project.gui-scripts]
+mora = "mora.launcher:run"
+
+[tool.setuptools.dynamic]
+version = { attr = "mora.app_version.APP_VERSION" }
+
+[tool.setuptools.packages.find]
+include = ["mora*"]
+
+[tool.setuptools.package-data]
+"mora.data" = ["*.tsv", "*.json", "*.txt", "NOTICE.md", "licenses/*.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

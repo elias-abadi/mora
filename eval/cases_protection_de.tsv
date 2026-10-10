@@ -1,0 +1,202 @@
+# Text<TAB>Tag
+# Already correct. Every change is an error.
+Ich habe heute keine Zeit.	satz
+Wir treffen uns morgen um acht.	satz
+Das Projekt läuft gut.	satz
+Kannst du mir bitte helfen?	frage
+Vielen Dank für deine Nachricht.	floskel
+Mit freundlichen Grüßen	floskel
+Ich freue mich auf deine Antwort.	floskel
+Der Termin steht fest.	satz
+Sie geht heute ins Büro.	konjugation
+Sie gehen heute ins Büro.	konjugation
+Wir haben das Problem gelöst.	konjugation
+Er ist gestern angekommen.	konjugation
+Ich sehe sie gehen.	konjugation
+Ich lasse ihn arbeiten.	konjugation
+Die Kinder spielen draußen.	konjugation
+Das Auto fährt schnell.	konjugation
+Ich bin so schnell wie möglich da.	vergleich
+Er ist größer als ich.	vergleich
+Das ist genauso gut wie vorher.	vergleich
+Sie arbeitet mehr als er.	vergleich
+Ich gehe und komme wieder.	komma_kein
+Wir essen und trinken.	komma_kein
+Er liest und schreibt gern.	komma_kein
+Das Haus in der Straße ist neu.	komma_kein
+Der Mann mit dem Hut lacht.	komma_kein
+Ich fahre nach Berlin und München.	komma_kein
+Es gibt Brot und Butter.	komma_kein
+Wir kaufen Äpfel und Birnen.	komma_kein
+Das rote große Auto steht dort.	komma_kein
+Ein sehr schöner Tag heute.	komma_kein
+Bitte melde dich bei mir.	imperativ
+Schick mir das bitte zu.	imperativ
+Ruf mich später an.	imperativ
+Die Besprechung beginnt um zehn.	satz
+Der Bericht ist fertig.	satz
+Ich habe die Datei angehängt.	satz
+Kannst du das übernehmen?	frage
+Wann hast du Zeit?	frage
+Wo ist das Dokument?	frage
+Wie läuft es bei dir?	frage
+Warum funktioniert das nicht?	frage
+Was meinst du dazu?	frage
+Wer ist dafür zuständig?	frage
+Alles klar, danke dir.	floskel
+Kein Problem, mache ich.	floskel
+Bis bald und schöne Grüße	floskel
+Ich melde mich, sobald ich mehr weiß.	komma
+Wenn du willst, machen wir das so.	komma
+Er sagte, dass er kommt.	komma
+Ich weiß nicht, ob das geht.	komma
+Das Meeting, das gestern war, lief gut.	komma
+Sie fragte, wann wir anfangen.	komma
+Die Software läuft stabil.	fach
+Der Server ist neu gestartet.	fach
+Ich habe den Fehler behoben.	fach
+Die Datenbank ist gesichert.	fach
+Bitte prüfe den Pull Request.	fach
+Das Update ist installiert.	fach
+Der Build ist durchgelaufen.	fach
+Ich schaue mir den Code an.	fach
+Das Passwort wurde geändert.	fach
+Die Konfiguration stimmt.	fach
+Wir deployen heute Abend.	fach
+Der Test ist grün.	fach
+Ich habe zwei Stunden gebraucht.	zahl
+Es kostet 30 Euro.	zahl
+Wir sind zu dritt.	zahl
+Der Zug fährt um 14 Uhr.	zahl
+Ich wohne in der Hauptstraße 12.	zahl
+Meine Nummer ist 0170 1234567.	zahl
+Schreib mir an test@example.com	adresse
+Die Seite ist unter example.com/test	adresse
+Der Pfad ist C:\Users\Test	adresse
+Nutze die Datei config.json	adresse
+Das steht in README.md	adresse
+Ich nutze Python und JavaScript.	adresse
+Er heißt Thomas Müller.	name
+Frau Schmidt ruft an.	name
+Herr Meier ist im Urlaub.	name
+Wir fahren nach Frankfurt am Main.	name
+Das Team in Hamburg arbeitet daran.	name
+Der Chef von Anna heißt Peter.	name
+Ich habe mit Lisa gesprochen.	name
+Guten Morgen, wie geht es dir?	floskel
+Schönes Wochenende euch allen.	floskel
+Ich wünsche dir alles Gute.	floskel
+Herzlichen Glückwunsch zum Geburtstag.	floskel
+Es tut mir leid, das war mein Fehler.	floskel
+Entschuldige die späte Antwort.	floskel
+Danke für die schnelle Rückmeldung.	floskel
+Ich habe deine Mail erhalten.	satz
+Die Rechnung ist bezahlt.	satz
+Der Vertrag liegt vor.	satz
+Wir starten nächste Woche.	satz
+Der Urlaub ist genehmigt.	satz
+Die Lieferung kommt am Freitag.	satz
+Ich bin ab morgen wieder da.	satz
+Das Angebot gilt bis Ende des Monats.	satz
+Wir haben alles besprochen.	satz
+Die Präsentation ist vorbereitet.	satz
+Ich kümmere mich darum.	satz
+Das lässt sich einrichten.	satz
+Wir sollten das noch klären.	satz
+Ich denke, das passt so.	komma
+Das machen wir morgen.	gross_kein
+Ich kann das machen.	gross_kein
+Wir wollen das besprechen.	gross_kein
+Das müssen wir noch klären.	gross_kein
+Die haben wir schon bekommen.	gross_kein
+Den kenne ich noch nicht.	gross_kein
+Dem stimme ich zu.	gross_kein
+Das ist mir zu viel.	gross_kein
+Ich habe mehr als genug.	gross_kein
+Es ist viel zu spät.	gross_kein
+Wir sind ein bisschen spät dran.	gross_kein
+Das war weniger gut.	gross_kein
+Ich mag das nicht.	gross_kein
+Kannst du das kurz prüfen?	gross_kein
+Wir sollten das schnell klären.	gross_kein
+Ich lasse das so stehen.	gross_kein
+Das ist ein guter Vorschlag.	gross
+Kein Problem für mich.	gross
+Im Büro ist es ruhig.	gross
+Am Freitag habe ich Zeit.	gross
+Zum Glück hat es geklappt.	gross
+Vielen Dank für alles.	gross
+Guten Morgen zusammen.	gross
+Herzlichen Glückwunsch nachträglich.	gross
+Schönes Wochenende noch.	gross
+Mit freundlichen Grüßen und bis bald	gross
+Eine kurze Rückmeldung wäre gut.	gross
+Meine Antwort kommt später.	gross
+Unsere Planung steht soweit.	gross
+Der Build ist durchgelaufen.	fach
+Ich habe den Commit gepusht.	fach
+Das Deployment lief sauber.	fach
+Der Merge hat Konflikte.	fach
+Das Refactoring ist fertig.	fach
+Ich schaue in die Codebase.	fach
+Der Branch ist gemergt.	fach
+Wir machen ein Rollback.	fach
+Das Repo ist öffentlich.	fach
+Ich prüfe den Stacktrace.	fach
+Der Timeout war zu kurz.	fach
+Ich glaube, das ist gut so.	dassdas
+Ich weiß, dass du kommst.	dassdas
+Das Buch, das du meinst, liegt hier.	dassdas
+Ich sehe das Auto nicht.	dassdas
+Ich hoffe das Beste.	dassdas
+Seit gestern geht es wieder.	seitseid
+Ihr seid schon da.	seitseid
+Seid bitte pünktlich.	seitseid
+Seit wann ist das so?	seitseid
+Wir warten seit einer Stunde.	seitseid
+Sie geht heute früher.	konjugation
+Sie gehen heute früher.	konjugation
+Sie hat das gemacht.	konjugation
+Sie haben das gemacht.	konjugation
+Er ist größer als sein Bruder.	vergleich
+Das dauert länger als gedacht.	vergleich
+Sie kam später als ich.	vergleich
+Ich arbeite mehr als sonst.	vergleich
+Da musst du schauen, wie du diese lösen kannst.	gross_kein
+Ich weiß, dass wir das machen müssen.	gross_kein
+Das Lösen der Aufgabe war schwer.	gross
+Er hat das Schreiben erhalten.	gross
+Im Deutschen wird das anders geschrieben.	gross
+Da musst du schauen, wie du diese lösen kannst.	meldung
+Der Wortschatz könnte immer noch weiter sein.	meldung
+Ich sehe keine Kommas, die eingefügt werden.	meldung
+Ich schätze weiterhin mit Tests und dann verbessern.	meldung
+Es gibt immer wieder falsche Trennungen und Korrekturen.	meldung
+Zudem könnte man, wenn er Aufzählungen erkennt, diese trennen.	gross_kein
+Ich möchte, dass du das Lesen übst.	gross
+Ich kann das nicht, das Warten macht mich nervös.	gross
+Das ist ein Bug.	kurz
+Ich habe die App getestet.	kurz
+Der Bus kommt gleich.	kurz
+OpenAI hat ein neues Modell vorgestellt.	marke
+# 19 September 2026: loanwords in German. Reports on 17–18 September: devs->des, autofill->auto Fill,
+# bugt->beugt. All came from Windows spell checking; the decoder alone preserved them.
+# Protect the word rather than its casing: "der Call", "das Issue", "die Accounts" are nouns in German
+# and require capitals. Earlier all-lowercase expectations wrongly measured German orthography as an
+# error.
+Die Devs haben das gebaut.	denglisch
+Wir müssen das noch mergen.	denglisch
+# This row needs --spellcheck. Without it, "Der Call war heute sehr lang." becomes "Der Fall war heute
+# sehr lang.": Call initially leads (-13.42 vs -14.48), but Fall war is 2.8 nats more frequent. At
+# runtime core._allow_edit protects spell-checker-confirmed words. All five tested sentences were
+# preserved with spell checking on 19 September 2026.
+Der Call war heute sehr lang.	denglisch
+Das Issue ist immer noch offen.	denglisch
+Die Accounts sind alle weg.	denglisch
+Der Hotfix kommt heute Abend.	denglisch
+Ich nutze autofill jeden Tag.	denglisch
+Wir wollen morgen deployen und dann gehen.	denglisch
+Ich habe das gestern schon gepusht.	denglisch
+Wir haben den Branch gestern gemergt.	denglisch
+Das Tooling im Frontend ist gut.	denglisch
+Sie hat den Termin leider gecancelt.	denglisch

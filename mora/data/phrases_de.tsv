@@ -1,0 +1,193 @@
+# Reviewed expressions and common direct word sequences; these are not corpus probabilities.
+herzlichen glückwunsch	zum
+mit freundlichen	Grüßen
+vielen dank für	deine
+zum beispiel	bei	0.034
+in der	Regel	0.014
+im großen und	Ganzen
+auf jeden	Fall
+auf keinen	Fall
+alles in	allem
+nach wie	vor
+hin und	wieder
+ab und	zu
+von zeit zu	Zeit
+so schnell wie	möglich
+so bald wie	möglich
+so gut wie	möglich
+ich freue mich	auf
+ich freue mich auf	deine
+ich bitte um	Entschuldigung
+es tut mir	leid
+tut mir	leid
+herzlich	willkommen	0.431
+bis zum nächsten	Mal
+steht zur	Verfügung
+stehen zur	Verfügung
+stelle zur	Verfügung
+stellen wir zur	Verfügung
+ich stehe zur	Verfügung
+in bezug	auf
+im hinblick	auf
+mit hilfe	von
+auf grundlage	der
+meiner meinung	nach
+ehrlich	gesagt	0.44
+mit anderen	Worten
+um ehrlich zu	sein
+es handelt sich	um
+es kommt darauf	an
+ich gehe davon	aus
+ich bin mir	sicher
+unter anderem	auch	0.037
+vielen dank im	Voraus
+# Added 8 September 2026. Each row is a fixed expression with a known next word, not a co-occurrence
+# probability.
+vielen dank	für
+vielen dank für die	schnelle
+vielen dank für deine	Nachricht
+herzlichen glückwunsch zum	Geburtstag
+mit besten	Grüßen
+liebe grüße	und
+sehr geehrte damen	und
+sehr geehrte damen und	Herren
+sehr geehrter	Herr
+im anhang	findest
+bei rückfragen	stehe
+bei rückfragen stehe ich	gerne
+ich melde mich	bei
+ich melde mich bei	dir
+ich komme darauf	zurück
+ich gebe dir	Bescheid
+gib mir kurz	Bescheid
+sag mir kurz	Bescheid
+lass es mich	wissen
+lass mich	wissen
+gar kein	Problem
+das passt	so
+das tut mir	leid
+es tut mir sehr	leid
+entschuldige die	späte
+entschuldige die späte	Antwort
+danke für die	Rückmeldung
+danke für die schnelle	Rückmeldung
+danke für deine	Nachricht
+ich wünsche dir alles	Gute
+bis zum	nächsten	0.022
+wir sehen uns	morgen
+kannst du mir	bitte
+könntest du mir	bitte
+wäre es möglich	dass
+ist es	möglich	0.011
+vielen dank im voraus	für
+geht in	Ordnung
+das geht in	Ordnung
+je nachdem	ob
+gegebenenfalls	auch	0.258
+soweit ich	weiß
+im grunde	genommen
+am ende des	Tages
+ganz im	Gegenteil
+das stimmt	nicht
+da hast du	recht
+du hast	recht
+ich stimme dir	zu
+ich bin einverstanden	mit
+ich bin damit	einverstanden
+wir sollten uns	kurz
+hast du kurz	Zeit
+was hältst du	davon
+gibt es noch	Fragen
+falls du	Fragen
+falls du fragen	hast
+solltest du fragen	haben
+melde dich bei	Fragen
+ich kümmere mich	darum
+ich schaue mir das	an
+ich prüfe das	nochmal
+ich habe es	erledigt
+das mache ich	gerne
+im anschluss	daran
+im nachgang	zum
+zum	Beispiel	0.3
+vielen	Dank	0.9
+herzlichen	Dank	0.7
+schönes	Wochenende	0.7
+sehr	gerne	0.02
+liebe	Grüße	0.008
+# Greetings and closings absent from the news corpus. Confidence is editorial and deliberately below 1
+# so the engine display threshold still applies.
+besten	Dank	0.7
+freundliche	Grüße	0.8
+# Multiple continuations per key: no card without a typed prefix, because confidence is low. A letter
+# can disambiguate: "guten Mo" -> Morgen, "guten Ab" -> Abend.
+guten	Morgen	0.4
+guten	Tag	0.3
+guten	Abend	0.25
+guten	Appetit	0.15
+schönen	Abend	0.3
+schönen	Tag	0.3
+schönen	Feierabend	0.2
+schönen	Urlaub	0.15
+viel	Erfolg	0.35
+viel	Spaß	0.3
+viel	Glück	0.25
+gute	Nacht	0.4
+gute	Besserung	0.3
+gute	Reise	0.2
+alles	Gute	0.4
+alles	klar	0.3
+herzlichen	Glückwunsch	0.45
+zum	Glück	0.15
+frohe	Weihnachten	0.6
+frohes	Fest	0.6
+guten	Rutsch	0.1
+# 13 September 2026: greetings and email/chat expressions. The news corpus offers Zweck, Weg, Job and
+# Start after "guten", missing conversational greetings.
+viele	Grüße	0.35
+beste	Grüße	0.3
+herzliche	Grüße	0.4
+schöne	Grüße	0.3
+mit herzlichen	Grüßen
+mit lieben	Grüßen
+einen schönen	Tag	0.35
+einen guten	Rutsch	0.2
+bis	später	0.1
+bis	bald	0.1
+bis	morgen	0.1
+# Email: openings and attachments
+anbei	die	0.25
+im	Anhang	0.01
+wie	besprochen	0.02
+wie besprochen	schicke
+melde dich	gern
+bei	Fragen	0.02
+bei Fragen	melde
+gib mir	Bescheid	0.4
+sag mir	Bescheid	0.5
+freue mich	auf	0.6
+freue mich auf	deine
+ich hoffe	es	0.2
+kurze	Rückfrage	0.15
+eine kurze	Frage	0.3
+# Verbindungen
+im	Hinblick	0.005
+in	Bezug	0.01
+im	Zusammenhang	0.01
+im Zusammenhang	mit
+im	Rahmen	0.02
+im Rahmen	des	0.24
+unter	anderem	0.04
+in der	Lage	0.03
+in der Lage	zu
+es geht	um	0.3
+zur	Verfügung	0.05
+zur Verfügung	stehen	0.177
+in	Ordnung	0.02
+kein	Problem	0.08
+# Arbeit
+Bescheid	geben	0.4
+Rücksprache	halten	0.8
+einen Termin	vereinbaren	0.4
+auf dem	Laufenden	0.2
+auf dem Laufenden	halten

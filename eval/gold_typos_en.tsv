@@ -1,0 +1,10 @@
+# Real English inputs from historical learned_en.json, manually mapped to intended forms. Small
+# initial list; no invented logs or training sentences. Ambiguous fragments (eyeand, feelopus, tie)
+# and German entries omitted.
+# previous word (empty = unknown)<TAB>typed<TAB>intended<TAB>class.
+# d1 = one edit; d2 = two edits; kleb = missing space.
+	coms	comes	d1
+	todayfor	today for	kleb
+	wasthere	was there	kleb
+	wasnt	wasn't	d1
+	definetly	definitely	d2
