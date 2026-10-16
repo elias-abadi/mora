@@ -1,0 +1,295 @@
+"""The local model as a background service.
+
+A llama.cpp server (CPU build) runs as a child process with below-normal
+priority and two threads. mora never waits for it: the engine posts jobs, a
+worker thread answers them, and results come back through `on_result` - in
+the app straight into the hook's worker queue, where they are checked against
+the text as it is THEN (the user may have typed on).
+
+Jobs:
+  correct  the word just finished: noisy channel over the model's next-word
+           distribution plus lexicon candidates (scorer.Scorer.correct)
+  dist     the next-word distribution for a context, for autofill. Latest wins:
+           only the newest context is computed, older requests are dropped.
+
+Nothing here touches the keyboard or Windows text APIs. If the server cannot be
+started, `ready` stays False and mora works exactly as without it.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import socket
+import subprocess
+import threading
+import time
+import urllib.request
+from collections import OrderedDict, deque
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Callable, Optional
+
+from mora.ai.scorer import Lex, Scorer
+
+log = logging.getLogger(__name__)
+
+TOP_K = 400
+CONTEXT_CHARS = 600
+CACHE = 48
+MAX_PENDING_CORRECTIONS = 4
+OOV = 14.0
+N_EXACT = 3
+# Parallel server slots: the exact scores of one correction are decoded as one batch.
+SLOTS = 4
+DEFAULT_MODEL = "gemma3-270m-q4_0.gguf"
+_BELOW_NORMAL = 0x00004000
+_NO_WINDOW = 0x08000000
+
+
+def default_runtime_dir() -> Optional[Path]:
+    """Where llama-server.exe and the model live: MORA_LOCAL_AI_DIR, the folder
+    `local_ai` next to the package, or the research setup."""
+    for cand in (os.environ.get("MORA_LOCAL_AI_DIR"),
+                 str(Path(__file__).resolve().parents[2] / "local_ai"),
+                 "C:/idee/lokal-ki"):
+        if cand and (Path(cand) / "bin" / "llama-server.exe").exists():
+            return Path(cand)
+    return None
+
+
+def _free_port() -> int:
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+class LocalAI:
+    def __init__(self, dict_path: Path, channel, runtime_dir: Optional[Path] = None,
+                 model: Optional[str] = None, threads: int = 0) -> None:
+        self.dict_path = Path(dict_path)
+        self.channel = channel
+        self.runtime_dir = runtime_dir or default_runtime_dir()
+        self.model = model or os.environ.get("MORA_LOCAL_AI_MODEL") or DEFAULT_MODEL
+        # Below-normal priority: Windows always prefers the user's programs, so the
+        # model may use four cores (half of a typical CPU) without being felt.
+        self.threads = threads or int(os.environ.get("MORA_LOCAL_AI_THREADS") or min(4, max(1, (os.cpu_count() or 2) // 2)))
+        self.ready = False
+        self.on_result: Optional[Callable[[tuple], None]] = None
+        self.lex: Optional[Lex] = None
+        self._proc: Optional[subprocess.Popen] = None
+        self._base = ""
+        self._cache: "OrderedDict[str, Scorer]" = OrderedDict()
+        self._corrections: deque = deque()
+        self._want_dist: Optional[str] = None
+        self._cv = threading.Condition()
+        self._stop = False
+        self._thread: Optional[threading.Thread] = None
+        self._pool = ThreadPoolExecutor(SLOTS, thread_name_prefix="mora-local-ai-exact")
+        self.stats = {"corrections": 0, "changed": 0, "dists": 0, "ms_correct": 0.0, "ms_dist": 0.0}
+
+    # ------------------------------------------------------------ lifecycle
+
+    def start(self) -> None:
+        """Start the server and the worker in the background; returns at once."""
+        if self._thread is not None:
+            return
+        self._thread = threading.Thread(target=self._run, name="mora-local-ai", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        with self._cv:
+            self._stop = True
+            self._cv.notify_all()
+        if self._proc is not None:
+            try:
+                self._proc.kill()
+            except OSError:
+                pass
+        self.ready = False
+
+    def _launch(self) -> bool:
+        if self.runtime_dir is None:
+            log.info("local AI: no runtime found")
+            return False
+        exe = self.runtime_dir / "bin" / "llama-server.exe"
+        model = self.runtime_dir / "models" / self.model
+        if not exe.exists() or not model.exists():
+            log.info("local AI: missing %s or %s", exe.name, model.name)
+            return False
+        port = _free_port()
+        args = [str(exe), "-m", str(model), "--host", "127.0.0.1", "--port", str(port),
+                "-t", str(self.threads), "-tb", str(self.threads), "-c", str(2048 * SLOTS), "-np", str(SLOTS),
+                "--no-webui"]
+        self._proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                      stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _BELOW_NORMAL)
+        self._base = f"http://127.0.0.1:{port}"
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline and not self._stop:
+            if self._proc.poll() is not None:
+                log.warning("local AI: server exited with %s", self._proc.returncode)
+                return False
+            try:
+                with urllib.request.urlopen(self._base + "/health", timeout=1) as r:
+                    if r.status == 200:
+                        return True
+            except Exception:
+                time.sleep(0.25)
+        return False
+
+    # ------------------------------------------------------------ requests (any thread)
+
+    def scorer(self, ctx: str) -> Optional[Scorer]:
+        with self._cv:
+            sc = self._cache.get(_key(ctx))
+            if sc is not None:
+                self._cache.move_to_end(_key(ctx))
+            return sc
+
+    def request_dist(self, ctx: str) -> None:
+        if not self.ready:
+            return
+        with self._cv:
+            if _key(ctx) in self._cache:
+                return
+            self._want_dist = ctx
+            self._cv.notify()
+
+    def request_correct(self, job: dict) -> None:
+        if not self.ready:
+            return
+        with self._cv:
+            self._corrections.append(job)
+            while len(self._corrections) > MAX_PENDING_CORRECTIONS:
+                self._corrections.popleft()
+            self._cv.notify()
+
+    # ------------------------------------------------------------ worker
+
+    def _run(self) -> None:
+        try:
+            self.lex = Lex(self.dict_path)
+            if not self._launch():
+                self.stop()
+                return
+            self._dist("Hello")        # warm up
+            self.ready = True
+            log.info("local AI ready (%s, %d threads)", self.model, self.threads)
+        except Exception:
+            log.exception("local AI could not start")
+            self.stop()
+            return
+        while True:
+            with self._cv:
+                while not self._stop and not self._corrections and self._want_dist is None:
+                    self._cv.wait()
+                if self._stop:
+                    return
+                job = self._corrections.popleft() if self._corrections else None
+                want = None if job is not None else self._want_dist
+                if job is None:
+                    self._want_dist = None
+            try:
+                if job is not None:
+                    self._correct(job)
+                elif want is not None:
+                    self._dist(want)
+                    self._emit(("ready", want))
+            except Exception:
+                log.debug("local AI job failed", exc_info=True)
+                if self._proc is not None and self._proc.poll() is not None:
+                    log.warning("local AI server died - off until restart")
+                    self.ready = False
+                    return
+
+    def _emit(self, item: tuple) -> None:
+        cb = self.on_result
+        if cb is not None:
+            try:
+                cb(item)
+            except Exception:
+                log.debug("local AI result could not be delivered", exc_info=True)
+
+    def _post(self, path: str, body: dict) -> dict:
+        req = urllib.request.Request(self._base + path, data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.loads(r.read())
+
+    def _dist(self, ctx: str) -> Scorer:
+        sc = self.scorer(ctx)
+        if sc is not None:
+            return sc
+        t = time.perf_counter()
+        r = self._post("/completion", {"prompt": _prompt(ctx), "n_predict": 1, "n_probs": TOP_K,
+                                       "temperature": 0, "cache_prompt": True,
+                                       "post_sampling_probs": False})
+        top = r["completion_probabilities"][0]["top_logprobs"]
+        sc = Scorer(self.lex, [(x["token"], x["logprob"]) for x in top])
+        self.stats["dists"] += 1
+        self.stats["ms_dist"] += 1000 * (time.perf_counter() - t)
+        with self._cv:
+            self._cache[_key(ctx)] = sc
+            while len(self._cache) > CACHE:
+                self._cache.popitem(last=False)
+        return sc
+
+    def word_logp(self, ctx: str, word: str) -> float:
+        """Exact log P(" word" | ctx) over the canonical tokens.
+
+        With temperature < 0 llama-server reports the raw softmax; `logit_bias` only
+        steers which token is taken. A grammar would do the same at three times the
+        cost (it checks the whole vocabulary every step: 261 vs 79 ms for four tokens
+        with Gemma). If the boosted pieces come out in another order - typical for a
+        typo - the word is scored step by step instead; both give the grammar's value.
+        """
+        ids = self._post("/tokenize", {"content": " " + word, "add_special": False})["tokens"]
+        r = self._post("/completion", {
+            "prompt": _prompt(ctx), "n_predict": len(ids), "temperature": -1, "cache_prompt": True,
+            "n_probs": 1, "logit_bias": [[i, 100] for i in set(ids)], "return_tokens": True})
+        if r.get("tokens") == ids:
+            return sum(p["logprob"] for p in r["completion_probabilities"])
+        total, prompt = 0.0, [_prompt(ctx)]
+        for i in ids:
+            r = self._post("/completion", {"prompt": prompt, "n_predict": 1, "temperature": -1,
+                                           "cache_prompt": True, "n_probs": 1, "logit_bias": [[i, 100]]})
+            total += r["completion_probabilities"][0]["logprob"]
+            prompt = prompt + [i]
+        return total
+
+    def _correct(self, job: dict) -> None:
+        t = time.perf_counter()
+        ctx, typed = job["ctx"], job["typed"]
+        word = typed.lower()
+        sc = self._dist(ctx)
+        wanted = sc.exact_wanted(word, self.channel, N_EXACT)
+        exact = dict(zip(wanted, self._pool.map(lambda w: self.word_logp(ctx, w), wanted)))
+        typed_lp = exact.get(word) if word not in sc.tok else None
+        best, margin = sc.correct(word, self.channel, OOV, typed_lp, exact=exact, n_exact=N_EXACT)
+        self.stats["corrections"] += 1
+        self.stats["ms_correct"] += 1000 * (time.perf_counter() - t)
+        if best == word:
+            return
+        if typed[:1].isupper():
+            best = best[:1].upper() + best[1:]
+        self.stats["changed"] += 1
+        self._emit(("correct", job, best, round(margin, 2)))
+
+    def snapshot(self) -> dict:
+        s = dict(self.stats)
+        n = max(1, s["corrections"])
+        d = max(1, s["dists"])
+        return {"ready": self.ready, "corrections": s["corrections"], "changed": s["changed"],
+                "ms_correct_avg": round(s["ms_correct"] / n, 1), "ms_dist_avg": round(s["ms_dist"] / d, 1)}
+
+
+def _key(ctx: str) -> str:
+    return ctx[-CONTEXT_CHARS:]
+
+
+def _prompt(ctx: str) -> str:
+    ctx = ctx[-CONTEXT_CHARS:]
+    # The model needs something before the first word of a field.
+    return ctx if ctx.strip() else "\n"

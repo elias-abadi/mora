@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import math
 import os
 import re
 from dataclasses import dataclass
@@ -494,6 +495,17 @@ class Engine:
         # here but at the next word end: (form, confidence p).
         self._card_offer: Optional[tuple[str, float]] = None
         self._card_taken = False
+        # Local AI (mora/ai): set by main.py, None without the runtime. The screen
+        # text since the last hard reset is `ai_screen()`: earlier sentences of the
+        # same field stay context although the decoder starts afresh after each one.
+        self.ai = None
+        self.ai_cookie = None          # (target window, cursor epoch) - set by the hook per key
+        self._ai_prev = ""
+        self._ai_cut = 0
+        self._ai_gen = 0
+        # mora's own word edits by absolute position: (typed, replaced). The model may
+        # overrule them - a wrong "lik" -> "like" becomes "link" - but never a rule edit.
+        self._ai_mora: dict[int, tuple[str, str]] = {}
 
     # Still reachable: `eval/` and some tests call this through the class. The work
     # is in `_dict_rows` because the snapshot path needs it too, and that runs
@@ -559,6 +571,10 @@ class Engine:
         self._card_taken = False
         self.decoder.reset(start_certain=start_certain, clean_start=clean_start)
         self._last_edit = None
+        self._ai_prev = ""
+        self._ai_cut = 0
+        self._ai_gen += 1
+        self._ai_mora.clear()
 
     def inherit_context(self, previous: "Engine") -> None:
         """Keep the current input suffix across a language switch, without edits."""
@@ -615,6 +631,7 @@ class Engine:
         if len(ch) != 1:
             return actions
         dec = self.decoder
+        screen_before = self.ai_screen() if self.ai is not None else ""
         if self.spelling is not None and is_word_char(ch):
             self._precheck(ch)
         # Bound lattice history in long paragraphs at a word boundary, keeping
@@ -627,6 +644,8 @@ class Engine:
             dec.context_prefix = sentence_prefix
             dec.refeed(tail)
             self._last_edit = None
+            if self.ai is not None:
+                self._ai_keep(screen_before[:len(screen_before) - len(dec.context_prefix) - len(dec.text)])
         # A sentence end followed by a space: new sentence, certain start.
         if ch == " " and dec.O and dec.O[-1] in SENTENCE_END and not self._abbreviation_end():
             # A pending grammar edit on the last word of the sentence ("auf englisch." ->
@@ -666,14 +685,20 @@ class Engine:
             # the `reset` - `_stats_key` only touches counters.
             self._stats_key(ch)
             self._harvest()
+            if self.ai is not None:
+                self._ai_keep(self.ai_screen())
             dec.reset(start_certain=True)
             self._last_edit = None
+            if self._ai_on():
+                self.ai.request_dist(self.ai_screen().rstrip())
             actions.append(("suggest", None))
             return actions
         # A word is finished: from now on it belongs to the current text (recent.py).
         # Not only when it is fixed - the lattice needs up to ten more words for that,
         # and exactly in that time the user types the word a second time.
         if not is_word_char(ch) and dec.O and is_word_char(dec.O[-1]):
+            if self._ai_on():
+                self._ai_boundary(screen_before, ch)
             self._note_last_word()
             done = _LAST_WORD.search(dec.text)
             self._score_offer(done.group(1) if done else "")
@@ -1380,11 +1405,139 @@ class Engine:
             return False
         return not self.is_sentence_end("".join(self.decoder.O[-40:]))
 
+    # ------------------------------------------------------------ Local AI
+
+    # Bounds for what the model may show. Autofill: share of the consistent
+    # probability mass (playground default; research/curve.py: 0.5 -> ~75 % right
+    # after one letter). Card without prefix: the same bound as mora's own card.
+    AI_COMPLETE_MIN = 0.5
+    AI_CARD_MIN = CARD_WITHOUT_PREFIX
+    _AI_WORD = re.compile(r"([A-Za-z]+)$")
+    _AI_NOT_BEFORE = "@/\\._-:'\u2019#$%&"
+
+    def _ai_on(self) -> bool:
+        return (self.ai is not None and self.ai.ready and self.language == "en"
+                and self._get("local_ai") is not False)
+
+    def ai_screen(self) -> str:
+        """Everything typed in this field since the last hard reset (as far as kept)."""
+        return self._ai_prev + self.decoder.context_prefix + self.decoder.text
+
+    def _ai_keep(self, text: str) -> None:
+        keep = 2000
+        if len(text) > keep:
+            self._ai_cut += len(text) - keep
+            text = text[-keep:]
+        self._ai_prev = text
+
+    def _ai_boundary(self, screen_before: str, ch: str) -> None:
+        """A word was just finished by `ch`: ask the model about it (asynchronously)."""
+        m = self._AI_WORD.search(screen_before)
+        if m is None:
+            return
+        typed, start = m.group(1), m.start(1)
+        if len(typed) < 2 or (typed.isupper() and len(typed) > 1):
+            return                      # single letters and acronyms
+        prev = screen_before[start - 1:start]
+        if prev and (prev.isalnum() or prev in self._AI_NOT_BEFORE):
+            return                      # part of an address, a number or a contraction
+        if ch in "@/\\-_'\u2019" or (ch == "." and self._is_abbreviation(typed)):
+            return
+        if (start == len(self._ai_prev) + len(self.decoder.context_prefix)
+                and self.decoder.unsafe_first):
+            return                      # may continue a word that was there before
+        self.ai.request_correct({"gen": self._ai_gen, "abs": self._ai_cut + start, "typed": typed,
+                                 "ctx": screen_before[:start].rstrip(), "cookie": self.ai_cookie})
+
+    def ai_apply(self, job: dict, best: str) -> list[tuple]:
+        """Apply a correction from the model if the word is still exactly there."""
+        if job.get("gen") != self._ai_gen:
+            return []
+        dec = self.decoder
+        screen = self.ai_screen()
+        typed = job["typed"]
+        i = job["abs"] - self._ai_cut
+        end = i + len(typed)
+        if screen[i:end] != typed:
+            # mora corrected the word itself in the meantime. A different WORD may be
+            # overruled; casing, apostrophes and contractions are rules and stay.
+            own = self._ai_mora.get(job["abs"])
+            if (own is None or own[0] != typed or not own[1].isalpha()
+                    or own[1].lower() == typed.lower() or own[1].lower() == best.lower()):
+                return []
+            typed = own[1]
+            end = i + len(typed)
+            if screen[i:end] != typed:
+                return []
+            if typed[:1].isupper():
+                best = best[:1].upper() + best[1:]
+        if i < 0 or end >= len(screen) or is_word_char(screen[end]):
+            return []
+        if any(a.lower() == typed.lower() and b.lower() == best.lower() for a, b in self._rejected):
+            return []
+        o_start = len(self._ai_prev) + len(dec.context_prefix)
+        if i >= o_start:
+            o_a = i - o_start
+            action = self._apply(Edit(o_a, o_a + len(typed), best, 1.0), dec.text, virtual=0)
+        elif end <= len(self._ai_prev):
+            # The word belongs to an earlier sentence: the decoder no longer holds it.
+            action = ("edit", len(screen) - i, best + screen[end:])
+            self._ai_prev = self._ai_prev[:i] + best + self._ai_prev[end:]
+        else:
+            return []
+        self._ai_mora.pop(job["abs"], None)
+        self.stats["edits_ai"] = self.stats.get("edits_ai", 0.0) + 1
+        return [action]
+
+    def _ai_suggestion(self) -> Optional[Suggestion]:
+        screen = self.ai_screen()
+        m = self._AI_WORD.search(screen)
+        if m is not None:
+            typed = m.group(1)
+            ctx = screen[:m.start(1)].rstrip()
+            if m.start(1) and not screen[m.start(1) - 1].isspace() and screen[m.start(1) - 1] not in "\"(":
+                return None             # inside an address, a number or a contraction
+        elif screen.endswith(" ") and not self._last_key_was_edit:
+            typed, ctx = "", screen.rstrip()
+        else:
+            return None
+        if not ctx and not typed:
+            return None
+        sc = self.ai.scorer(ctx)
+        if sc is None:
+            self.ai.request_dist(ctx)
+            return None
+        if typed:
+            options = sc.complete(typed, n=1)
+            if not options or options[0][1] < self.AI_COMPLETE_MIN:
+                return None
+            word, p = options[0]
+        else:
+            options = sc.words()
+            if not options or math.exp(options[0][1]) < self.AI_CARD_MIN:
+                return None
+            word, p = options[0][0], math.exp(options[0][1])
+        form = typed + word[len(typed):] if typed else word
+        if len(form) <= len(typed):
+            return None
+        return Suggestion(form, typed, form[len(typed):], False, p)
+
     def suggestion_actions(self, ch: str) -> list[tuple]:
         """Compute optional UI work after the physical key has been delivered."""
         dec = self.decoder
         actions = []
-        if bool(self._get("autofill")) and (is_word_char(ch)):
+        ai_sug = (self._ai_suggestion() if bool(self._get("autofill")) and self._ai_on()
+                  and (is_word_char(ch) or ch == " ") else None)
+        if ai_sug is not None:
+            dec.current = ai_sug
+            self.stats["offers"] += 1
+            if ai_sug.typed:
+                if self._word_offer is None:
+                    self._word_offer = (ai_sug.form, len(ai_sug.typed), ai_sug.p)
+            else:
+                self._card_offer = (ai_sug.form, ai_sug.p)
+            actions.append(("suggest", ai_sug))
+        elif bool(self._get("autofill")) and (is_word_char(ch)):
             # A fixed phrase beats the decoder; a merely likely continuation yields to it.
             # Otherwise a key like "guten" would displace the better word suggestion.
             sug = self._phrase_suggestion()
@@ -2071,6 +2224,11 @@ class Engine:
         back = n_before - edit.o_a
         new_tail = edit.text + "".join(dec.O[edit.o_b:n_before])
         old_region = before[edit.o_a:edit.o_b]
+        if self.ai is not None and not edit.comma:
+            pos = self._ai_cut + len(self._ai_prev) + len(dec.context_prefix) + edit.o_a
+            self._ai_mora[pos] = (old_region, edit.text)
+            if len(self._ai_mora) > 32:
+                self._ai_mora.pop(next(iter(self._ai_mora)))
         dec.apply_edit(edit)
         self._last_edit = (edit.o_a, old_tail, new_tail, old_region, edit.text)
         self.stats["edits"] += 1
