@@ -1,0 +1,179 @@
+"""The local model inside the engine and the hook, with a stand-in for the model.
+
+The real model is measured by eval/local_ai_session.py; here a fake with a
+fixed next-word distribution checks the plumbing: which job is posted at a
+word end, when a late result may still be applied, that autofill reads the
+distribution, and that the hook writes the correction into a real Edit control.
+"""
+from __future__ import annotations
+
+import math
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from mora.ai.scorer import Lex, Scorer
+from mora.engine.core import DEFAULTS, Engine
+
+BASE_DIR = Path(__file__).resolve().parents[1] / "mora" / "data"
+_LEX = None
+
+
+def lex() -> Lex:
+    global _LEX
+    if _LEX is None:
+        _LEX = Lex(BASE_DIR / "dict_en.tsv", top=20000)
+    return _LEX
+
+
+class FakeAI:
+    """Answers every context with the same distribution; records jobs."""
+
+    def __init__(self, words: dict[str, float]):
+        self.ready = True
+        self.jobs: list[dict] = []
+        self.dists: list[str] = []
+        self.dist = [(" " + w, math.log(p)) for w, p in words.items()]
+
+    def scorer(self, ctx: str):
+        return Scorer(lex(), self.dist)
+
+    def request_dist(self, ctx: str) -> None:
+        self.dists.append(ctx)
+
+    def request_correct(self, job: dict) -> None:
+        self.jobs.append(job)
+
+
+class Screen:
+    def __init__(self, eng: Engine):
+        self.eng = eng
+        self.buf: list[str] = []
+
+    def apply(self, actions):
+        for a in actions:
+            if a[0] == "edit":
+                _, back, text = a
+                if back:
+                    del self.buf[len(self.buf) - back:]
+                self.buf.extend(text)
+
+    def type(self, text: str):
+        for ch in text:
+            self.apply(self.eng.key(ch))
+            self.buf.append(ch)
+
+    @property
+    def text(self) -> str:
+        return "".join(self.buf)
+
+
+class TestEngineWithLocalAI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        values = dict(DEFAULTS, language="en")
+        cls.eng = Engine(BASE_DIR, language="en", get_setting=values.get, load_personal=False)
+
+    def setUp(self):
+        self.ai = FakeAI({"desk": 0.5, "table": 0.2, "door": 0.1})
+        self.eng.ai = self.ai
+        self.eng.recent.reset()
+        self.eng.reset(start_certain=True, clean_start=True)
+        self.screen = Screen(self.eng)
+
+    def tearDown(self):
+        self.eng.ai = None
+
+    def test_word_end_posts_a_job_with_left_context(self):
+        self.screen.type("I left it on my dsek ")
+        job = self.ai.jobs[-1]
+        self.assertEqual(job["typed"], "dsek")
+        self.assertEqual(job["ctx"], "I left it on my")
+
+    def test_late_result_is_applied_while_typing_goes_on(self):
+        self.screen.type("I left it on my dsek ")
+        job = self.ai.jobs[-1]
+        self.screen.type("so ")
+        self.screen.apply(self.eng.ai_apply(job, "desk"))
+        self.assertEqual(self.screen.text, "I left it on my desk so ")
+        self.assertTrue(self.screen.text.endswith(self.eng.text))
+
+    def test_result_is_dropped_after_a_reset(self):
+        self.screen.type("I left it on my dsek ")
+        job = self.ai.jobs[-1]
+        self.eng.reset(start_certain=False, clean_start=False)
+        self.assertEqual(self.eng.ai_apply(job, "desk"), [])
+
+    def test_result_is_dropped_if_the_word_changed(self):
+        self.screen.type("I left it on my dsek ")
+        job = dict(self.ai.jobs[-1], typed="dsk")
+        self.assertEqual(self.eng.ai_apply(job, "desk"), [])
+
+    def test_word_in_previous_sentence(self):
+        self.screen.type("I left it on my dsek. ")
+        job = [j for j in self.ai.jobs if j["typed"] == "dsek"][-1]
+        self.screen.type("Thanks ")
+        self.screen.apply(self.eng.ai_apply(job, "desk"))
+        self.assertEqual(self.screen.text, "I left it on my desk. Thanks ")
+
+    def test_contraction_rule_is_not_overruled(self):
+        self.screen.type("I dont know ")
+        job = [j for j in self.ai.jobs if j["typed"] == "dont"]
+        if job:  # the contraction rule edited the word; the model must not turn it into "done"
+            self.screen.apply(self.eng.ai_apply(job[-1], "done"))
+        self.assertIn("don't", self.screen.text)
+
+    def test_autofill_reads_the_distribution(self):
+        self.screen.type("I left it on my d")
+        sug = self.eng.decoder.current
+        self.assertIsNotNone(sug)
+        self.assertEqual(sug.form, "desk")
+
+    def test_next_word_card_needs_confidence(self):
+        self.screen.type("I left it on my ")
+        card = self.eng.decoder.current
+        self.assertFalse(card is not None and card.form == "desk")   # 0.5 < card bound 0.6
+        self.ai.dist = [(" desk", math.log(0.8))]
+        self.eng.reset(start_certain=True, clean_start=True)
+        self.screen = Screen(self.eng)
+        self.screen.type("I left it on my ")
+        self.assertEqual(self.eng.decoder.current.form, "desk")
+
+    def test_addresses_and_acronyms_are_not_sent(self):
+        self.screen.type("mail me at bob@exmaple.com or ASAP ")
+        typed = [j["typed"] for j in self.ai.jobs]
+        self.assertNotIn("exmaple", typed)
+        self.assertNotIn("com", typed)
+        self.assertNotIn("ASAP", typed)
+
+
+class TestHookAppliesModelResult(unittest.TestCase):
+    """A queued model result reaches a real Edit control."""
+
+    def test_correction_in_real_edit_control(self):
+        from tests.test_e2e import RealWin32EditWindow, key_event
+        from mora.win.hook import TypingAssistant
+        values = dict(DEFAULTS, language="en", enabled=True)
+        eng = Engine(BASE_DIR, language="en", get_setting=values.get, load_personal=False)
+        ai = FakeAI({"desk": 0.5})
+        eng.ai = ai
+        win = RealWin32EditWindow(visible=False)
+        try:
+            with patch("mora.win.hook.foreground_target", return_value=0):
+                a = TypingAssistant(eng, values.get, inject=win.inject)
+                for ch in "I left it on my dsek so":
+                    ev = key_event(ch)
+                    win._shift = ev.shift
+                    a._handle_key(ev)
+                    a._handle_key(key_event(ch, down=False))
+                win.pump()
+                job = [j for j in ai.jobs if j["typed"] == "dsek"][-1]
+                a._ai_result(("correct", job, "desk", 9.0))
+                win.pump()
+            self.assertEqual(win.get_text(), "I left it on my desk so")
+        finally:
+            win.destroy()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

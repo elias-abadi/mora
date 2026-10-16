@@ -56,6 +56,8 @@ DEFAULTS: dict[str, Any] = {
     # Schreibhaltung: "neutral", "informal" (I am -> I'm) oder "formal"
     # (we'll -> we will). See english.EnglishContext.word_edit.
     "style": "neutral",
+    # --- Local AI (mora/ai): autofill and autocorrection by a small model on the CPU
+    "local_ai": True,
     # --- AI for the deliberate selection (ai_improver.py) --------------------
     # How far it may intervene: "correct" (errors only), "refine" (also smooth the
     # wording) or "rewrite" (may rephrase freely).

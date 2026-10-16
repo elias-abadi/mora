@@ -669,6 +669,7 @@ def main() -> None:
                 done = Engine(BASE_DIR, language=code, get_setting=settings.get,
                                 spelling=SpellingWorker(code),
                                 personal_path=DATA_DIR / f"personal_{code}.json")
+                done.ai = state.get("local_ai")
                 engine_cache[code] = done
                 gc.freeze()
             return done
@@ -728,6 +729,20 @@ def main() -> None:
         presenter.on_worker_event(kind, payload)
 
     assistant = TypingAssistant(engine, settings.get, listener=on_worker_event)
+    # The local model (mora/ai): starts in the background, mora types without it
+    # until it is ready - and if the runtime is missing, for good.
+    if settings.get("local_ai") is not False:
+        try:
+            from mora.ai.runtime import LocalAI
+            from mora.engine.channel import Channel
+            local_ai = LocalAI(BASE_DIR / "dict_en.tsv", Channel())
+            local_ai.on_result = lambda item: assistant.queue.put(("ai", item))
+            local_ai.start()
+            state["local_ai"] = local_ai
+            for cached in engine_cache.values():
+                cached.ai = local_ai
+        except Exception:
+            logging.exception("local AI not available")
     from mora.win.privacy import PrivacyGuard
     assistant.privacy = PrivacyGuard()
     live._epoch = assistant.undo_epoch
@@ -961,6 +976,8 @@ def main() -> None:
         if state.get("weck_kuerzel") is not None:
             state["weck_kuerzel"].stop()
         assistant.stop()
+        if state.get("local_ai") is not None:
+            state["local_ai"].stop()
         with assistant._lock:
             engine.flush()
         for cached in list(engine_cache.values()):

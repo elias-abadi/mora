@@ -1478,6 +1478,8 @@ class TypingAssistant:
             self._undo_from_ui(*ev)
         elif kind == "release_modifiers":
             self._release_modifiers(ev)
+        elif kind == "ai":
+            self._ai_result(ev)
 
     def _open_tools(self, ev):
         if ev.target == foreground_target():
@@ -1691,6 +1693,7 @@ class TypingAssistant:
                 self._reset(False, False)
                 return
             last_before = getattr(self.engine, "_last_edit", None)
+            self.engine.ai_cookie = (ev.target, ev.cursor_epoch)
             actions = self.engine.key(ch, defer_suggestion=True)
             edit = _edit_of(actions)
             extra = None
@@ -1733,6 +1736,63 @@ class TypingAssistant:
             self._notify(sug)
 
     on_live_correction: Optional[Callable[[str, str, int], None]] = None
+
+    def _ai_result(self, item) -> None:
+        """A result of the local model (mora/ai), queued behind the keys typed so far.
+
+        "correct": replace a finished word - only in the same window, with the caret
+        where it was (no click, no arrow since), no modifier held, and only if the
+        word is still exactly on screen (Engine.ai_apply checks that).
+        "ready": a next-word distribution arrived - refresh the suggestion.
+        """
+        kind = item[0]
+        if kind == "ready":
+            if not self.input_allowed() or not self.engine.text:
+                return
+            with self._lock:
+                last = self.engine.text[-1]
+                actions = self.engine.suggestion_actions(last)
+            sug = None
+            for a in actions:
+                if a[0] == "suggest":
+                    sug = a[1]
+            if sug is not None:
+                self._notify(sug)
+            return
+        if kind != "correct":
+            return
+        job, best = item[1], item[2]
+        cookie = job.get("cookie")
+        if (cookie is None or not self.input_allowed() or cookie[0] != foreground_target()
+                or cookie[0] != self._target or cookie[1] != self._cursor_epoch):
+            return
+        if any(modifier_held(vk) for vk in (VK_SHIFT, VK_CONTROL, VK_MENU)):
+            return
+        with self._lock:
+            before = self.engine.ai_screen()
+            last_before = getattr(self.engine, "_last_edit", None)
+            edit = _edit_of(self.engine.ai_apply(job, best))
+            if edit is None:
+                return
+            back, text = edit
+            if not self._may_delete(back, before):
+                self.aborted_edits += 1
+                self._log_refusal(back, before)
+                self.engine.reset(start_certain=False, clean_start=False)
+                return
+            ev = KeyEvent(vk=0, scan=0, down=True, extended=False, shift=False, ctrl=False, alt=False,
+                          win=False, caps=caps_on(), time_ms=0, epoch=self._input_epoch,
+                          target=cookie[0], cursor_epoch=self._cursor_epoch)
+            block = self._prepare_edit(back, text, ev, before)
+            if block is None or not self._edit_still_valid(ev):
+                self.aborted_edits += 1
+                self.engine.reset(start_certain=False, clean_start=False)
+                return
+            self.inject(block)
+            self.edits += 1
+        self._emit("jump")
+        self._note_correction(last_before)
+        self._notify(None)
 
     def _note_correction(self, last_before) -> None:
         """Reports a replaced word, not casing, comma or space."""
