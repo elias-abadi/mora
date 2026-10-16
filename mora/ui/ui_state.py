@@ -8,6 +8,7 @@ window position.
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 from typing import Any
@@ -16,12 +17,18 @@ from mora.persistence import atomic_write_bytes, atomic_write_text
 
 __all__ = ["UiState", "DEFAULTS"]
 
+# Archived tools (ARCHIVE.md): off, and an old "on" in a stored profile does not
+# bring them back. MORA_ARCHIVED_TOOLS=1 keeps them available - the tests of
+# their code use it until the code itself is removed.
+ARCHIVED_TOOLS = (frozenset() if os.environ.get("MORA_ARCHIVED_TOOLS") == "1"
+                  else frozenset({"snippets_enabled", "calculator_enabled", "translation_enabled"}))
+
 DEFAULTS: dict[str, Any] = {
     "uncertain_underline": True,
-    "snippets_enabled": True,
-    "calculator_enabled": True,
+    "snippets_enabled": "snippets_enabled" not in ARCHIVED_TOOLS,
+    "calculator_enabled": "calculator_enabled" not in ARCHIVED_TOOLS,
     "ai_enabled": True,
-    "translation_enabled": True,
+    "translation_enabled": "translation_enabled" not in ARCHIVED_TOOLS,
     "onboarding_complete": False,
     "theme": "light",
     # The UI offers two ways to reach the tools: the island, or none (shortcut
@@ -79,6 +86,8 @@ class UiState:
             self._broken_bytes = raw
             return
         for key in DEFAULTS:
+            if key in ARCHIVED_TOOLS:
+                continue        # archived: an old "on" in the file must not bring them back
             if key in stored and self._valid(key, stored[key]):
                 self._data[key] = stored[key]
 

@@ -466,6 +466,12 @@ class AiImprover:
         # Without `get_setting` the class only uses environment variables and
         # defaults. Tests and the translator construct it that way.
         self.get_setting = get_setting
+        # The local model (mora/ai/runtime.LocalAI), set by main.py. It is the default;
+        # a cloud provider is used only with the setting ai_backend = "cloud".
+        self.local = None
+
+    def _use_local(self) -> bool:
+        return self.local is not None and self._setting("ai_backend") != "cloud"
 
     def _setting(self, key: str) -> str:
         if self.get_setting is None:
@@ -521,7 +527,7 @@ class AiImprover:
             return ""
 
     def configured(self) -> bool:
-        return bool(self._key())
+        return self._use_local() or bool(self._key())
 
     def set_api_key(self, key: str) -> None:
         clean = str(key or "").strip()
@@ -576,6 +582,10 @@ class AiImprover:
             raise AiError("Select some text first.")
         if len(original) > MAX_INPUT_CHARS:
             raise AiError(f"Selection is too long (maximum {MAX_INPUT_CHARS} characters).")
+        if self._use_local():
+            if not self.local.ready:
+                raise AiError("The local model is still starting - try again in a moment.")
+            return keep_frame(original, self.local.fix(original))
         key = self._key()
         if not key:
             raise AiError("Connect an AI API key first.")

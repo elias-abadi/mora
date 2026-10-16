@@ -39,7 +39,7 @@ from mora.app_paths import user_data_dir
 from mora.app_version import APP_VERSION
 from mora.ui.glyphs import ACCENT, BORDER, CARD, HOVER, MUTED, SELECTED, TEXT
 from mora.snippets import SnippetError, SnippetStore
-from mora.ui.ui_state import UiState
+from mora.ui.ui_state import ARCHIVED_TOOLS, UiState
 from mora.ui.appearance import LIGHT, palette as appearance_palette
 from mora.ui.workspace_ui import WorkspaceUi, tool_items
 
@@ -161,12 +161,12 @@ WRITING_SETTINGS = (
     ("style", "Writing style", "cycle"),
     ("tab_space", "Space after completing with Tab", "toggle"),
 )
-TOOL_SETTINGS_PAGE = (
+TOOL_SETTINGS_PAGE = tuple(row for row in (
     ("snippets_enabled", "Snippets", "toggle"),
     ("translation_enabled", "Translate selection", "toggle"),
     ("ai_enabled", "Improve selection", "toggle"),
     ("calculator_enabled", "Calculator", "toggle"),
-)
+) if row[0] not in ARCHIVED_TOOLS)
 AI_SETTINGS = (
     ("ai_mode", "What the AI may change", "cycle"),
     ("ai_prompt_mode", "AI prompt", "cycle"),
@@ -2130,8 +2130,10 @@ class ControlCenter(WorkspaceUi):
         self._prepare_keyboard_panel()
         self._clear_feedback()
         if mode in TOOL_SETTINGS and not self._tool_enabled(mode):
-            prefix = dict((key, label) for key, label, _ in SETTINGS)[TOOL_SETTINGS[mode]]
-            self._settings_page = "tools"
+            # A switched-off tool opens its settings row - an archived one has none
+            # any more (ARCHIVE.md), then the settings open plainly.
+            prefix = dict((key, label) for key, label, _ in SETTINGS).get(TOOL_SETTINGS[mode], "")
+            self._settings_page = "tools" if prefix else None
             mode = "settings"
         if mode != "settings":
             self._word_page = None

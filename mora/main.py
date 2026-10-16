@@ -1036,6 +1036,7 @@ def main() -> None:
     # settings; empty values fall through to environment variable and default
     # (ai_improver.py).
     ai = AiImprover(DATA_DIR, get_setting=settings.get)
+    ai.local = state.get("local_ai")
     translator = Translator(ai=ai)
     control_center = ControlCenter(settings.get, set_setting, change_language, on_quit=shutdown,
                                    capture_target=bridge.capture, on_insert=bridge.insert,
@@ -1078,12 +1079,8 @@ def main() -> None:
     print("Pause/resume: "
           f"{shortcuts.label('toggle_hotkey', settings.get('toggle_hotkey'))} or system tray. "
           "Quit: Ctrl+Alt+Q or system tray.")
-    print(f"Tools: {shortcuts.label('tools_hotkey', settings.get('tools_hotkey'))} "
-          "or the handle near your text field.")
     print("Improve selection: select text and press "
           f"{shortcuts.label('ai_hotkey', settings.get('ai_hotkey'))}.")
-    print("Translate selection: select text and press "
-          f"{shortcuts.label('translation_hotkey', settings.get('translation_hotkey'))}.")
     try:
         overlay.run(ui_queue)
     finally:

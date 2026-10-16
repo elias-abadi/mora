@@ -277,12 +277,53 @@ class LocalAI:
         self.stats["changed"] += 1
         self._emit(("correct", job, best, round(margin, 2)))
 
+    def fix(self, text: str) -> str:
+        """Hotkey revision, English: a constrained word pass over the selection.
+
+        Left to right, every word may only become a candidate the noisy channel finds
+        plausible for it, given the already revised text before it. Nothing is
+        reworded and nothing is invented; spacing, punctuation and line breaks stay
+        as they are. Blocking - call it from a worker thread.
+        """
+        if not self.ready:
+            raise RuntimeError("The local model is still starting.")
+        out: list[str] = []
+        pieces = _PIECES.findall(text)
+        for k, piece in enumerate(pieces):
+            done = "".join(out)
+            before = done[-1:]
+            after = pieces[k + 1][:1] if k + 1 < len(pieces) else ""
+            if (not piece.isalpha() or len(piece) < 2 or (piece.isupper() and len(piece) > 1)
+                    or (before and (before.isalnum() or before in "@/\\._-:'’#$%&"))
+                    or after in ("@", "/", "\\", "'", "’", "_")
+                    or (after == "." and k + 2 < len(pieces) and pieces[k + 2][:1].isalnum())):
+                out.append(piece)          # punctuation, acronyms, addresses, contractions
+                continue
+            word = piece.lower()
+            if piece[:1].isupper() and not self.lex.known(word) and done.rstrip()[-1:] not in ("", ".", "!", "?"):
+                out.append(piece)          # a name
+                continue
+            ctx = done.rstrip()
+            sc = self._dist(ctx)
+            wanted = sc.exact_wanted(word, self.channel, N_EXACT)
+            exact = dict(zip(wanted, self._pool.map(lambda w: self.word_logp(ctx, w), wanted)))
+            best, _margin = sc.correct(word, self.channel, OOV, exact.get(word) if word not in sc.tok else None,
+                                       exact=exact, n_exact=N_EXACT)
+            if best == word:
+                out.append(piece)
+            else:
+                out.append(best[:1].upper() + best[1:] if piece[:1].isupper() else best)
+        return "".join(out)
+
     def snapshot(self) -> dict:
         s = dict(self.stats)
         n = max(1, s["corrections"])
         d = max(1, s["dists"])
         return {"ready": self.ready, "corrections": s["corrections"], "changed": s["changed"],
                 "ms_correct_avg": round(s["ms_correct"] / n, 1), "ms_dist_avg": round(s["ms_dist"] / d, 1)}
+
+
+_PIECES = __import__("re").compile(r"[A-Za-z]+|[^A-Za-z]+")
 
 
 def _key(ctx: str) -> str:

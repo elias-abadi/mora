@@ -719,17 +719,12 @@ class TypingAssistant:
             return self._pass_through(ev)
         # Reserve each complete configured gesture, including repeats and
         # key-up. These explicit tools remain available when assistance is off.
-        if self._configured_hotkey(ev, "tools", "tools_hotkey", "tool_open"):
-            return True
+        # mora does two things: writing help while typing and the AI revision of a
+        # selection. Tool menu, translation, calculator and snippet shortcuts are
+        # archived (ARCHIVE.md) - their keys belong to the application again.
         if self._configured_hotkey(ev, "ai", "ai_hotkey", "ai_open"):
             return True
-        if self._configured_hotkey(ev, "translate", "translation_hotkey", "translate_open"):
-            return True
         if self._configured_hotkey(ev, "toggle", "toggle_hotkey", "toggle_assistance"):
-            return True
-        if self._configured_hotkey(ev, "calc", "calc_hotkey", "calc_open"):
-            return True
-        if self._snippet_hotkey(ev):
             return True
         pid = wintypes.DWORD()
         ctypes.windll.user32.GetWindowThreadProcessId(ctypes.c_void_p(ev.target), ctypes.byref(pid))
