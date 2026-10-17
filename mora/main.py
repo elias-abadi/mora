@@ -1055,6 +1055,7 @@ def main() -> None:
     except Exception:
         logging.exception("own words could not be read")
     assistant.on_correction = words.note_correction
+    control_center.local_ai = state.get("local_ai")
     control_center.start()
     state["control_center"] = control_center
     check_quiet()

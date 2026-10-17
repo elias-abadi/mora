@@ -1,10 +1,11 @@
 """Presentation-only workspace: intent search and a live writing status card."""
 from mora.ui.palette import Item
-
+from mora.ui.ui_state import ARCHIVED_TOOLS
 
 TOOLS = (
     ("snippets", "Snippets", "Your words, ready to use", "template saved text baustein vorlage"),
-    ("ai", "Improve selection", "Correct, refine or rewrite", "rewrite polish grammar korrigieren verbessern"),
+    ("ai", "Improve selection", "Fix the selected text · on this PC" if ARCHIVED_TOOLS else "Correct, refine or rewrite",
+     "rewrite polish grammar fix correct korrigieren verbessern"),
     ("translate", "Translate selection", "Find the words in another language", "language german english übersetzen sprache"),
     ("calc", "Calculator", "An answer, without switching apps", "calculate math rechnen rechner"),
 )
@@ -92,8 +93,11 @@ class WorkspaceUi:
         self._workspace_pause = key_activity
         hint = getattr(self, "hint", None)
         if hint is not None and hint.winfo_exists() and self.mode == "search":
-            hint.configure(text="Search tools and snippets" if enabled
-                           else "Paused · Search tools")
+            if ARCHIVED_TOOLS:
+                hint.configure(text="Search settings" if enabled else "Paused \u00b7 Search settings")
+            else:
+                hint.configure(text="Search tools and snippets" if enabled
+                               else "Paused · Search tools")
 
     def _fill_workspace_status(self, body):
         tk = self.tk
@@ -183,6 +187,12 @@ class WorkspaceUi:
         kind, _, icon_name = (item.action or "").partition(":")
         if kind == "keep":
             icon_name = "undo"
+        elif kind in ("toggle", "cycle", "hotkey", "text"):
+            # Switches on the focused home (ControlCenter.HOME_SWITCHES) and settings
+            # found by its search.
+            icon_name = {"autofill": "keyboard", "autocorrect": "pen", "local_ai": "ai"}.get(icon_name, "settings")
+        elif kind in ("settings_page", "words"):
+            icon_name = "book" if icon_name in ("words", "uncertain", "dictionary") else "settings"
         elif icon_name not in ("snippets", "ai", "translate", "calc"):
             # A pinned snippet is content, not a tool: with the "Snippets" icon it looked
             # like a second entry for it.

@@ -73,23 +73,28 @@ SNIPPET_BORDER = "#E8EEE5"
 ROWS = 5                        # visible rows
 CARET_GAP = 14                  # distance of the dot from the caret
 MODES = ("snippets", "calc", "settings")
+# mora does two things: writing help while typing and the AI revision of a
+# selection (ARCHIVE.md). With the archive active the interface shows only
+# those; MORA_ARCHIVED_TOOLS=1 brings back the old one for the tests of the
+# archived code.
+FOCUSED = bool(ARCHIVED_TOOLS)
 # Direct tool navigation instead of a search magnifier in front. Disabled
 # tools disappear from the bar; settings stay reachable.
-NOTCH_ICONS = ("snippets", "translate", "ai", "calc", "settings")
-HOTKEY_SETTINGS = (
+NOTCH_ICONS = ("ai", "settings") if FOCUSED else ("snippets", "translate", "ai", "calc", "settings")
+HOTKEY_SETTINGS = tuple(row for row in (
     ("tools_hotkey", "Tools"),
     ("ai_hotkey", "AI"),
     ("translation_hotkey", "Translate"),
     ("toggle_hotkey", "Pause or resume"),
     ("calc_hotkey", "Calculate selection"),
-)
+) if not FOCUSED or row[0] in ("ai_hotkey", "toggle_hotkey"))
 MODE_PREFIX = {"search": "", "calc": "/calc ", "snippets": "/snippet "}
 MODE_HINT = {"search": "Search or /command", "calc": "Calculate",
              "snippets": "Click to copy · + new snippet", "settings": "Search or choose a section"}
 # Short form for the placeholder in the field. The long hint stays in the
 # footer; inside the field it would look like typed text. The calculator line
 # gets no placeholder: the large zero below already shows that it calculates.
-MODE_PLACEHOLDER = {"search": "Search tools and snippets",
+MODE_PLACEHOLDER = {"search": "Search settings" if FOCUSED else "Search tools and snippets",
                     "snippets": "Find a snippet", "settings": "Find any setting"}
 WORKSPACE_HINT = "↑↓  Navigate     ↵  Open     esc  Close"
 
@@ -179,12 +184,19 @@ CONNECTION_SETTINGS = (
     ("ai_endpoint", "AI endpoint", "text"),
     ("ai_model", "AI model", "text"),
 )
-SHORTCUT_SETTINGS = (
+SHORTCUT_SETTINGS = tuple(row for row in (
     ("tools_hotkey", "Tools shortcut", "hotkey"),
     ("ai_hotkey", "Improve selection shortcut", "hotkey"),
     ("translation_hotkey", "Translate selection shortcut", "hotkey"),
     ("toggle_hotkey", "Pause or resume shortcut", "hotkey"),
     ("calc_hotkey", "Calculate selection shortcut", "hotkey"),
+) if not FOCUSED or row[0] in ("ai_hotkey", "toggle_hotkey"))
+# The local model (mora/ai): whether it helps while typing, and the revision of
+# a selection on the shortcut. Prompts, translation and the cloud connection
+# belong to the archived interface.
+LOCAL_AI_SETTINGS = (
+    ("local_ai", "AI while typing", "toggle"),
+    ("ai_enabled", "Improve selection on the shortcut", "toggle"),
 )
 APP_SETTINGS = (
     ("access_mode", "Access point", "cycle"),
@@ -192,32 +204,37 @@ APP_SETTINGS = (
     ("start_with_windows", "Launch at login", "toggle"),
     ("overlay_style", "Suggestion style", "cycle"),
 ) + SHORTCUT_SETTINGS
-SETTINGS = (WRITING_SETTINGS + TOOL_SETTINGS_PAGE + AI_SETTINGS
-            + CONNECTION_SETTINGS + APP_SETTINGS)
+SETTINGS = ((WRITING_SETTINGS + LOCAL_AI_SETTINGS + APP_SETTINGS) if FOCUSED else
+            (WRITING_SETTINGS + TOOL_SETTINGS_PAGE + AI_SETTINGS + CONNECTION_SETTINGS + APP_SETTINGS))
 # Import compatibility for older extensions. The UI no longer has a separate
 # advanced tier; every visible setting belongs to one named section above.
 ADVANCED_SETTINGS = ()
 SETTINGS_BY_PAGE = {
     "writing": WRITING_SETTINGS,
     "tools": TOOL_SETTINGS_PAGE,
-    "ai": AI_SETTINGS,
+    "ai": LOCAL_AI_SETTINGS if FOCUSED else AI_SETTINGS,
     "connection": CONNECTION_SETTINGS,
     "appearance": APP_SETTINGS,
 }
 SETTINGS_PAGE_TITLES = {
     "writing": "Writing",
     "tools": "Tools",
-    "ai": "AI & translation",
+    "ai": "AI" if FOCUSED else "AI & translation",
     "connection": "Connection",
     "appearance": "App & shortcuts",
 }
-SETTINGS_SECTIONS = (
+SETTINGS_SECTIONS = ((
+    ("writing", "Writing", "Language and correction"),
+    ("ai", "AI", "On this PC"),
+    ("appearance", "App & shortcuts", "Access and startup"),
+    ("words", "Words", "Dictionary and review"),
+) if FOCUSED else (
     ("writing", "Writing", "Language and correction"),
     ("tools", "Tools", "Available actions"),
     ("ai", "AI & translation", "Prompts and connection"),
     ("appearance", "App & shortcuts", "Access and startup"),
     ("words", "Words", "Dictionary and review"),
-)
+))
 
 
 class _QuietNotch:
@@ -441,11 +458,23 @@ class ControlCenter(WorkspaceUi):
             item.pack(fill="x", pady=(0, self.p(8)))
             return item
         label("A little help while you type", 16, True)
-        label("Spelling, capitalization and commas for German and English, across your Windows apps.")
-        label("Tab accepts a visible completion. Ctrl+Z undoes a correction.")
-        label(f"Open tools: {self._hotkey_label('tools_hotkey')}\nPause or resume: {self._hotkey_label('toggle_hotkey')}\nYou can change these shortcuts in Settings.")
-        label("Assistance runs locally. Your profile keeps learned words and counts. Password fields are skipped; assistance pauses if field privacy cannot be verified.")
-        label("AI and translation are optional. AI sends only your selection to the service you connect. Translation uses a local model or your configured provider. Ordinary typing is not sent.")
+        if FOCUSED:
+            label("mora completes words and fixes typos as you type, across your Windows apps - "
+                  "with a small AI model that runs on this PC. Capitalization and commas for "
+                  "German and English come from mora's own rules.")
+            label("Tab accepts a visible completion. Ctrl+Z undoes a correction.")
+            label(f"Improve a selection: {self._hotkey_label('ai_hotkey')}\n"
+                  f"Pause or resume: {self._hotkey_label('toggle_hotkey')}\n"
+                  "You can change these shortcuts in Settings.")
+            label("Everything runs on this PC, the AI included. Nothing you type is sent anywhere. "
+                  "Your profile keeps learned words and counts. Password fields are skipped; "
+                  "assistance pauses if field privacy cannot be verified.")
+        else:
+            label("Spelling, capitalization and commas for German and English, across your Windows apps.")
+            label("Tab accepts a visible completion. Ctrl+Z undoes a correction.")
+            label(f"Open tools: {self._hotkey_label('tools_hotkey')}\nPause or resume: {self._hotkey_label('toggle_hotkey')}\nYou can change these shortcuts in Settings.")
+            label("Assistance runs locally. Your profile keeps learned words and counts. Password fields are skipped; assistance pauses if field privacy cannot be verified.")
+            label("AI and translation are optional. AI sends only your selection to the service you connect. Translation uses a local model or your configured provider. Ordinary typing is not sent.")
         status = label("")
         status.pack_forget()
         def finish():
@@ -479,7 +508,7 @@ class ControlCenter(WorkspaceUi):
         island the menu still opens - otherwise nothing would be visible at all.
         """
         if self._live_enabled() and getattr(self, "live", None) is not None:
-            self.live.hint("mora is on", self._hotkey_label("tools_hotkey"))
+            self.live.hint("mora is on", self._hotkey_label("ai_hotkey" if FOCUSED else "tools_hotkey"))
             return
         self.open()
 
@@ -1721,7 +1750,8 @@ class ControlCenter(WorkspaceUi):
                      "auto_language": "Detect language", "access_mode": "Access point",
                      "notch_activity": "Action feedback"}
             key = (item.action or "").partition(":")[2]
-            caption = "+  New snippet" if self.mode == "snippets" and item.action == "new" else short.get(key, item.title)
+            caption = ("+  New snippet" if self.mode == "snippets" and item.action == "new"
+                       else item.title if FOCUSED and self.mode == "search" else short.get(key, item.title))
             # Regular instead of semibold: in a list the selection carries the emphasis,
             # not every row. Semibold stays for headings.
             title = self.label(inner, caption, 10, color=color)
@@ -1731,6 +1761,7 @@ class ControlCenter(WorkspaceUi):
                 self._tooltip(title, (
                     "Brief updates for AI, translation and calculation, even with the notch off."
                     if key == "notch_activity" else
+                    "With the notch off, open mora from the tray." if FOCUSED else
                     f"With the notch off, open tools with {self._hotkey_label('tools_hotkey')} or the tray."
                     if key == "access_mode" else item.title))
                 kind, _, key = item.action.partition(":")
@@ -3780,6 +3811,7 @@ class ControlCenter(WorkspaceUi):
                 self._notch_entered = self._notch_left = None
                 self._notch_rearm = False
                 self._set_notice(
+                    f"Saved · {self._hotkey_label('ai_hotkey')} improves a selection" if FOCUSED else
                     f"Saved · {self._hotkey_label('tools_hotkey')} opens tools")
                 self._follow_field()
             return
@@ -3844,6 +3876,8 @@ class ControlCenter(WorkspaceUi):
         if key == "tools":
             count = sum(bool(self.ui.get(setting)) for setting in TOOL_SETTINGS.values())
             return f"{count} of {len(TOOL_SETTINGS)} tools enabled"
+        if key == "ai" and FOCUSED:
+            return self._local_ai_summary()
         if key == "ai":
             mode = self._choice_label("ai_mode", self.get("ai_mode"))
             target = self._choice_label("translation_target", self.get("translation_target"))
@@ -3863,6 +3897,23 @@ class ControlCenter(WorkspaceUi):
             review_label = "to review" if review else "none to review"
             return f"{saved} {saved_label} · {review_label}"
         return fallback
+
+    def _local_ai_summary(self):
+        """State of the local model in a few words: where it runs and whether it is ready."""
+        local = getattr(self, "local_ai", None)
+        if self.get("local_ai") is False:
+            return "On this PC · Off while typing"
+        if local is None:
+            return "On this PC · Model not installed"
+        if not local.ready:
+            return "On this PC · Starting"
+        try:
+            snap = local.snapshot()
+        except Exception:
+            return "On this PC · Ready"
+        if snap.get("corrections"):
+            return f"On this PC · Ready · {snap['ms_correct_avg']:.0f} ms per word"
+        return "On this PC · Ready"
 
     def _settings_items(self, query):
         needle = query.strip().casefold()
@@ -3932,11 +3983,13 @@ class ControlCenter(WorkspaceUi):
                 )
         if needle and needle in "quit exit mora":
             items.append(palette.Item("action", "Quit mora", "", action="quit"))
-        if self.ai is not None and self._settings_page == "ai" and not needle:
+        if FOCUSED and self._settings_page == "ai" and not needle:
+            items.insert(0, palette.Item("info", "Local model", self._local_ai_summary()))
+        if self.ai is not None and self._settings_page == "ai" and not needle and not FOCUSED:
             status = "Connected" if self.ai.configured() else "Not connected"
             items.append(palette.Item("action", "Connection", status,
                                       action="settings_page:connection"))
-        if self.ai is not None and ((self._settings_page == "connection" and not needle)
+        if self.ai is not None and not FOCUSED and ((self._settings_page == "connection" and not needle)
                                     or (needle and needle in "ai api connection key")):
             status = "Connected · Enter to change" if self.ai.configured() else "Not connected · Enter to set up"
             items.append(palette.Item("action", "API key", status, action="ai_config"))
@@ -3961,8 +4014,31 @@ class ControlCenter(WorkspaceUi):
         self._resize_for_items()
         self._draw_items()
 
+    # The focused home: the one action, then the three switches that matter most.
+    HOME_SWITCHES = (("autofill", "Complete words", "toggle"),
+                     ("autocorrect", "Correct spelling", "toggle"),
+                     ("local_ai", "AI while typing", "toggle"))
+
+    def _focused_home(self):
+        needle = self.query.strip()
+        items = []
+        if not needle:
+            items = [palette.Item("action", f"Keep \u201c{typed}\u201d",
+                                  f"Changed to \u201c{corrected}\u201d \u00b7 Click to keep your spelling",
+                                  action="keep:" + typed)
+                     for typed, corrected in self.uncertainty.recent_corrections()[:1]]
+            items += tool_items("", self._tool_enabled)
+            items += [palette.Item("setting", label, self._value_text(key, kind), action=f"{kind}:{key}")
+                      for key, label, kind in self.HOME_SWITCHES]
+        else:
+            items = tool_items(needle, self._tool_enabled) + self._settings_items(needle)
+        self.items = items
+        self.notice = ""
+
     def _refresh_items(self):
-        if self.mode == "settings":
+        if self.mode == "search" and FOCUSED:
+            self._focused_home()
+        elif self.mode == "settings":
             self.items = self._settings_items(self.query)
             self.notice = ""
         else:
