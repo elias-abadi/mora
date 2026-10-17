@@ -233,6 +233,41 @@ class TestSelfTuningThreshold(unittest.TestCase):
         self.assertEqual(self.eng.ai_threshold(), 0.7)
 
 
+class TestSentenceCheck(unittest.TestCase):
+    """Finished sentences: only safe repairs, applied where the sentence still stands."""
+
+    def test_safe_edits(self):
+        from mora.ai.sentence import safe_edits
+        self.assertEqual(safe_edits("When you get home could you call me.",
+                                    "When you get home, could you call me?"),
+                         "When you get home, could you call me?")
+        self.assertEqual(safe_edits("she dont know where he live.", "She doesn't know where he lives."),
+                         "She doesn't know where he lives.")
+        # rewording is refused, the safe part (Friday) stays
+        self.assertEqual(safe_edits("The meeting was moved to friday", "The meeting has been postponed to Friday."),
+                         "The meeting was moved to Friday.")
+        self.assertEqual(safe_edits("All good here.", "All good here."), "All good here.")
+
+    def test_finished_sentence_is_sent_and_applied(self):
+        values = dict(DEFAULTS, language="en")
+        eng = Engine(BASE_DIR, language="en", get_setting=values.get, load_personal=False)
+        jobs = []
+
+        class Ai(FakeAI):
+            def request_sentence(self, job):
+                jobs.append(job)
+        eng.ai = Ai({"the": 0.5})
+        eng.reset(start_certain=True, clean_start=True)
+        scr = Screen(eng)
+        scr.type("We were late because of the traffic. ")
+        job = jobs[-1]
+        self.assertEqual(job["text"], "We were late because of the traffic.")
+        scr.type("Sorry")
+        scr.apply(eng.ai_sentence_apply(job, "We were late, because of the traffic."))
+        self.assertEqual(scr.text, "We were late, because of the traffic. Sorry")
+        self.assertTrue(scr.text.endswith(eng.text))
+
+
 class TestHookAppliesModelResult(unittest.TestCase):
     """A queued model result reaches a real Edit control."""
 
