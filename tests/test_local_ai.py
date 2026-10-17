@@ -178,6 +178,32 @@ class TestPersonalWords(unittest.TestCase):
         self.assertNotIn("kubctl", [j["typed"] for j in ai.jobs])
 
 
+class TestSelfTuningThreshold(unittest.TestCase):
+    """The display bound follows how often the model's offers were right."""
+
+    def setUp(self):
+        values = dict(DEFAULTS, language="en")
+        self.eng = Engine(BASE_DIR, language="en", get_setting=values.get, load_personal=False)
+        for k in list(self.eng.stats):
+            if k.startswith("ai_p"):
+                del self.eng.stats[k]
+
+    def test_default_without_evidence(self):
+        self.assertEqual(self.eng.ai_threshold(), Engine.AI_COMPLETE_MIN)
+
+    def test_lowers_when_low_confidence_offers_are_right(self):
+        for j in range(3, 10):
+            self.eng.stats[f"ai_p{j}"] = 40
+            self.eng.stats[f"ai_p{j}_ok"] = 36
+        self.assertEqual(self.eng.ai_threshold(), 0.3)
+
+    def test_rises_when_mid_confidence_offers_miss(self):
+        for j in range(3, 10):
+            self.eng.stats[f"ai_p{j}"] = 40
+            self.eng.stats[f"ai_p{j}_ok"] = 38 if j >= 7 else 5
+        self.assertEqual(self.eng.ai_threshold(), 0.7)
+
+
 class TestHookAppliesModelResult(unittest.TestCase):
     """A queued model result reaches a real Edit control."""
 

@@ -490,6 +490,7 @@ class Engine:
         # the typed prefix, confidence p) of the FIRST suggestion for this word, and
         # whether it was accepted.
         self._word_offer: Optional[tuple[str, int, float]] = None
+        self._word_offer_ai = False
         self._word_taken = False
         # The card without prefix claims the NEXT word. It is therefore not scored
         # here but at the next word end: (form, confidence p).
@@ -1301,7 +1302,15 @@ class Engine:
         Only numbers are stored, never words.
         """
         offer, accepted = self._word_offer, self._word_taken
+        from_ai, self._word_offer_ai = self._word_offer_ai, False
         self._word_offer, self._word_taken = None, False
+        if offer is not None and from_ai and word and is_word_form(word):
+            # The model's own offers per confidence tenth - only counts, never words
+            # (ai_threshold below learns its display bound from them).
+            bucket = f"ai_p{min(9, int(max(0.0, offer[2]) * 10))}"
+            self.stats[bucket] = self.stats.get(bucket, 0.0) + 1
+            if accepted or offer[0].lower() == word.lower():
+                self.stats[bucket + "_ok"] = self.stats.get(bucket + "_ok", 0.0) + 1
         # The card applies to this word and is scored BEFORE the length bound: it
         # offers whole words, short ones too.
         self._score_card(word)
@@ -1446,6 +1455,26 @@ class Engine:
         return (word in p.dictionary or word.lower() in p.dictionary
                 or p.counts.get(word, 0.0) >= ADMIT_COUNT or p.counts.get(word.lower(), 0.0) >= ADMIT_COUNT)
 
+    # Self-tuning display bound: the lowest confidence tenth from which the model's
+    # offers were right at least AI_TARGET of the time, with enough evidence. Until
+    # then the measured default. Learned per user, from counts only.
+    AI_TARGET = 0.75
+    AI_EVIDENCE = 25
+
+    def ai_threshold(self) -> float:
+        st = self.stats
+        best = None
+        for k in range(9, 2, -1):           # never below 0.3
+            shown = sum(st.get(f"ai_p{j}", 0.0) for j in range(k, 10))
+            ok = sum(st.get(f"ai_p{j}_ok", 0.0) for j in range(k, 10))
+            if shown < self.AI_EVIDENCE:
+                continue
+            if ok / shown >= self.AI_TARGET:
+                best = k / 10
+            else:
+                break
+        return best if best is not None else self.AI_COMPLETE_MIN
+
     def _ai_on(self) -> bool:
         return (self.ai is not None and self.ai.ready and self.language == "en"
                 and self._get("local_ai") is not False)
@@ -1544,7 +1573,7 @@ class Engine:
             return None
         if typed:
             options = sc.complete(typed, n=1)
-            if not options or options[0][1] < self.AI_COMPLETE_MIN:
+            if not options or options[0][1] < self.ai_threshold():
                 return None
             word, p = options[0]
         else:
@@ -1569,6 +1598,7 @@ class Engine:
             if ai_sug.typed:
                 if self._word_offer is None:
                     self._word_offer = (ai_sug.form, len(ai_sug.typed), ai_sug.p)
+                    self._word_offer_ai = True
             else:
                 self._card_offer = (ai_sug.form, ai_sug.p)
             actions.append(("suggest", ai_sug))
