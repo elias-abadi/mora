@@ -24,7 +24,8 @@ WORD = re.compile(r"[A-Za-z][A-Za-z']*")
 
 
 def main():
-    ai = LocalAI(BASE / "mora" / "data" / "dict_en.tsv", Channel())
+    model = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else None
+    ai = LocalAI(BASE / "mora" / "data" / "dict_en.tsv", Channel(), model=model)
     ai.start()
     while not ai.ready:
         time.sleep(0.2)
