@@ -233,6 +233,27 @@ class TestSelfTuningThreshold(unittest.TestCase):
         self.assertEqual(self.eng.ai_threshold(), 0.7)
 
 
+class TestAgreement(unittest.TestCase):
+    """Another form of the same verb when the model expects it much more."""
+
+    def setUp(self):
+        from mora.engine.channel import Channel
+        self.ch = Channel()
+        self.lex = Lex(BASE_DIR / "dict_en.tsv", top=20000)
+
+    def test_wrong_form_is_replaced(self):
+        sc = Scorer(self.lex, [(" has", math.log(0.40)), (" have", math.log(0.01)), (" was", math.log(0.1))])
+        self.assertEqual(sc.correct("have", self.ch)[0], "has")
+
+    def test_close_call_stays(self):
+        sc = Scorer(self.lex, [(" has", math.log(0.20)), (" have", math.log(0.10))])
+        self.assertEqual(sc.correct("have", self.ch)[0], "have")
+
+    def test_tense_is_never_changed(self):
+        sc = Scorer(self.lex, [(" went", math.log(0.60)), (" go", math.log(0.01))])
+        self.assertEqual(sc.correct("go", self.ch)[0], "go")
+
+
 class TestSentenceCheck(unittest.TestCase):
     """Finished sentences: only safe repairs, applied where the sentence still stands."""
 

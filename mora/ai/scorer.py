@@ -26,6 +26,9 @@ OWN_BONUS = 1.5
 # bound (core.ai_threshold) calibrates from real use instead.
 HONEST = 0.0
 OWN_FLOOR_GAP = 3.0
+# How much likelier another form of the same verb must be (log scale) before it
+# replaces a correctly spelled word: e^2.5 = 12 times.
+FORM_COST = -2.5
 
 
 class Lex:
@@ -57,6 +60,30 @@ class Lex:
         # and a word of their own is never "corrected" away (see Scorer.correct).
         self.own: dict[str, int] = {}
         self.own_deletes: dict[str, list[str]] = {}
+        # Forms of the same verb (paradigms_<lang>.tsv): "he go" -> "goes" is no
+        # typo, so the typo channel cannot find it. See Scorer.correct.
+        self.forms: dict[str, frozenset] = {}
+        forms_path = path.parent / path.name.replace("dict_", "paradigms_")
+        if forms_path.exists():
+            for line in forms_path.read_text(encoding="utf-8").splitlines():
+                if not line or line.startswith("#"):
+                    continue
+                cols = line.split("	")
+                if len(cols) < 2:
+                    continue
+                # Agreement only: base form <-> third person singular. Tense and
+                # participles stay as typed - "go" -> "went" changes the meaning.
+                group = {f.lower() for col in cols[:2] for f in col.split("|") if f}
+                if group & {"be", "is"}:
+                    continue
+                fs = frozenset(group)
+                for f in fs:
+                    self.forms[f] = self.forms.get(f, frozenset()) | fs
+            for fs in (frozenset({"am", "is", "are"}), frozenset({"was", "were"}),
+                       frozenset({"doesn't", "don't"}), frozenset({"isn't", "aren't"}),
+                       frozenset({"wasn't", "weren't"}), frozenset({"hasn't", "haven't"})):
+                for f in fs:
+                    self.forms[f] = fs
 
     # A personal word counts like a fairly common word, more with more use.
     OWN_BASE = 40_000
@@ -250,6 +277,19 @@ class Scorer:
             lp[t] = self.floor - (1.0 if self.lex.known(t) else oov)
         if self.lex.is_own(t):
             return t, 0.0          # the user's own word stays as typed
+        # Grammar: another form of the same verb, much likelier here than the typed
+        # one ("he go" -> "goes", "they was" -> "were"). Only for a correctly spelled
+        # word the model expects at all, and only past a high bar - a wrong form costs
+        # FORM_COST instead of the typo channel.
+        if t in self.lex.forms and self.lex.known(t):
+            # outside the top-k the typed form is no likelier than its bound
+            here = self.tok[t] if t in self.tok else self.bound(t)
+            best_form, best_lp = None, here - FORM_COST
+            for f in self.lex.forms[t]:
+                if f != t and f in self.tok and self.tok[f] > best_lp:
+                    best_form, best_lp = f, self.tok[f]
+            if best_form is not None:
+                return best_form, best_lp - here + FORM_COST
         for c in lp:
             if self.lex.is_own(c):
                 # The model barely knows a user's own word ("pnpm"); the user does. It
