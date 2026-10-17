@@ -48,6 +48,8 @@ from mora.app_version import APP_VERSION  # noqa: E402
 from mora.persistence import atomic_write_text  # noqa: E402
 
 BASE_DIR = data_dir()
+# Seconds without a key after which mora and its AI give their memory back.
+IDLE_TRIM_S = 60.0
 DATA_DIR = user_data_dir()
 LOG_PATH = DATA_DIR / "mora.log"
 STATUS_PATH = DATA_DIR / "mora-status.json"
@@ -1057,6 +1059,31 @@ def main() -> None:
             diagnostics_stop.wait(0.5)
 
     threading.Thread(target=warm_up_, daemon=True, name="model-warmup").start()
+
+    def idle_trim() -> None:
+        """Near zero while nobody types: after a minute without a key the local AI
+        servers and mora hand their working sets back to Windows (no CPU is used
+        idle anyway). The first key brings the pages back from the file cache."""
+        from mora.ai.procs import trim_self
+        trimmed = False
+        while not diagnostics_stop.wait(10):
+            idle = time.perf_counter() - assistant.last_key_at
+            if idle >= IDLE_TRIM_S and not trimmed:
+                for key in ("local_ai", "local_editor"):
+                    helper = state.get(key)
+                    if helper is not None:
+                        if key == "local_ai":
+                            helper.trim()
+                        elif getattr(helper, "_proc", None) is not None:
+                            from mora.ai.procs import trim
+                            trim(helper._proc)
+                trim_self()
+                trimmed = True
+                logging.info("idle: working sets handed back to Windows")
+            elif idle < IDLE_TRIM_S:
+                trimmed = False
+
+    threading.Thread(target=idle_trim, daemon=True, name="idle-trim").start()
     from mora.ui.control_center import ControlCenter
     from mora.ai_improver import AiImprover
     from mora.translator import Translator

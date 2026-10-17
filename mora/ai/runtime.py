@@ -144,6 +144,8 @@ class LocalAI:
                 "--no-webui"]
         self._proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                       stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _BELOW_NORMAL)
+        from mora.ai.procs import adopt
+        adopt(self._proc)
         self._base = f"http://127.0.0.1:{port}"
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline and not self._stop:
@@ -222,10 +224,12 @@ class LocalAI:
                     self._cv.wait()
                 if self._stop:
                     return
-                job = self._corrections.popleft() if self._corrections else None
-                want = None if job is not None else self._want_dist
+                # The next-word distribution goes first: the suggestion is what the eye
+                # waits for; a correction lands a few ms later just the same.
+                want = self._want_dist
+                job = None if want is not None else (self._corrections.popleft() if self._corrections else None)
                 phrase = None if job is not None or want is not None else self._want_phrase
-                if job is None and want is not None:
+                if want is not None:
                     self._want_dist = None
                 if phrase is not None:
                     self._want_phrase = None
@@ -398,6 +402,11 @@ class LocalAI:
             else:
                 out.append(best[:1].upper() + best[1:] if piece[:1].isupper() else best)
         return "".join(out)
+
+    def trim(self) -> None:
+        """Idle: give the server's memory back to Windows (see procs.trim)."""
+        from mora.ai.procs import trim
+        trim(self._proc)
 
     def snapshot(self) -> dict:
         s = dict(self.stats)

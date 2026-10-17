@@ -81,6 +81,8 @@ class LocalEditor:
                 args += ["--jinja"]
             self._proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                           stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _BELOW_NORMAL)
+            from mora.ai.procs import adopt
+            adopt(self._proc)
             base = f"http://127.0.0.1:{port}"
             deadline = time.monotonic() + timeout
             while time.monotonic() < deadline:

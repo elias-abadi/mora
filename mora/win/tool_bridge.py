@@ -64,7 +64,7 @@ class ToolBridge:
             max_chars=256, timeout=.75, selection=True)
         _kl = ctypes.create_unicode_buffer(64)
         ctypes.windll.user32.GetClassNameW(ctypes.c_void_p(focus), _kl, 64)
-        _log.info("Capture selection: focus %s, source %s, verified %s, selection %s characters",
+        _log.debug("Capture selection: focus %s, source %s, verified %s, selection %s characters",
                   _kl.value, getattr(context, "source", None), getattr(context, "is_verified", None),
                   len(getattr(context, "selection", None) or ""))
         if target != foreground_target() or focus != focus_hwnd():

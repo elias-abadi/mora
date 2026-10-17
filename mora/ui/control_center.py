@@ -583,6 +583,18 @@ class ControlCenter(WorkspaceUi):
         """
         if not callable(self.capture_target):
             return
+        # Hovering the notch (a browser's tab strip sits right there) expanded it
+        # again and again, and every expansion read the selection through UI
+        # Automation - up to 0.75 s each, 95 times a minute in a real log. The same
+        # window within 1.5 s keeps its target; shortcuts (copy=True) always read.
+        from mora.win.hook import foreground_target
+        now = time.monotonic()
+        window = foreground_target()
+        last = getattr(self, "_captured_at", None)
+        if (not copy and last is not None and last[1] == window
+                and now - last[0] < 1.5 and self._target is not None):
+            return
+        self._captured_at = (now, window)
         try:
             try:
                 target = (self.capture_target(copy=True) if copy
