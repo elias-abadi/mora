@@ -295,10 +295,10 @@ def premultiplied_bgra(img: Image.Image) -> bytes:
 
 # Motion of the suggestion card (bubble). Calm while typing fast: the card only
 # fades in after a real pause, disappears at once, and a Tab gives one short dip.
-BUBBLE_IN_MS = 60
+BUBBLE_IN_MS = 90
 ACCEPT_MS = 70
 ACCEPT_DROP_PX = 3
-CALM_MS = 400           # hidden at least this long -> fade in; otherwise appear at once
+CALM_MS = 250           # hidden at least this long -> fade in; otherwise appear at once
 
 
 def _ease_out(p: float) -> float:

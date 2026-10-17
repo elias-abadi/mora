@@ -222,11 +222,23 @@ class Presenter:
         self._mismatch = None
         self._last_typed = 0.0
         self._calm_timer: threading.Timer | None = None
+        self._shown_form = ""           # word on the card right now ("" = no card)
+        self._card_extra = ""           # typed since the current suggestion arrived
 
     # Calm typing: a suggestion appears only once typing pauses for this long. While
     # someone types fluently nothing moves next to the text; the moment they hesitate
     # (which is when a completion helps) it is there. MORA_SUGGEST_DELAY_MS, 0 = off.
     HESITATE = float(os.environ.get("MORA_SUGGEST_DELAY_MS", "90")) / 1000.0
+
+    def _hide(self) -> None:
+        self._shown_form = ""
+        self.ui.put(("hide", None))
+
+    def _still_fits(self, typed: str) -> bool:
+        """The card on screen still completes what is typed now: keep it standing
+        instead of blinking it away and back while someone types through it."""
+        form = self._shown_form.lower()
+        return bool(form) and len(typed) < len(form) and form.startswith(typed.lower())
 
     def _calm(self) -> bool:
         return time.monotonic() - self._last_typed < self.HESITATE
@@ -246,7 +258,11 @@ class Presenter:
                 self._typed_since += payload
                 if self.HESITATE > 0:
                     self._last_typed = time.monotonic()
-                    self.ui.put(("hide", None))
+                    s = self._suggestion
+                    self._card_extra += payload
+                    if not (s is not None and not s.replaces
+                            and self._still_fits(s.typed + self._card_extra)):
+                        self._hide()
             elif kind == "jump":
                 self._jumped = True
                 self._edits_to_verify += 1
@@ -255,13 +271,16 @@ class Presenter:
                     return             # the same suggestion again: leave it standing
                 if not (payload is not None and self._suggestion is not None
                         and payload.typed == self._suggestion.typed
-                        and payload.form.startswith(self._suggestion.form)):
-                    self.ui.put(("hide", None))   # a grown phrase replaces in place
+                        and payload.form.startswith(self._suggestion.form)) \
+                        and not (payload is not None and self._shown_form
+                                 and payload.form.lower() == self._shown_form.lower()):
+                    self._hide()   # a grown phrase replaces in place
                 self._suggestion = payload
+                self._card_extra = ""
             elif kind == "reset":
                 self._suggestion = None
                 self._jumped = True
-                self.ui.put(("hide", None))
+                self._hide()
             elif kind == "accepted":
                 self.ui.put(("accept", None))
         if kind in ("typed", "jump", "suggest"):
@@ -282,7 +301,7 @@ class Presenter:
         hwnd = self._hwnd or focus_hwnd()
         model = self.targets.for_window(hwnd)
         if state.rect is None:
-            self.ui.put(("hide", None))
+            self._hide()
             return
         rect = state.rect
         if jumped:
@@ -292,10 +311,11 @@ class Presenter:
         if verify and self.engine is not None:
             self._verify_shadow()
         if suggestion is None or not self.settings.get("overlay"):
-            self.ui.put(("hide", None))
+            self._hide()
             return
-        if self.HESITATE > 0 and self._calm():
-            self.ui.put(("hide", None))   # still typing: the timer asks again after the pause
+        steady = bool(self._shown_form) and suggestion.form.lower() == self._shown_form.lower()
+        if self.HESITATE > 0 and self._calm() and not steady:
+            self._hide()   # still typing: the timer asks again after the pause
             return
         est = model.estimate()
         if self.settings.get("overlay_style") != "inline" or suggestion.typed == "":
@@ -314,13 +334,14 @@ class Presenter:
                 if fm is not None:
                     x_word = int(round(rect.x - est.font_px * fm.advance(typed)))
             self.shown += 1
+            self._shown_form = suggestion.form
             self.ui.put(("offer", ("bubble", (suggestion.form, 0 if suggestion.replaces else len(typed),
                                     x_word, rect.y, rect.height, est.background_dark,
                                     suggestion.typed == "" and not suggestion.replaces), suggestion)))
             return
         if not est.show:
             self.withheld += 1
-            self.ui.put(("hide", None))
+            self._hide()
             return
         self.shown += 1
         self.ui.put(("offer", ("show", (suggestion.suffix, rect.x, rect.y, rect.height, int(round(est.font_px)),
@@ -333,7 +354,7 @@ class Presenter:
             self._suggestion = None
             self._typed_since = ""
             self._jumped = True
-        self.ui.put(("hide", None))
+        self._hide()
         if self.assistant is not None:
             self.assistant.request_reset(None, None)
 

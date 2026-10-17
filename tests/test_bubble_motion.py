@@ -58,3 +58,26 @@ def test_accept_dips_once_and_a_new_card_cuts_it_short():
     c.accept()
     c.show_bubble("world", 0, 100, 100, 20, True, True)
     assert c._motion is None and c.frames[-1] == (1.0, 0)
+
+
+def test_card_stays_standing_while_typing_through_it():
+    import queue
+    from types import SimpleNamespace
+    from mora import main
+
+    p = main.Presenter.__new__(main.Presenter)
+    import threading
+    p._lock = threading.Lock()
+    p.ui = queue.Queue()
+    p.tracker = SimpleNamespace(request=lambda: None)
+    p._typed_since, p._jumped, p._edits_to_verify = "", False, 0
+    p._last_typed, p._calm_timer = 0.0, None
+    p._suggestion = SimpleNamespace(typed="he", form="hello", replaces=False)
+    p._card_extra = ""
+    p._shown_form = "hello"
+    p.on_worker_event("typed", "l")             # two keys before the next suggestion
+    p.on_worker_event("typed", "l")             # still fit "hello": no hide
+    assert p.ui.empty()
+    p.on_worker_event("typed", "x")             # "hellx" does not: hide
+    assert p.ui.get_nowait() == ("hide", None)
+    assert p._shown_form == ""
