@@ -507,6 +507,7 @@ class Engine:
         # mora's own word edits by absolute position: (typed, replaced). The model may
         # overrule them - a wrong "lik" -> "like" becomes "link" - but never a rule edit.
         self._ai_mora: dict[int, tuple[str, str]] = {}
+        self._ai_pending = False
 
     # Still reachable: `eval/` and some tests call this through the class. The work
     # is in `_dict_rows` because the snapshot path needs it too, and that runs
@@ -1570,6 +1571,7 @@ class Engine:
         sc = self.ai.scorer(ctx)
         if sc is None:
             self.ai.request_dist(ctx)
+            self._ai_pending = True
             return None
         if typed:
             options = sc.complete(typed, n=1)
@@ -1603,11 +1605,12 @@ class Engine:
         dec = self.decoder
         actions = []
         ai_on = bool(self._get("autofill")) and self._ai_on() and (is_word_char(ch) or ch == " ")
+        self._ai_pending = False
         ai_sug = self._ai_suggestion() if ai_on else None
-        if ai_on and ai_sug is None:
-            # The model decides alone while it runs. Falling back to mora's own guess
-            # until the model's answer arrived made the text flicker between two
-            # suggestions; the display waits for a typing pause anyway.
+        if ai_on and ai_sug is None and self._ai_pending:
+            # The model's answer for this context is a few ms away: show nothing yet
+            # instead of mora's own guess, which then flipped to the model's (flicker).
+            # Without a confident model offer, mora's own suggestion still comes.
             dec.current = None
             actions.append(("suggest", None))
         elif ai_sug is not None:

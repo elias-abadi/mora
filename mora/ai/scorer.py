@@ -20,6 +20,11 @@ from pathlib import Path
 LET = re.compile(r"[a-z']+")
 # A word the user writes is likelier from them than the corpus says.
 OWN_BONUS = 1.5
+# Weight of the mass outside the list in the completion confidence. 1.0 is the
+# honest value (a quarter fewer wrong offers, eval/local_ai_offers.py), but the
+# tester found it showed clearly too few suggestions; the self-tuning display
+# bound (core.ai_threshold) calibrates from real use instead.
+HONEST = 0.0
 OWN_FLOOR_GAP = 3.0
 
 
@@ -162,7 +167,7 @@ class Scorer:
         # claimed 90 %+ and were right 48 % of the time - with one consistent entry
         # left, any word looked certain.
         share = self.lex.prefix_mass(p) / max(1, self.lex.cum[-1]) if self.lex.cum else 0.0
-        tot = sum(math.exp(v) for v in cands.values()) + self.rest * share
+        tot = sum(math.exp(v) for v in cands.values()) + HONEST * self.rest * share
         ranked = sorted(cands.items(), key=lambda x: -x[1])[:n]
         return [(w, math.exp(v) / tot) for w, v in ranked]
 
