@@ -1584,6 +1584,15 @@ class Engine:
         form = typed + word[len(typed):] if typed else word
         if len(form) <= len(typed):
             return None
+        # A whole phrase when the model is sure of the next words too ("forward to
+        # hearing from you"). Computed in the background; shown once it is there.
+        if hasattr(self.ai, "phrase_for"):
+            after = (ctx + " " + form) if ctx else form
+            more = self.ai.phrase_for(after)
+            if more is None:
+                self.ai.request_phrase(after)
+            elif more:
+                form += more
         return Suggestion(form, typed, form[len(typed):], False, p)
 
     def suggestion_actions(self, ch: str) -> list[tuple]:
@@ -2514,8 +2523,9 @@ class Engine:
             dec.feed(" ", decide=False)
         dec.o_fixed = max(dec.o_fixed, o_start + len(sug.form))
         dec.current = None
-        self.personal.observe(sug.form, 1.0)
-        self.recent.note(sug.form)
+        for part in sug.form.split():          # a phrase counts word by word
+            self.personal.observe(part, 1.0)
+            self.recent.note(part)
         self.stats["accepts"] += 1
         # After accepting, no word end passes through key(); the scoring must happen
         # here.

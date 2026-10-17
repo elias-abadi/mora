@@ -53,7 +53,8 @@ DEFAULTS: dict[str, Any] = {
     # "bubble": rounded card above the word showing the whole word (needs no
     # calibration to the target application's font); "inline": ghost text after
     # the caret in the target application's font.
-    "overlay_style": "bubble",
+    # Grey text after the caret (inline) instead of a card: calmer while typing.
+    "overlay_style": "inline",
     # Schreibhaltung: "neutral", "informal" (I am -> I'm) oder "formal"
     # (we'll -> we will). See english.EnglishContext.word_edit.
     "style": "neutral",

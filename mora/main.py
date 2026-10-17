@@ -218,12 +218,33 @@ class Presenter:
         self.caret_repairs = 0
         self._edits_to_verify = 0
         self._mismatch = None
+        self._last_typed = 0.0
+        self._calm_timer: threading.Timer | None = None
+
+    # Calm typing: a suggestion appears only once typing pauses for this long. While
+    # someone types fluently nothing moves next to the text; the moment they hesitate
+    # (which is when a completion helps) it is there. MORA_SUGGEST_DELAY_MS, 0 = off.
+    HESITATE = float(os.environ.get("MORA_SUGGEST_DELAY_MS", "300")) / 1000.0
+
+    def _calm(self) -> bool:
+        return time.monotonic() - self._last_typed < self.HESITATE
+
+    def _after_pause(self) -> None:
+        if self._calm_timer is not None:
+            self._calm_timer.cancel()
+        timer = threading.Timer(self.HESITATE + 0.02, self.tracker.request)
+        timer.daemon = True
+        self._calm_timer = timer
+        timer.start()
 
     # ---- from the worker thread
     def on_worker_event(self, kind: str, payload) -> None:
         with self._lock:
             if kind == "typed":
                 self._typed_since += payload
+                if self.HESITATE > 0:
+                    self._last_typed = time.monotonic()
+                    self.ui.put(("hide", None))
             elif kind == "jump":
                 self._jumped = True
                 self._edits_to_verify += 1
@@ -236,6 +257,8 @@ class Presenter:
                 self.ui.put(("hide", None))
         if kind in ("typed", "jump", "suggest"):
             self.tracker.request()
+        if kind == "suggest" and payload is not None and self.HESITATE > 0:
+            self._after_pause()
 
     # ---- from the caret thread
     def on_caret_update(self, state) -> None:
@@ -261,6 +284,9 @@ class Presenter:
             self._verify_shadow()
         if suggestion is None or not self.settings.get("overlay"):
             self.ui.put(("hide", None))
+            return
+        if self.HESITATE > 0 and self._calm():
+            self.ui.put(("hide", None))   # still typing: the timer asks again after the pause
             return
         est = model.estimate()
         if self.settings.get("overlay_style") != "inline" or suggestion.typed == "":

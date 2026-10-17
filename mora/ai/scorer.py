@@ -104,6 +104,8 @@ class Scorer:
 
     def __init__(self, lex: Lex, dist: list[tuple[str, float]]):
         self.lex = lex
+        # Probability mass outside the top-k list (for honest completion confidence).
+        self.rest = max(0.0, 1.0 - sum(math.exp(lp) for _, lp in dist))
         self.tok: dict[str, float] = {}
         for t, lp in dist:
             if t.startswith(" ") and LET.fullmatch(t[1:].lower() or "-"):
@@ -155,7 +157,12 @@ class Scorer:
                                                        self.floor - OWN_FLOOR_GAP) + OWN_BONUS)
         if not cands:
             return []
-        tot = sum(math.exp(v) for v in cands.values())
+        # Honest confidence: the words outside the list that start with the prefix
+        # count too. Measured in real use: offers normalised over the list alone
+        # claimed 90 %+ and were right 48 % of the time - with one consistent entry
+        # left, any word looked certain.
+        share = self.lex.prefix_mass(p) / max(1, self.lex.cum[-1]) if self.lex.cum else 0.0
+        tot = sum(math.exp(v) for v in cands.values()) + self.rest * share
         ranked = sorted(cands.items(), key=lambda x: -x[1])[:n]
         return [(w, math.exp(v) / tot) for w, v in ranked]
 

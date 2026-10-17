@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import socket
 import subprocess
@@ -40,6 +41,10 @@ CACHE = 48
 MAX_PENDING_CORRECTIONS = 4
 OOV = 14.0
 N_EXACT = 3
+# Whole phrases: words are appended while their joint probability stays above
+# this, at most PHRASE_WORDS of them.
+PHRASE_MIN = 0.40
+PHRASE_WORDS = 4
 # Parallel server slots: the exact scores of one correction are decoded as one batch.
 SLOTS = 4
 # Context per slot: 600 characters of text are ~160 tokens plus one word. 2048
@@ -87,6 +92,8 @@ class LocalAI:
         self._cache: "OrderedDict[str, Scorer]" = OrderedDict()
         self._corrections: deque = deque()
         self._want_dist: Optional[str] = None
+        self._want_phrase: Optional[str] = None
+        self._phrases: "OrderedDict[str, str]" = OrderedDict()
         self._cv = threading.Condition()
         self._stop = False
         self._thread: Optional[threading.Thread] = None
@@ -169,6 +176,20 @@ class LocalAI:
             self._want_dist = ctx
             self._cv.notify()
 
+    def phrase_for(self, ctx: str) -> Optional[str]:
+        """The cached continuation after `ctx` ("" = none worth showing), or None."""
+        with self._cv:
+            return self._phrases.get(_key(ctx))
+
+    def request_phrase(self, ctx: str) -> None:
+        if not self.ready:
+            return
+        with self._cv:
+            if _key(ctx) in self._phrases:
+                return
+            self._want_phrase = ctx
+            self._cv.notify()
+
     def request_correct(self, job: dict) -> None:
         if not self.ready:
             return
@@ -196,20 +217,27 @@ class LocalAI:
             return
         while True:
             with self._cv:
-                while not self._stop and not self._corrections and self._want_dist is None:
+                while (not self._stop and not self._corrections and self._want_dist is None
+                       and self._want_phrase is None):
                     self._cv.wait()
                 if self._stop:
                     return
                 job = self._corrections.popleft() if self._corrections else None
                 want = None if job is not None else self._want_dist
-                if job is None:
+                phrase = None if job is not None or want is not None else self._want_phrase
+                if job is None and want is not None:
                     self._want_dist = None
+                if phrase is not None:
+                    self._want_phrase = None
             try:
                 if job is not None:
                     self._correct(job)
                 elif want is not None:
                     self._dist(want)
                     self._emit(("ready", want))
+                elif phrase is not None:
+                    self._phrase(phrase)
+                    self._emit(("ready", phrase))
             except Exception:
                 log.debug("local AI job failed", exc_info=True)
                 if self._proc is not None and self._proc.poll() is not None:
@@ -248,6 +276,33 @@ class LocalAI:
             while len(self._cache) > CACHE:
                 self._cache.popitem(last=False)
         return sc
+
+    def _phrase(self, ctx: str) -> str:
+        """Greedy continuation after `ctx`, cut to the whole words whose joint
+        probability stays >= PHRASE_MIN. Stops at punctuation and line breaks."""
+        r = self._post("/completion", {"prompt": _prompt(ctx), "n_predict": 2 * PHRASE_WORDS,
+                                       "temperature": 0, "cache_prompt": True, "n_probs": 1})
+        text, logp, keep = "", 0.0, ""
+        floor = math.log(PHRASE_MIN)
+        for step in r.get("completion_probabilities", []):
+            tok = step.get("token", "")
+            if tok.startswith(" ") and text.strip():
+                keep = text                  # the word before this token is complete
+                if len(keep.split()) >= PHRASE_WORDS:
+                    break
+            if not tok or any(ch in tok for ch in ".,;:!?\n\t()\"") or not tok.strip(" ").replace("'", "").isalpha():
+                if tok and tok[:1] in ".,;:!?" and text.strip():
+                    keep = text              # punctuation ends the last word too
+                break
+            logp += step.get("logprob", -99.0)
+            if logp < floor:
+                break
+            text += tok
+        with self._cv:
+            self._phrases[_key(ctx)] = keep
+            while len(self._phrases) > CACHE:
+                self._phrases.popitem(last=False)
+        return keep
 
     def word_logp(self, ctx: str, word: str) -> float:
         """Exact log P(" word" | ctx) over the canonical tokens.
