@@ -42,7 +42,7 @@ OOV = 14.0
 N_EXACT = 3
 # Parallel server slots: the exact scores of one correction are decoded as one batch.
 SLOTS = 4
-DEFAULT_MODEL = "gemma3-270m-q4_0.gguf"
+DEFAULT_MODEL = "mora-360m-q8_0.gguf"   # own model: SmolLM2-360M trained on typing text (see lokal-ki/FORSCHUNG)
 _BELOW_NORMAL = 0x00004000
 _NO_WINDOW = 0x08000000
 
