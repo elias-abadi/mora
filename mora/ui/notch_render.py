@@ -44,7 +44,7 @@ CAP_FONT = 10
 CAP_HEIGHT = 18
 WIDTH_MIN = 112
 WIDTH_MAX = 460
-PULSE_FRAMES = 24        # frames per glow cycle (at 60 ms: 1.44 s)
+PULSE_FRAMES = 60        # frames per glow cycle (at 33 ms: 2 s, 30 frames per second)
 SS = 4                  # supersampling for shape and glyph
 
 # The island uses the dark palette in both themes. The values come from
@@ -349,27 +349,44 @@ def _language_badge(shortcut: str, p, coverage: float) -> Image.Image:
     return brand
 
 
+def _shift_up(m: Image.Image, by: int) -> Image.Image:
+    out = Image.new("L", m.size, 0)
+    out.paste(m.crop((0, by, m.width, m.height)), (0, 0))
+    return out
+
+
 def _glow(width: int, height: int, shoulder: int, phase: float, p) -> Image.Image:
-    """Coloured seam at the bottom edge, fading softly inwards (RGBA)."""
-    lower_value = _mask_large(width, height, shoulder).resize((width, height), Image.Resampling.BOX)
-    # seam = shape minus the shape shifted up: only the bottom edge glows.
-    top = Image.new("L", (width, height), 0)
-    offset_value = max(1, p(2))
-    top.paste(lower_value.crop((0, offset_value, width, height)), (0, 0))
-    seam = ImageChops.subtract(lower_value, top)
+    """Light rising from the bottom edge while the AI works (RGBA).
+
+    Two layers in the same colours: a bright seam right at the edge and a soft
+    bloom that climbs to about half the height, as if the island were lit from
+    below. The light breathes (twice per colour cycle), and two gradients flow
+    against each other so the colour moves like light, not like a ticker.
+    """
+    shape = _mask_large(width, height, shoulder).resize((width, height), Image.Resampling.BOX)
+    hard = mask(width, height, shoulder)
+    # seam = shape minus the shape shifted up: only the bottom edge
+    seam = ImageChops.subtract(shape, _shift_up(shape, max(1, p(2))))
     soft = seam.filter(ImageFilter.GaussianBlur(p(3)))
-    seam = ImageChops.lighter(seam, soft.point(lambda v: min(255, round(v * 1.6))))
-    seam = ImageChops.multiply(seam, mask(width, height, shoulder))
-    # Fade out left and right: the seam belongs at the bottom, not at the shoulders.
+    seam = ImageChops.lighter(seam, soft.point(lambda v: min(255, round(v * 1.7))))
+    # bloom = the lower half of the shape, blurred far, kept faint behind the text
+    bloom = ImageChops.subtract(shape, _shift_up(shape, max(2, round(height * 0.55))))
+    bloom = bloom.filter(ImageFilter.GaussianBlur(p(7))).point(lambda v: round(v * 0.42))
+    light = ImageChops.lighter(seam, bloom)
+    breathe = 0.80 + 0.20 * (0.5 + 0.5 * math.sin(phase * 4 * math.pi))
+    light = light.point(lambda v: round(v * breathe))
+    light = ImageChops.multiply(light, hard)
+    # Fade out left and right: the light belongs at the bottom, not at the shoulders.
     ramp = Image.linear_gradient("L").rotate(90, expand=True).resize((width, 1))
-    ramp = ramp.point(lambda v: min(255, round(abs(v - 127.5) * -3.2 + 520)))
-    seam = ImageChops.multiply(seam, ramp.resize((width, height)))
-    # And upwards: no colour edge at the shoulders and flanks.
+    ramp = ramp.point(lambda v: min(255, round(abs(v - 127.5) * -2.6 + 470)))
+    light = ImageChops.multiply(light, ramp.resize((width, height)))
+    # Nothing in the upper third: no coloured rim at the shoulders.
     vertical = Image.linear_gradient("L").resize((1, height))
-    vertical = vertical.point(lambda v: max(0, min(255, round((v - 110) * 2.2))))
-    seam = ImageChops.multiply(seam, vertical.resize((width, height)))
-    color = _history(width, height, phase).convert("RGBA")
-    color.putalpha(seam)
+    vertical = vertical.point(lambda v: max(0, min(255, round((v - 85) * 2.4))))
+    light = ImageChops.multiply(light, vertical.resize((width, height)))
+    color = Image.blend(_history(width, height, phase),
+                        _history(width, height, (0.37 - phase * 0.6) % 1.0), 0.35).convert("RGBA")
+    color.putalpha(light)
     return color
 
 

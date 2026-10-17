@@ -3500,7 +3500,7 @@ class ControlCenter(WorkspaceUi):
             self._live_pulse_tick(picture)
 
     def _live_pulse_tick(self, picture):
-        """The glow while the AI works - about 16 frames per second."""
+        """The glow while the AI works - 30 frames per second (frames are cached per message)."""
         from mora.ui import notch_render
         if self.stage != "live" or self._live_image is not picture:
             return
@@ -3514,7 +3514,7 @@ class ControlCenter(WorkspaceUi):
             cache[self._live_pulse] = photo
         self.card_photo = photo
         self.canvas.itemconfigure("karte", image=photo)
-        self._live_job = self.root.after(60, lambda: self._live_pulse_tick(picture))
+        self._live_job = self.root.after(33, lambda: self._live_pulse_tick(picture))
 
     def _live_state(self, picture):
         'Redraw the same live display without movement, for hover or theme changes.'
