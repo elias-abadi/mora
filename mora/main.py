@@ -224,7 +224,7 @@ class Presenter:
     # Calm typing: a suggestion appears only once typing pauses for this long. While
     # someone types fluently nothing moves next to the text; the moment they hesitate
     # (which is when a completion helps) it is there. MORA_SUGGEST_DELAY_MS, 0 = off.
-    HESITATE = float(os.environ.get("MORA_SUGGEST_DELAY_MS", "300")) / 1000.0
+    HESITATE = float(os.environ.get("MORA_SUGGEST_DELAY_MS", "90")) / 1000.0
 
     def _calm(self) -> bool:
         return time.monotonic() - self._last_typed < self.HESITATE

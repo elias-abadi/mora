@@ -111,6 +111,8 @@ class Scorer:
         self.lex = lex
         # Probability mass outside the top-k list (for honest completion confidence).
         self.rest = max(0.0, 1.0 - sum(math.exp(lp) for _, lp in dist))
+        # Probability that a comma comes next (for commas from the model).
+        self.comma = sum(math.exp(lp) for t, lp in dist if t.strip() == ",")
         self.tok: dict[str, float] = {}
         for t, lp in dist:
             if t.startswith(" ") and LET.fullmatch(t[1:].lower() or "-"):
