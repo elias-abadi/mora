@@ -3347,21 +3347,25 @@ class ControlCenter(WorkspaceUi):
         """All frames of a motion in advance - afterwards they are only swapped.
 
         Open: the shape springs to the new width (overshoots slightly once), the
-        colour blends from the tab into the island, and the content fades in while
-        it settles. Close: content out, then the shape slides back into the tab
-        without overshoot.
+        colour blends from the tab into the island, and the content fades in
+        during the second half of the spring - the glyph pops in with it.
+        Switch: the old content fades out while the shape starts to move and the
+        new one fades in while it settles; the island is never empty in between
+        (it used to be for about 200 ms). Close: the content fades while the shape
+        slides back into the tab, without overshoot.
         """
+        from PIL import Image
         from mora.ui import notch_render
         frames = []
-        if without_content_of is not None:
-            alt = without_content_of
-            for coverage in ((0.45, 0.0) if self.animate else (0.0,)):
-                image = notch_render.draw(alt, self.colors, KEY_COLOR, self.p, coverage=coverage)
-                frames.append((image.width, image.height, self._live_photo(image)))
+        alt = without_content_of
         if self._live_without_tab():
+            if alt is not None:
+                for coverage in ((0.45, 0.0) if self.animate else (0.0,)):
+                    image = notch_render.draw(alt, self.colors, KEY_COLOR, self.p, coverage=coverage)
+                    frames.append((image.width, image.height, self._live_photo(image)))
             if picture is None:
                 return frames + self._live_frames_from_edge(None, from_value)
-            if without_content_of is None:
+            if alt is None:
                 return frames + self._live_frames_from_edge(picture)
         if picture is None:
             target_w, target_h = self.p(NOTCH_W), self.p(NOTCH_H)
@@ -3369,10 +3373,13 @@ class ControlCenter(WorkspaceUi):
             metrics = notch_render.measure_display(picture, self.p)
             target_w, target_h = metrics.width, metrics.height
         from_width, from_height = from_value
-        from_tab = without_content_of is None and picture is not None
+        from_tab = alt is None and picture is not None
         shoulder = self.p(notch_render.SHOULDER)
         n = self.LIVE_SHAPE_FRAMES if self.animate else 1
-        fade_in = 6          # the last frames of the spring already carry content
+        # Share of the motion after which the new content starts, and before which
+        # the old one is gone.
+        new_from = 0.4 if alt is not None else 0.5
+        old_until = 0.42 if picture is not None else 0.3
         for i in range(1, n + 1):
             t = i / n
             if picture is None:
@@ -3391,12 +3398,26 @@ class ControlCenter(WorkspaceUi):
             h = max(2, round(from_height + (target_h - from_height) * notch_render.smooth(min(1.0, t * 1.4))))
             if picture is None and i == n:
                 break           # `_render` draws the last frame as the tab
-            if picture is not None and i > n - fade_in and color == notch_render.ISLAND:
-                coverage = (i - (n - fade_in)) / fade_in
+            image = None
+            if picture is not None and alt is not None and self.animate:
+                # A real crossfade: both messages drawn into the same moving shape and
+                # mixed, the old one full until 25 %, the new one full from 60 %.
+                k = notch_render.smooth((t - 0.25) / 0.35)
+                old = notch_render.draw(alt, self.colors, KEY_COLOR, self.p, size=(w, h))
+                if k <= 0:
+                    image = old
+                else:
+                    fresh = notch_render.draw(picture, self.colors, KEY_COLOR, self.p,
+                                              pulse=self._live_pulse, size=(w, h))
+                    image = fresh if k >= 1 else Image.blend(old.convert("RGB"), fresh.convert("RGB"), k)
+            elif picture is not None and color == notch_render.ISLAND and t > new_from:
                 image = notch_render.draw(picture, self.colors, KEY_COLOR, self.p,
-                                             coverage=coverage, pulse=self._live_pulse,
-                                             size=(w, h))
-            else:
+                                             coverage=min(1.0, (t - new_from) / (1 - new_from)),
+                                             pulse=self._live_pulse, size=(w, h))
+            elif alt is not None and t < old_until:
+                image = notch_render.draw(alt, self.colors, KEY_COLOR, self.p,
+                                             coverage=1.0 - t / old_until, size=(w, h))
+            if image is None:
                 image = notch_render.form(w, h, self.colors, KEY_COLOR, self.p,
                                           fill=color, shoulder=s)
             frames.append((image.width, image.height, self._live_photo(image.convert("RGB"))))
@@ -3408,6 +3429,13 @@ class ControlCenter(WorkspaceUi):
         return frames
 
     def _live_play(self, frames, done):
+        """Play the frames by the clock, not by count.
+
+        Tk's `after` drifts when the machine is busy; counting frames then made a
+        quarter-second motion last half a second and feel sticky. Each step now
+        shows the frame that is due at this moment (skipping late ones, never the
+        last) and waits exactly until the next one is due.
+        """
         self._live_stop()
         if not self.animate:
             # Without motion (reduced motion, tests): straight to the target.
@@ -3417,15 +3445,21 @@ class ControlCenter(WorkspaceUi):
             done()
             return
         self._live_idle = False
+        started = time.perf_counter()
+        tick = self.LIVE_TICK_MS / 1000.0
+        last = len(frames) - 1
 
-        def step(index=0):
+        def step(shown=-1):
             self._live_job = None
-            if index >= len(frames):
+            if shown >= last:
                 self._live_idle = True
                 done()
                 return
+            due = int((time.perf_counter() - started) / tick)
+            index = min(last, max(shown + 1, due))
             self._live_set(*frames[index])
-            self._live_job = self.root.after(self.LIVE_TICK_MS, lambda: step(index + 1))
+            wait = started + (index + 1) * tick - time.perf_counter()
+            self._live_job = self.root.after(max(1, round(wait * 1000)), lambda: step(index))
 
         step()
 

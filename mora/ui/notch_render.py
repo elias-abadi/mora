@@ -34,15 +34,15 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from mora.ui.appearance import DARK as _DARK
 from mora.ui.notch_live import Display
 
-HEIGHT = 30              # like the expanded bar
-RAND = 14               # padding left and right (inside the shoulders)
+HEIGHT = 28              # a little flatter than the expanded bar
+RAND = 12               # padding left and right (inside the shoulders)
 SHOULDER = 6            # inward curve at the screen edge
 CHARS = 14            # field for the glyph on the left
 GAP = 8
-FONT = 12
+FONT = 11
 CAP_FONT = 10
 CAP_HEIGHT = 18
-WIDTH_MIN = 132
+WIDTH_MIN = 112
 WIDTH_MAX = 460
 PULSE_FRAMES = 24        # frames per glow cycle (at 60 ms: 1.44 s)
 SS = 4                  # supersampling for shape and glyph
@@ -418,8 +418,13 @@ def draw(picture: Display, colors, key: str, p, *, coverage: float = 1.0,
         reason.alpha_composite(brand, (x + (p(CHARS) - brand.width) // 2,
                                       middle - brand.height // 2))
     else:
-        z = _chars(kind, p(CHARS), phase, coverage)
-        reason.alpha_composite(z, (x, middle - z.height // 2))
+        # The glyph pops in with the content: it grows from 55 % with the same damped
+        # spring as the shape and settles at its size.
+        side = p(CHARS)
+        if coverage < 1.0:
+            side = max(4, round(side * (0.55 + 0.45 * spring(coverage))))
+        z = _chars(kind, side, phase, coverage)
+        reason.alpha_composite(z, (x + (p(CHARS) - side) // 2, middle - z.height // 2))
     x += p(CHARS) + p(GAP)
 
     # Typography
