@@ -1778,7 +1778,10 @@ class TypingAssistant:
             ev = KeyEvent(vk=0, scan=0, down=True, extended=False, shift=False, ctrl=False, alt=False,
                           win=False, caps=caps_on(), time_ms=0, epoch=self._input_epoch,
                           target=cookie[0], cursor_epoch=self._cursor_epoch)
-            block = self._prepare_edit(back, text, ev, before)
+            # Never with arrow keys: delete the short tail and type it again. Arrows
+            # moved the caret back into the line and to its end again - visible as a
+            # jump while typing on.
+            block = self._blind_retype(back, text, ev, before, self.line_end)
             if block is None or not self._edit_still_valid(ev):
                 self.aborted_edits += 1
                 self.engine.reset(start_certain=False, clean_start=False)

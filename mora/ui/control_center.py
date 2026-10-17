@@ -4041,6 +4041,14 @@ class ControlCenter(WorkspaceUi):
             items.append(palette.Item("action", "Quit mora", "", action="quit"))
         if FOCUSED and self._settings_page == "ai" and not needle:
             items.insert(0, palette.Item("info", "Local model", self._local_ai_summary()))
+            if self.ai is not None:
+                # Optional: a provider for the shortcut revision. With a key the shortcut
+                # uses it (better grammar); typing help always stays on this PC.
+                connected = bool(getattr(self.ai, "_key", lambda: "")())
+                items.append(palette.Item(
+                    "action", "Cloud for the shortcut",
+                    "Connected · Enter to change" if connected else "Optional · Enter to add an API key",
+                    action="ai_config"))
         if self.ai is not None and self._settings_page == "ai" and not needle and not FOCUSED:
             status = "Connected" if self.ai.configured() else "Not connected"
             items.append(palette.Item("action", "Connection", status,

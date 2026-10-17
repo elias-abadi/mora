@@ -51,6 +51,9 @@ GRAMMAR = {
         ("Wir treffen uns am montag um zehn Uhr.", "Wir treffen uns am Montag um zehn Uhr."),
     ],
 }
+REPLAY = "--replay" in sys.argv
+PASSES = int(sys.argv[sys.argv.index("--passes") + 1]) if "--passes" in sys.argv else 1
+SHOW = int(sys.argv[sys.argv.index("--show") + 1]) if "--show" in sys.argv else 4
 TOK = re.compile(r"\w+|[^\w\s]")
 
 
@@ -82,6 +85,38 @@ class _Ready:
     ready = True
 
 
+_ENGINES = {}
+
+
+def replay(text: str, lang: str) -> str:
+    """Type the text once through mora's own engine (spelling, commas, case rules)."""
+    from mora.engine.core import Engine
+    from mora.settings import DEFAULTS
+    eng = _ENGINES.get(lang)
+    if eng is None:
+        cfg = dict(DEFAULTS, language=lang, auto_language=False)
+        eng = _ENGINES[lang] = Engine(BASE / "mora" / "data", language=lang, get_setting=cfg.get,
+                                      load_personal=False)
+    eng.recent.reset()
+    eng.reset(start_certain=True, clean_start=True)
+    buf: list[str] = []
+    for ch in text + " ":
+        for a in eng.key(ch):
+            if a[0] == "edit":
+                _, back, new = a
+                if back:
+                    del buf[len(buf) - back:]
+                buf.extend(new)
+        buf.append(ch)
+    for a in eng.finish_line():
+        if a[0] == "edit":
+            _, back, new = a
+            if back:
+                del buf[len(buf) - back:]
+            buf.extend(new)
+    return "".join(buf).rstrip(" ")
+
+
 def main():
     model = sys.argv[1]
     n = int(sys.argv[sys.argv.index("--n") + 1]) if "--n" in sys.argv else 20
@@ -97,17 +132,20 @@ def main():
             secs, shown = [], []
             for noisy, gold in cases(lang, n):
                 t = time.perf_counter()
+                src = noisy
                 try:
-                    out = imp.improve(noisy)
+                    out = imp.improve(src)
+                    if PASSES > 1:
+                        out = imp.improve(out)
                 except AiError:
-                    out = noisy
+                    out = src
                     rejected += 1
                 secs.append(time.perf_counter() - t)
                 e_in += errors(noisy, gold)
                 e_out += errors(out, gold)
                 new = set(w.lower() for w in toks(out)) - set(w.lower() for w in toks(noisy) + toks(gold))
                 invented += len([w for w in new if w.isalpha()])
-                if len(shown) < 4 and out != gold:
+                if len(shown) < SHOW and out != gold:
                     shown.append((noisy, out, gold))
             print(f"  {lang}: err_in {e_in}  err_out {e_out}  invented {invented}  rejected {rejected}  "
                   f"s/text {statistics.median(secs):.2f}")

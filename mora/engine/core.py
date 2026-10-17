@@ -1459,6 +1459,9 @@ class Engine:
     # Self-tuning display bound: the lowest confidence tenth from which the model's
     # offers were right at least AI_TARGET of the time, with enough evidence. Until
     # then the measured default. Learned per user, from counts only.
+    # A model correction is applied only while at most this many characters follow
+    # the word (the separator plus two keys): beyond that it would reach back.
+    AI_TRAIL_MAX = 3
     AI_TARGET = 0.75
     AI_EVIDENCE = 25
 
@@ -1535,6 +1538,12 @@ class Engine:
             if typed[:1].isupper():
                 best = best[:1].upper() + best[1:]
         if i < 0 or end >= len(screen) or is_word_char(screen[end]):
+            return []
+        if len(screen) - end > self.AI_TRAIL_MAX:
+            # Typed on too far: replacing the word now means reaching back into the
+            # line, and the caret visibly jumps (tester, 17 October). Too late is
+            # dropped - the shortcut revision still catches it.
+            self.stats["ai_late"] = self.stats.get("ai_late", 0.0) + 1
             return []
         if any(a.lower() == typed.lower() and b.lower() == best.lower() for a, b in self._rejected):
             return []

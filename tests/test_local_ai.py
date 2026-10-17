@@ -98,6 +98,19 @@ class TestEngineWithLocalAI(unittest.TestCase):
         self.assertEqual(self.screen.text, "I left it on my desk so ")
         self.assertTrue(self.screen.text.endswith(self.eng.text))
 
+    def test_applied_while_close_to_the_word(self):
+        self.screen.type("I left it on my desk ")
+        job = [j for j in self.ai.jobs if j["typed"] == "desk"][-1]
+        self.screen.apply(self.eng.ai_apply(job, "disk"))
+        self.assertEqual(self.screen.text, "I left it on my disk ")
+
+    def test_too_late_is_dropped_instead_of_jumping_back(self):
+        # Reaching back into the line made the caret jump while typing on.
+        self.screen.type("I left it on my desk ")
+        job = [j for j in self.ai.jobs if j["typed"] == "desk"][-1]
+        self.screen.type("so we ")
+        self.assertEqual(self.eng.ai_apply(job, "disk"), [])
+
     def test_result_is_dropped_after_a_reset(self):
         self.screen.type("I left it on my dsek ")
         job = self.ai.jobs[-1]

@@ -474,7 +474,16 @@ class AiImprover:
         self.editor = None
 
     def _use_local(self) -> bool:
-        return self.local is not None and self._setting("ai_backend") != "cloud"
+        """Local unless a provider key is connected (tester, 17 October: the cloud
+        model's revision was clearly better). ai_backend 'local' or 'cloud' forces it."""
+        if self.local is None:
+            return False
+        backend = self._setting("ai_backend")
+        if backend == "local":
+            return True
+        if backend == "cloud":
+            return False
+        return not self._key()
 
     def _setting(self, key: str) -> str:
         if self.get_setting is None:
@@ -625,7 +634,11 @@ class AiImprover:
                 out.append(piece)
                 continue
             try:
-                revised = editor.revise(piece)
+                if hasattr(editor, "prepare"):
+                    piece_in = editor.prepare(piece, fallback=self._setting("language") or "en")
+                else:
+                    piece_in = piece
+                revised = editor.revise(piece_in)
             except (RuntimeError, OSError, ValueError) as exc:
                 raise AiError(f"The local editing model failed: {exc}") from None
             if not revised or len(revised) > max(len(piece) * 2, len(piece) + 500):
