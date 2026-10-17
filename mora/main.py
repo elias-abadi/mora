@@ -1104,7 +1104,8 @@ def main() -> None:
     try:
         from mora.ai.editor import LocalEditor
         editor = LocalEditor()
-        if editor.available() and state.get("local_ai") is not None:
+        if (editor.available() and state.get("local_ai") is not None
+                and settings.get("sentence_check")):
             state["local_ai"].editor = editor
             state["local_editor"] = editor
     except Exception:

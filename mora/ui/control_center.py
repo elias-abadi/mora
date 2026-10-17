@@ -200,7 +200,6 @@ SHORTCUT_SETTINGS = tuple(row for row in (
 # belong to the archived interface.
 LOCAL_AI_SETTINGS = (
     ("local_ai", "AI while typing", "toggle"),
-    ("sentence_check", "Check finished sentences", "toggle"),
 )
 APP_SETTINGS = (
     ("access_mode", "Access point", "cycle"),
@@ -4074,7 +4073,6 @@ class ControlCenter(WorkspaceUi):
     # The focused home: the one action, then the three switches that matter most.
     HOME_SWITCHES = (("autofill", "Complete words", "toggle"),
                      ("autocorrect", "Correct spelling", "toggle"),
-                     ("sentence_check", "Check sentences", "toggle"),
                      ("local_ai", "AI while typing", "toggle"))
 
     def _focused_home(self):

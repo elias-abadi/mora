@@ -38,7 +38,7 @@ class TestFocusedInterface(unittest.TestCase):
             self.assertNotIn(archived, keys)
         self.assertIn("local_ai", keys)
         self.assertEqual({k for k, _ in cc.HOTKEY_SETTINGS}, {"toggle_hotkey"})
-        self.assertIn("sentence_check", keys)
+
 
     def test_home_settings_and_local_status_render(self):
         values = dict(DEFAULTS)
@@ -87,7 +87,7 @@ class TestFocusedInterface(unittest.TestCase):
             raise ui.error
         home = ui.seen["home"]
         self.assertEqual([a for _, a in home],
-                         ["toggle:autofill", "toggle:autocorrect", "toggle:sentence_check", "toggle:local_ai"])
+                         ["toggle:autofill", "toggle:autocorrect", "toggle:local_ai"])
         self.assertFalse(ui.seen["autofill_after"])
         self.assertIn("Add commas", ui.seen["search"])
         titles = [t for t, _ in ui.seen["ai"]]

@@ -61,9 +61,9 @@ DEFAULTS: dict[str, Any] = {
     "style": "neutral",
     # --- Local AI (mora/ai): autofill and autocorrection by a small model on the CPU
     "local_ai": True,
-    # When a sentence is finished, the repair model checks it once and mora applies
-    # only small safe fixes (commas, case, endings) in the next typing pause.
-    "sentence_check": True,
+    # Sentence check (archived, ARCHIVE.md): off - mora is autofill and word-level
+    # autocorrection; no second model is loaded.
+    "sentence_check": False,
     # --- AI for the deliberate selection (ai_improver.py) --------------------
     # How far it may intervene: "correct" (errors only), "refine" (also smooth the
     # wording) or "rewrite" (may rephrase freely).
