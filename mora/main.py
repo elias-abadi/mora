@@ -696,7 +696,7 @@ def main() -> None:
 
     def on_worker_event(kind: str, payload) -> None:
         if kind in ("typed", "jump", "reset"):
-            live.key_activity()
+            live.key_cap()
         if kind == "hotkey":
             if payload == "toggle":
                 if assistant.quiet_mode and settings.get("enabled") and state.get("vollbild"):
