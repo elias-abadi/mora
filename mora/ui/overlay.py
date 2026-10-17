@@ -293,6 +293,19 @@ def premultiplied_bgra(img: Image.Image) -> bytes:
 # Window
 # ---------------------------------------------------------------------------
 
+# Motion of the suggestion card (bubble). Short enough never to hold typing up,
+# long enough to be felt: it rises in, it settles into the text when accepted.
+BUBBLE_IN_MS = 120
+BUBBLE_OUT_MS = 80
+ACCEPT_MS = 140
+LIFT_PX = 4
+
+
+def _ease_out(p: float) -> float:
+    p = max(0.0, min(1.0, p))
+    return 1 - (1 - p) ** 3
+
+
 class GhostOverlay:
     def __init__(self) -> None:
         self.offer_guard = lambda s: True
@@ -315,6 +328,8 @@ class GhostOverlay:
         self._shown_at = 0.0
         self._last_args: Optional[tuple] = None
         self._fading = False
+        self._motion: Optional[tuple[str, float]] = None     # ("in"|"out"|"accept", start)
+        self._dy = 0
 
     @staticmethod
     def _wndproc(hwnd, msg, wparam, lparam):
@@ -350,6 +365,7 @@ class GhostOverlay:
             top = y - h - gap
             if top < 0:
                 top = y + line_height + gap
+            top += self._dy
             x = x - text_x
             underline_px = 0
         elif args[0] == "underline":
@@ -406,15 +422,36 @@ class GhostOverlay:
             self.hide()
             return
         args = ("bubble", word, typed_len, x, y, line_height, background_dark, next_word)
-        if args == self._last_args and not self._fading:
+        appearing = not self._visible or (self._motion is not None and self._motion[0] in ("out", "accept"))
+        if args == self._last_args and not self._fading and not appearing:
             return          # nothing changed - do not redraw
         if not self._visible:
             self._shown_at = time.perf_counter()
         self._last_args = args
         self._fading = False
-        self._paint(args, 1.0)
+        if appearing:
+            # rises in: fades up while lifting the last few pixels into place
+            self._motion = ("in", time.perf_counter())
+            self._dy = LIFT_PX
+            self._paint(args, 0.0)
+            return
+        if self._motion is None:
+            self._dy = 0
+            self._paint(args, 1.0)
 
-    def hide(self) -> None:
+    def accept(self) -> None:
+        """Tab took the suggestion: the card settles down into the text and dissolves."""
+        if self._visible and self._last_args is not None and self._last_args[0] == "bubble":
+            self._motion = ("accept", time.perf_counter())
+
+    def hide(self, now: bool = False) -> None:
+        if (not now and self._visible and self._last_args is not None
+                and self._last_args[0] == "bubble"):
+            if self._motion is None or self._motion[0] == "in":
+                self._motion = ("out", time.perf_counter())
+            return              # the motion hides the window when it is done
+        self._motion = None
+        self._dy = 0
         if self._visible:
             user32.ShowWindow(self.hwnd, SW_HIDE)
             self._visible = False
@@ -422,7 +459,29 @@ class GhostOverlay:
         self._fading = False
 
     def tick(self) -> None:
-        """Continue fading in."""
+        """Continue fading in, and the card's motions."""
+        if self._motion is not None and self._visible and self._last_args is not None:
+            kind, start = self._motion
+            ms = (time.perf_counter() - start) * 1000.0
+            if kind == "in":
+                p = ms / BUBBLE_IN_MS
+                e = _ease_out(p)
+                self._dy = round(LIFT_PX * (1 - e))
+                if p >= 1.0:
+                    self._motion = None
+                    self._dy = 0
+                self._paint(self._last_args, min(1.0, e))
+            else:
+                total = ACCEPT_MS if kind == "accept" else BUBBLE_OUT_MS
+                p = ms / total
+                if p >= 1.0:
+                    self.hide(now=True)
+                    return
+                e = _ease_out(p)
+                line_height = self._last_args[5]
+                self._dy = round((line_height * 0.8) * e) if kind == "accept" else 0
+                self._paint(self._last_args, 1.0 - e)
+            return
         if self._visible and self._fading and self._last_args is not None:
             fade = min(1.0, (time.perf_counter() - self._shown_at) * 1000.0 / FADE_MS)
             self._fading = fade < 1.0
@@ -451,8 +510,11 @@ class GhostOverlay:
                 for _ in range(256):
                     cmd, payload = cmd_queue.get_nowait()
                     if cmd == "quit":
-                        self.hide()
+                        self.hide(now=True)
                         return
+                    if cmd == "accept":
+                        self.accept()       # a motion, not a state: never dropped by a later command
+                        continue
                     pending = (cmd, payload)
             except queue.Empty:
                 pass

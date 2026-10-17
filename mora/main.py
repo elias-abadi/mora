@@ -262,6 +262,8 @@ class Presenter:
                 self._suggestion = None
                 self._jumped = True
                 self.ui.put(("hide", None))
+            elif kind == "accepted":
+                self.ui.put(("accept", None))
         if kind in ("typed", "jump", "suggest"):
             self.tracker.request()
         if kind == "suggest" and payload is not None and self.HESITATE > 0:

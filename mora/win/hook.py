@@ -1642,6 +1642,7 @@ class TypingAssistant:
                             return
                         ev.delivered = True
                         self.inject(block)
+                        self._emit("accepted")
                         self._emit("jump")
                         self._notify(None)
                         return
