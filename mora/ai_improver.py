@@ -469,6 +469,9 @@ class AiImprover:
         # The local model (mora/ai/runtime.LocalAI), set by main.py. It is the default;
         # a cloud provider is used only with the setting ai_backend = "cloud".
         self.local = None
+        # The local editing model (mora/ai/editor.LocalEditor): grammar, punctuation
+        # and phrasing with the same guarded prompt and checks as a provider.
+        self.editor = None
 
     def _use_local(self) -> bool:
         return self.local is not None and self._setting("ai_backend") != "cloud"
@@ -583,6 +586,23 @@ class AiImprover:
         if len(original) > MAX_INPUT_CHARS:
             raise AiError(f"Selection is too long (maximum {MAX_INPUT_CHARS} characters).")
         if self._use_local():
+            editor = self.editor
+            if editor is not None and editor.available() and getattr(editor, "raw", False):
+                return self._revise_raw(original, editor)
+            if editor is not None and editor.available():
+                try:
+                    endpoint = editor.endpoint()
+                except RuntimeError as exc:
+                    raise AiError(str(exc)) from None
+                mode_name = self.mode
+                growth, extra = MODE_HEADROOM[mode_name]
+                try:
+                    return self._with_form(original, self.prompt_for(mode_name), "local",
+                                           reasoning_effort="low", max_growth=growth, max_extra=extra,
+                                           correction_mode=mode_name, endpoint=endpoint,
+                                           extra_payload={"chat_template_kwargs": {"enable_thinking": False}})
+                finally:
+                    editor.touch()
             if not self.local.ready:
                 raise AiError("The local model is still starting - try again in a moment.")
             return keep_frame(original, self.local.fix(original))
@@ -596,6 +616,28 @@ class AiImprover:
                               reasoning_effort="medium",
                               max_growth=growth, max_extra=extra,
                               correction_mode=mode_name)
+
+    def _revise_raw(self, original: str, editor) -> str:
+        """mora's own editing model: paragraph by paragraph, the same checks as a provider."""
+        out = []
+        for edit_, piece in _blocks(_count_only(original)):
+            if not edit_ or not piece.strip():
+                out.append(piece)
+                continue
+            try:
+                revised = editor.revise(piece)
+            except (RuntimeError, OSError, ValueError) as exc:
+                raise AiError(f"The local editing model failed: {exc}") from None
+            if not revised or len(revised) > max(len(piece) * 2, len(piece) + 500):
+                out.append(piece)            # unchanged is better than broken apart
+                continue
+            try:
+                _check_fidelity(piece, revised, "correct")
+            except AiError:
+                out.append(piece)
+                continue
+            out.append(revised)
+        return keep_frame(original, keep_separator(original, keep_line_endings(original, "".join(out))))
 
     def translate(self, text: str, target_language: str) -> str:
         """Translate selected text through the configured AI provider."""
@@ -647,7 +689,8 @@ class AiImprover:
     def _complete(self, original: str, prompt: str, key: str, *,
                   reasoning_effort: str, max_growth: int, max_extra: int,
                   correction_mode: str | None = None,
-                  _empty_repeated: bool = False) -> str:
+                  _empty_repeated: bool = False, endpoint: str | None = None,
+                  extra_payload: dict | None = None) -> str:
         """Shared OpenAI-compatible request; callers provide the guarded task."""
         payload = {
             "model": self.model,
@@ -664,8 +707,10 @@ class AiImprover:
             # minimal-edit rule as permission to skip sentence-level checks.
             "reasoning_effort": reasoning_effort,
         }
+        if extra_payload:
+            payload.update(extra_payload)
         request = urllib.request.Request(
-            self.endpoint,
+            endpoint or self.endpoint,
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             # Identify the desktop application as a browser or SDK would do;
             # several compatible gateways reject urllib's generic signature.
@@ -675,7 +720,7 @@ class AiImprover:
             method="POST",
         )
         try:
-            with self.opener(request, timeout=30) as response:
+            with self.opener(request, timeout=120 if endpoint else 30) as response:
                 result = json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             if exc.code == 401:
@@ -702,7 +747,8 @@ class AiImprover:
                      reasoning_effort)
             return self._complete(original, prompt, key, reasoning_effort="low",
                                   max_growth=max_growth, max_extra=max_extra,
-                                  correction_mode=correction_mode)
+                                  correction_mode=correction_mode, endpoint=endpoint,
+                                  extra_payload=extra_payload)
         if choice.get("finish_reason") in ("length", "content_filter"):
             raise AiError("The AI response is incomplete. Nothing was changed.")
         if not isinstance(revised, str) or not revised.strip():
@@ -714,7 +760,8 @@ class AiImprover:
                 return self._complete(original, prompt, key, reasoning_effort="low",
                                       max_growth=max_growth, max_extra=max_extra,
                                       correction_mode=correction_mode,
-                                      _empty_repeated=True)
+                                      _empty_repeated=True, endpoint=endpoint,
+                                      extra_payload=extra_payload)
             raise AiError("AI returned no text.")
         # A wildly different size is a useful last line of defence against a
         # model explaining its answer or inventing content despite the prompt.

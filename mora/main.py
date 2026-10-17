@@ -1009,6 +1009,8 @@ def main() -> None:
         assistant.stop()
         if state.get("local_ai") is not None:
             state["local_ai"].stop()
+        if state.get("local_editor") is not None:
+            state["local_editor"].stop()
         with assistant._lock:
             engine.flush()
         for cached in list(engine_cache.values()):
@@ -1068,6 +1070,16 @@ def main() -> None:
     # (ai_improver.py).
     ai = AiImprover(DATA_DIR, get_setting=settings.get)
     ai.local = state.get("local_ai")
+    # The local editing model for grammar and phrasing on the shortcut: loaded on
+    # the first revision, unloaded after five idle minutes (mora/ai/editor.py).
+    try:
+        from mora.ai.editor import LocalEditor
+        editor = LocalEditor()
+        if editor.available():
+            ai.editor = editor
+            state["local_editor"] = editor
+    except Exception:
+        logging.exception("local editor not available")
     translator = Translator(ai=ai)
     control_center = ControlCenter(settings.get, set_setting, change_language, on_quit=shutdown,
                                    capture_target=bridge.capture, on_insert=bridge.insert,
