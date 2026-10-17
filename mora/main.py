@@ -249,8 +249,13 @@ class Presenter:
                 self._jumped = True
                 self._edits_to_verify += 1
             elif kind == "suggest":
+                if payload is not None and payload is self._suggestion:
+                    return             # the same suggestion again: leave it standing
+                if not (payload is not None and self._suggestion is not None
+                        and payload.typed == self._suggestion.typed
+                        and payload.form.startswith(self._suggestion.form)):
+                    self.ui.put(("hide", None))   # a grown phrase replaces in place
                 self._suggestion = payload
-                self.ui.put(("hide", None))
             elif kind == "reset":
                 self._suggestion = None
                 self._jumped = True

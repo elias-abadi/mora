@@ -139,6 +139,22 @@ class TestEngineWithLocalAI(unittest.TestCase):
         self.screen.type("I left it on my ")
         self.assertEqual(self.eng.decoder.current.form, "desk")
 
+    def test_unchanged_suggestion_keeps_its_identity(self):
+        # Redrawing an identical suggestion flickered and made a displayed one stale for Tab.
+        self.screen.type("I left it on my d")
+        first = self.eng.decoder.current
+        self.eng.suggestion_actions("d")
+        self.assertIs(self.eng.decoder.current, first)
+
+    def test_no_fallback_while_the_model_decides(self):
+        # Showing mora's own guess until the model answered made the text flip between two.
+        class Pending(FakeAI):
+            def scorer(self, ctx):
+                return None
+        self.eng.ai = Pending({})
+        self.screen.type("I left it on my d")
+        self.assertIsNone(self.eng.decoder.current)
+
     def test_addresses_and_acronyms_are_not_sent(self):
         self.screen.type("mail me at bob@exmaple.com or ASAP ")
         typed = [j["typed"] for j in self.ai.jobs]

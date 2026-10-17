@@ -1593,15 +1593,24 @@ class Engine:
                 self.ai.request_phrase(after)
             elif more:
                 form += more
+        cur = self.decoder.current
+        if cur is not None and cur.form == form and cur.typed == typed:
+            return cur            # unchanged: same object, nothing to redraw, Tab stays valid
         return Suggestion(form, typed, form[len(typed):], False, p)
 
     def suggestion_actions(self, ch: str) -> list[tuple]:
         """Compute optional UI work after the physical key has been delivered."""
         dec = self.decoder
         actions = []
-        ai_sug = (self._ai_suggestion() if bool(self._get("autofill")) and self._ai_on()
-                  and (is_word_char(ch) or ch == " ") else None)
-        if ai_sug is not None:
+        ai_on = bool(self._get("autofill")) and self._ai_on() and (is_word_char(ch) or ch == " ")
+        ai_sug = self._ai_suggestion() if ai_on else None
+        if ai_on and ai_sug is None:
+            # The model decides alone while it runs. Falling back to mora's own guess
+            # until the model's answer arrived made the text flicker between two
+            # suggestions; the display waits for a typing pause anyway.
+            dec.current = None
+            actions.append(("suggest", None))
+        elif ai_sug is not None:
             dec.current = ai_sug
             self.stats["offers"] += 1
             if ai_sug.typed:

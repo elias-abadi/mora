@@ -1751,8 +1751,8 @@ class TypingAssistant:
             for a in actions:
                 if a[0] == "suggest":
                     sug = a[1]
-            if sug is not None:
-                self._notify(sug)
+            if sug is not None and sug is not self._offered:
+                self._notify(sug)       # only a changed suggestion is drawn again
             return
         if kind != "correct":
             return
