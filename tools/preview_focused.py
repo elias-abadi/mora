@@ -73,7 +73,10 @@ class Preview(ControlCenter):
             self._show_ai_status("Fixing the selection on this PC…", busy=True)
         else:
             self._open_mode(mode, "")
-        self.root.update()
+        import time
+        for _ in range(4):           # rounded surfaces paint on <Configure>, after idle
+            self.root.update()
+            time.sleep(0.03)
 
     def board(self):
         names = [("search", "Home"), ("settings", "Settings"), ("ai", "AI")]

@@ -62,6 +62,10 @@ BAR_PAD = 2                     # padding above and below the bar icons
 MARGIN = 4                      # margin in which the rounded corner stays visible
 PANEL_W = 316
 SEARCH_W = 316
+# The focused interface is smaller: four tiles on the home, short settings.
+FOCUSED_W = 268
+TILE_H = 62
+TILE_ICON = 22
 CALC_W = 256
 SEARCH_ROW_H = 40
 # Compact. Two text lines at font size+2 need a good 36 points;
@@ -196,7 +200,7 @@ SHORTCUT_SETTINGS = tuple(row for row in (
 # belong to the archived interface.
 LOCAL_AI_SETTINGS = (
     ("local_ai", "AI while typing", "toggle"),
-    ("ai_enabled", "Improve selection on the shortcut", "toggle"),
+    ("ai_enabled", "Fix a selection (shortcut)", "toggle"),
 )
 APP_SETTINGS = (
     ("access_mode", "Access point", "cycle"),
@@ -768,7 +772,7 @@ class ControlCenter(WorkspaceUi):
             icon, gap = self.p(ICON), self.p(GAP)
             width = 2 * m + self.p(DOT + 12) + (len(self._visible_notch_icons()) + 1) * (icon + 2 * gap)
             return width, self.p(ICON + 2 * BAR_PAD) + 2 * m
-        width = self.p(PANEL_W)
+        width = self.p(FOCUSED_W if FOCUSED else PANEL_W)
         if self.stage == "panel" and self.mode in ("ai", "translate"):
             # Error text can wrap to two lines and the setup button still has
             # to remain entirely inside the rounded lower edge.
@@ -780,10 +784,12 @@ class ControlCenter(WorkspaceUi):
             # without making the form jump. The primary action also has a fixed lane and
             # can never be clipped by the text.
             return width, 2 * m + self.p(344)
-        rows = min(max(len(self.items), 1), ROWS)
+        rows = self._list_rows()
         if self.mode == "search":
             # The header is one line instead of brand + status line.
-            return self.p(SEARCH_W), self.p(88) + rows * self._row_pixels()
+            # Tiles need no footer line: 18 px less.
+            return (self.p(FOCUSED_W if FOCUSED else SEARCH_W),
+                    self.p(80 if self._home_tiles() else 88) + rows * self._row_pixels())
         if self.mode == "snippets":
             return width, self.p(120) + rows * self._row_pixels()
         if self.mode == "settings":
@@ -1554,7 +1560,7 @@ class ControlCenter(WorkspaceUi):
                  height=self.p(6)).pack(fill="x")
         from mora.ui.ui_widgets import SlimScrollbar
         list_host = tk.Frame(body, bg=self.colors.CARD)
-        list_host.configure(height=min(ROWS, max(1, len(self.items))) * self._row_pixels())
+        list_host.configure(height=self._list_rows() * self._row_pixels())
         list_host.pack(fill="x")
         list_host.pack_propagate(False)
         self.list_scrollbar = SlimScrollbar(list_host, command=self._scroll_list, scale=self.scale, colors=self.colors)
@@ -1702,6 +1708,10 @@ class ControlCenter(WorkspaceUi):
             self.list_scrollbar.set(self.offset / total, min(1, (self.offset + ROWS) / total))
         else:
             self.list_scrollbar.pack_forget()
+        if self._home_tiles():
+            self.list_scrollbar.pack_forget()
+            self._draw_tiles()
+            return
         if not self.items:
             empty = self.tk.Frame(self.list_frame, bg=self.colors.CARD)
             empty.pack(fill="both", expand=True, padx=self.p(10), pady=self.p(4))
@@ -2239,7 +2249,7 @@ class ControlCenter(WorkspaceUi):
         if self.stage != "panel":
             return ""
         if self.mode == "search":
-            return WORKSPACE_HINT
+            return "" if self._home_tiles() else WORKSPACE_HINT
         if self.ui.get("access_mode") != "keyboard":
             return ""
         if self.mode == "snippets":
@@ -4091,7 +4101,7 @@ class ControlCenter(WorkspaceUi):
         previous = (self.root.winfo_width(), self.root.winfo_height(),
                     self.root.winfo_x(), self.root.winfo_y())
         if getattr(self, "list_viewport", None):
-            self.list_viewport.master.configure(height=min(ROWS, max(1, len(self.items))) * self._row_pixels())
+            self.list_viewport.master.configure(height=self._list_rows() * self._row_pixels())
         self.card_photo = self._card_photo(w, h)
         self.canvas.delete("all")
         self.canvas.configure(width=w, height=h)
@@ -4101,7 +4111,78 @@ class ControlCenter(WorkspaceUi):
         if self.mode == "search" and self.animate:
             self._grow(previous, self._geometry, steps=12)
 
+    def _home_tiles(self):
+        """The focused home without a query: one row of tiles instead of a list."""
+        if not FOCUSED or self.query.strip() or not self.items:
+            return False
+        if self.mode == "search":
+            return True
+        # The settings overview: four sections as tiles; their pages stay lists.
+        return (self.mode == "settings" and self._settings_page == "home" and not self._word_page
+                and all((i.action or "").startswith("settings_page:") for i in self.items))
+
+    TILE_CAPTIONS = {"tool:ai": "Fix", "toggle:autofill": "Complete",
+                     "toggle:autocorrect": "Correct", "toggle:local_ai": "AI typing",
+                     "settings_page:writing": "Writing", "settings_page:ai": "AI",
+                     "settings_page:appearance": "App", "settings_page:words": "Words"}
+
+    def _tile_icon(self, name, color):
+        key = ("tile", name, color, self.p(TILE_ICON))
+        if key not in self.icon_photos:
+            from PIL import ImageTk
+            self.icon_photos[key] = ImageTk.PhotoImage(
+                glyphs.ICONS[name](self.p(TILE_ICON), color), master=self.root)
+        return self.icon_photos[key]
+
+    def _draw_tiles(self):
+        """Icons first: a tile per action or switch, a short word under it.
+
+        A switch that is on shows its icon in the accent colour; off, it is grey.
+        The full name, the state and the Alt shortcut are in the tooltip.
+        """
+        tk = self.tk
+        strip = tk.Frame(self.list_frame, bg=self.colors.CARD)
+        strip.pack(fill="x", anchor="n")
+        gap = self.p(3)
+        self.list_viewport.update_idletasks()
+        available = self.list_viewport.winfo_width()
+        if available <= 1:
+            available = self._size()[0] - self.p(24)
+        tile_w = max(self.p(40), (available - 2 * gap * len(self.items)) // max(1, len(self.items)))
+        for index, item in enumerate(self.items):
+            kind, _, key = (item.action or "").partition(":")
+            chosen = index == self.selected
+            bg = self.colors.SELECTED if chosen else self.colors.FIELD
+            on = bool(self._value(key)) if kind == "toggle" else True
+            icon_name = ("undo" if kind == "keep" else "ai" if key in ("ai", "local_ai")
+                         else {"autofill": "keyboard", "autocorrect": "pen", "writing": "pen",
+                               "appearance": "keyboard", "words": "book"}.get(key, "settings"))
+            color = (self.colors.SWITCH_ON if kind == "toggle" and on else
+                     self.colors.MUTED if kind == "toggle" else self.colors.TEXT)
+            tile = self._surface(strip, fill=bg, border=None, radius=12, shadow=False,
+                                 width=tile_w, height=self.p(TILE_H) - 2 * gap)
+            tile.pack(side="left", anchor="n", padx=gap, pady=gap)
+            tile.pack_propagate(False)
+            glyph = tk.Label(tile, image=self._tile_icon(icon_name, color), bg=bg, bd=0)
+            glyph.place(relx=0.5, rely=0.40, anchor="center")
+            caption = ("Keep" if kind == "keep" else self.TILE_CAPTIONS.get(item.action, item.title))
+            word = self.label(tile, caption, 8, color=self.colors.TEXT if on else self.colors.MUTED)
+            word.configure(bg=bg)
+            word.place(relx=0.5, rely=0.80, anchor="center")
+            state = ((" · On" if on else " · Off") if kind == "toggle" else
+                     f" · {item.subtitle}" if kind == "settings_page" and item.subtitle else "")
+            hint = f"{item.title}{state}" + (f" \u00b7 Alt {index + 1}" if index < 9 else "")
+            for widget in (tile, glyph, word):
+                widget.configure(cursor="hand2")
+                widget.bind("<Button-1>", lambda e, i=index: self._click(i))
+                self._tooltip(widget, hint)
+
+    def _list_rows(self):
+        return 1 if self._home_tiles() else min(ROWS, max(1, len(self.items)))
+
     def _row_pixels(self):
+        if self._home_tiles():
+            return self.p(TILE_H)
         if self.mode == "search":
             return self.p(SEARCH_ROW_H)
         if self.mode == "settings":
@@ -4114,7 +4195,7 @@ class ControlCenter(WorkspaceUi):
         if not getattr(self, "list_viewport", None) or not self.list_viewport.winfo_exists():
             return
         width = event.width if event else self.list_viewport.winfo_width()
-        height = max(1, len(self.items) * self._row_pixels())
+        height = max(1, (1 if self._home_tiles() else len(self.items)) * self._row_pixels())
         self.list_viewport.itemconfigure(self._list_window, width=max(1, width), height=height)
         self.list_viewport.configure(scrollregion=(0, 0, max(1, width), height))
         self._position_list()
