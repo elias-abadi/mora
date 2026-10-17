@@ -251,12 +251,15 @@ class LocalAI:
             "n_probs": 1, "logit_bias": [[i, 100] for i in set(ids)], "return_tokens": True})
         if r.get("tokens") == ids:
             return sum(p["logprob"] for p in r["completion_probabilities"])
-        total, prompt = 0.0, [_prompt(ctx)]
-        for i in ids:
+        # A prompt that mixes text and token ids returns no probabilities (measured with
+        # SmolLM2): rebuild it as text from the pieces forced so far.
+        base = _prompt(ctx)
+        total, prompt = 0.0, base
+        for k, i in enumerate(ids):
             r = self._post("/completion", {"prompt": prompt, "n_predict": 1, "temperature": -1,
                                            "cache_prompt": True, "n_probs": 1, "logit_bias": [[i, 100]]})
             total += r["completion_probabilities"][0]["logprob"]
-            prompt = prompt + [i]
+            prompt = base + self._post("/detokenize", {"tokens": ids[:k + 1]})["content"]
         return total
 
     def _correct(self, job: dict) -> None:
