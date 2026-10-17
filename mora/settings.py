@@ -47,7 +47,8 @@ DEFAULTS: dict[str, Any] = {
     # Backspace right after a correction undoes it (legacy behaviour). Off:
     # Backspace deletes one character, Ctrl+Z undoes (core.Engine.undo).
     "backspace_undo": False,
-    "tab_space": False,
+    # Accepting with Tab adds the space: typing goes on without a second key.
+    "tab_space": True,
     "overlay": True,
     # "bubble": rounded card above the word showing the whole word (needs no
     # calibration to the target application's font); "inline": ghost text after
