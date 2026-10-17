@@ -25,7 +25,10 @@ from mora.ai.runtime import _BELOW_NORMAL, _NO_WINDOW, default_runtime_dir
 
 log = logging.getLogger(__name__)
 
-DEFAULT_EDITOR = "qwen35-2b-q4_k_m.gguf"
+# Own model mora-v2 (Qwen3-0.6B trained on repairs, de + en): checkpoint at step 300 of
+# 1526 - already close to Qwen3.5-4B (en 13 vs 11, de 24 vs 23 errors left) at a
+# quarter of the size and ~5x faster (eval/local_editor_bench.py).
+DEFAULT_EDITOR = "mora-v2s300-q8_0.gguf"
 IDLE_S = 300.0
 # mora's own model was trained on "<fix> corrupted <to> clean": no chat template,
 # and the answer mostly copies the input - drafted by n-gram lookup (fast on CPU).
