@@ -293,12 +293,12 @@ def premultiplied_bgra(img: Image.Image) -> bytes:
 # Window
 # ---------------------------------------------------------------------------
 
-# Motion of the suggestion card (bubble). Short enough never to hold typing up,
-# long enough to be felt: it rises in, it settles into the text when accepted.
-BUBBLE_IN_MS = 120
-BUBBLE_OUT_MS = 80
-ACCEPT_MS = 140
-LIFT_PX = 4
+# Motion of the suggestion card (bubble). Calm while typing fast: the card only
+# fades in after a real pause, disappears at once, and a Tab gives one short dip.
+BUBBLE_IN_MS = 60
+ACCEPT_MS = 70
+ACCEPT_DROP_PX = 3
+CALM_MS = 400           # hidden at least this long -> fade in; otherwise appear at once
 
 
 def _ease_out(p: float) -> float:
@@ -328,8 +328,9 @@ class GhostOverlay:
         self._shown_at = 0.0
         self._last_args: Optional[tuple] = None
         self._fading = False
-        self._motion: Optional[tuple[str, float]] = None     # ("in"|"out"|"accept", start)
+        self._motion: Optional[tuple[str, float]] = None     # ("in"|"accept", start)
         self._dy = 0
+        self._hidden_at = 0.0
 
     @staticmethod
     def _wndproc(hwnd, msg, wparam, lparam):
@@ -422,21 +423,22 @@ class GhostOverlay:
             self.hide()
             return
         args = ("bubble", word, typed_len, x, y, line_height, background_dark, next_word)
-        appearing = not self._visible or (self._motion is not None and self._motion[0] in ("out", "accept"))
-        if args == self._last_args and not self._fading and not appearing:
+        if self._motion is not None and self._motion[0] == "accept":
+            self._motion = None         # a new card cuts the dip short
+            self._dy = 0
+        if args == self._last_args and not self._fading and self._visible:
             return          # nothing changed - do not redraw
+        now = time.perf_counter()
+        calm = not self._visible and (now - self._hidden_at) * 1000.0 >= CALM_MS
         if not self._visible:
-            self._shown_at = time.perf_counter()
+            self._shown_at = now
         self._last_args = args
         self._fading = False
-        if appearing:
-            # rises in: fades up while lifting the last few pixels into place
-            self._motion = ("in", time.perf_counter())
-            self._dy = LIFT_PX
+        if calm:
+            self._motion = ("in", now)
             self._paint(args, 0.0)
             return
         if self._motion is None:
-            self._dy = 0
             self._paint(args, 1.0)
 
     def accept(self) -> None:
@@ -445,16 +447,14 @@ class GhostOverlay:
             self._motion = ("accept", time.perf_counter())
 
     def hide(self, now: bool = False) -> None:
-        if (not now and self._visible and self._last_args is not None
-                and self._last_args[0] == "bubble"):
-            if self._motion is None or self._motion[0] == "in":
-                self._motion = ("out", time.perf_counter())
-            return              # the motion hides the window when it is done
+        if not now and self._visible and self._motion is not None and self._motion[0] == "accept":
+            return              # the dip hides the window when it is done
         self._motion = None
         self._dy = 0
         if self._visible:
             user32.ShowWindow(self.hwnd, SW_HIDE)
             self._visible = False
+            self._hidden_at = time.perf_counter()
         self._last_args = None
         self._fading = False
 
@@ -465,21 +465,16 @@ class GhostOverlay:
             ms = (time.perf_counter() - start) * 1000.0
             if kind == "in":
                 p = ms / BUBBLE_IN_MS
-                e = _ease_out(p)
-                self._dy = round(LIFT_PX * (1 - e))
                 if p >= 1.0:
                     self._motion = None
-                    self._dy = 0
-                self._paint(self._last_args, min(1.0, e))
+                self._paint(self._last_args, _ease_out(p))
             else:
-                total = ACCEPT_MS if kind == "accept" else BUBBLE_OUT_MS
-                p = ms / total
+                p = ms / ACCEPT_MS
                 if p >= 1.0:
                     self.hide(now=True)
                     return
                 e = _ease_out(p)
-                line_height = self._last_args[5]
-                self._dy = round((line_height * 0.8) * e) if kind == "accept" else 0
+                self._dy = round(ACCEPT_DROP_PX * e)
                 self._paint(self._last_args, 1.0 - e)
             return
         if self._visible and self._fading and self._last_args is not None:
