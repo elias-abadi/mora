@@ -42,6 +42,9 @@ OOV = 14.0
 N_EXACT = 3
 # Parallel server slots: the exact scores of one correction are decoded as one batch.
 SLOTS = 4
+# Context per slot: 600 characters of text are ~160 tokens plus one word. 2048
+# per slot reserved ~330 MB of KV cache for nothing (765 -> ~470 MB working set).
+CTX_PER_SLOT = 512
 DEFAULT_MODEL = "mora-360m-q8_0.gguf"   # own model: SmolLM2-360M trained on typing text (see lokal-ki/FORSCHUNG)
 _BELOW_NORMAL = 0x00004000
 _NO_WINDOW = 0x08000000
@@ -121,7 +124,7 @@ class LocalAI:
             return False
         port = _free_port()
         args = [str(exe), "-m", str(model), "--host", "127.0.0.1", "--port", str(port),
-                "-t", str(self.threads), "-tb", str(self.threads), "-c", str(2048 * SLOTS), "-np", str(SLOTS),
+                "-t", str(self.threads), "-tb", str(self.threads), "-c", str(CTX_PER_SLOT * SLOTS), "-np", str(SLOTS),
                 "--no-webui"]
         self._proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                       stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _BELOW_NORMAL)
