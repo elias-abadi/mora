@@ -39,6 +39,14 @@ GRAMMAR = {
         ("We was late because of the traffic.", "We were late because of the traffic."),
         ("I am agree with you on this point.", "I agree with you on this point."),
         ("The meeting have been moved to thursday.", "The meeting has been moved to Thursday."),
+        ("Me and him went to the cinema yesterday.", "He and I went to the cinema yesterday."),
+        ("There is many reasons to stay.", "There are many reasons to stay."),
+        ("If I would have known, I would have come.", "If I had known, I would have come."),
+        ("She don't know where he live.", "She doesn't know where he lives."),
+        ("I have seen him yesterday at the station.", "I saw him yesterday at the station."),
+        ("The informations you sent was very helpful.", "The information you sent was very helpful."),
+        ("Each of the students have a laptop.", "Each of the students has a laptop."),
+        ("Less people came than we expected.", "Fewer people came than we expected."),
     ],
     "de": [
         ("ich habe gestern mit ihm geredet aber er hat nicht zugehört", "Ich habe gestern mit ihm geredet, aber er hat nicht zugehört."),
@@ -49,6 +57,14 @@ GRAMMAR = {
         ("Danke für deine Hilfe ich weiß das sehr zu schätzen.", "Danke für deine Hilfe, ich weiß das sehr zu schätzen."),
         ("Kannst du mir die Unterlagen bis morgen schiken?", "Kannst du mir die Unterlagen bis morgen schicken?"),
         ("Wir treffen uns am montag um zehn Uhr.", "Wir treffen uns am Montag um zehn Uhr."),
+        ("Ich habe das Buch, das du mir empfohlen hast gelesen.", "Ich habe das Buch, das du mir empfohlen hast, gelesen."),
+        ("Wegen dem schlechten Wetter bleiben wir zu Hause.", "Wegen des schlechten Wetters bleiben wir zu Hause."),
+        ("Er ist größer wie sein Bruder.", "Er ist größer als sein Bruder."),
+        ("Die Ergebnisse wurde gestern vorgestellt.", "Die Ergebnisse wurden gestern vorgestellt."),
+        ("Ich freue mich auf das Treffen mit dir und deine Familie.", "Ich freue mich auf das Treffen mit dir und deiner Familie."),
+        ("Kannst du mir sagen wo der Bahnhof ist?", "Kannst du mir sagen, wo der Bahnhof ist?"),
+        ("Das Auto, wo ich gekauft habe, ist rot.", "Das Auto, das ich gekauft habe, ist rot."),
+        ("Ich habe gestern mit meinem Kollege gesprochen.", "Ich habe gestern mit meinem Kollegen gesprochen."),
     ],
 }
 REPLAY = "--replay" in sys.argv
@@ -129,7 +145,9 @@ def main():
         print(f"{model}: loaded in {time.perf_counter() - t0:.1f} s")
         for lang in ("en", "de"):
             e_in = e_out = invented = rejected = 0
+            g_ok = g_n = 0
             secs, shown = [], []
+            grammar_set = set(GRAMMAR[lang])
             for noisy, gold in cases(lang, n):
                 t = time.perf_counter()
                 src = noisy
@@ -143,12 +161,15 @@ def main():
                 secs.append(time.perf_counter() - t)
                 e_in += errors(noisy, gold)
                 e_out += errors(out, gold)
+                if (noisy, gold) in grammar_set:
+                    g_n += 1
+                    g_ok += out.strip() == gold
                 new = set(w.lower() for w in toks(out)) - set(w.lower() for w in toks(noisy) + toks(gold))
                 invented += len([w for w in new if w.isalpha()])
                 if len(shown) < SHOW and out != gold:
                     shown.append((noisy, out, gold))
             print(f"  {lang}: err_in {e_in}  err_out {e_out}  invented {invented}  rejected {rejected}  "
-                  f"s/text {statistics.median(secs):.2f}")
+                  f"grammar exact {g_ok}/{g_n}  s/text {statistics.median(secs):.2f}")
             for noisy, out, gold in shown:
                 print(f"     IN  {noisy}\n     OUT {out}\n     GLD {gold}")
     editor.stop()

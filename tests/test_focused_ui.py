@@ -29,7 +29,7 @@ class FakeLocal:
 class TestFocusedInterface(unittest.TestCase):
     def test_only_the_core_is_offered(self):
         self.assertTrue(cc.FOCUSED)
-        self.assertEqual(cc.NOTCH_ICONS, ("ai", "settings"))
+        self.assertEqual(cc.NOTCH_ICONS, ("settings",))
         self.assertEqual([k for k, *_ in cc.SETTINGS_SECTIONS], ["writing", "ai", "appearance", "words"])
         keys = {k for k, *_ in cc.SETTINGS}
         for archived in ("snippets_enabled", "calculator_enabled", "translation_enabled",
@@ -37,7 +37,8 @@ class TestFocusedInterface(unittest.TestCase):
                          "translation_hotkey"):
             self.assertNotIn(archived, keys)
         self.assertIn("local_ai", keys)
-        self.assertEqual({k for k, _ in cc.HOTKEY_SETTINGS}, {"ai_hotkey", "toggle_hotkey"})
+        self.assertEqual({k for k, _ in cc.HOTKEY_SETTINGS}, {"toggle_hotkey"})
+        self.assertIn("sentence_check", keys)
 
     def test_home_settings_and_local_status_render(self):
         values = dict(DEFAULTS)
@@ -62,8 +63,8 @@ class TestFocusedInterface(unittest.TestCase):
                     self._open_mode("search", "")
                     self.root.update()
                     self.seen["home"] = [(i.title, i.action) for i in self.items]
-                    # Alt 2 = the first switch: complete words
-                    self.selected = 1
+                    # Alt 1 = the first switch: complete words
+                    self.selected = 0
                     self._activate_selected()
                     self.seen["autofill_after"] = values.get("autofill")
                     self.entry.insert(0, "comma")
@@ -85,9 +86,8 @@ class TestFocusedInterface(unittest.TestCase):
         if ui.error:
             raise ui.error
         home = ui.seen["home"]
-        self.assertEqual(home[0], ("Improve selection", "tool:ai"))
-        self.assertEqual([a for _, a in home[1:]],
-                         ["toggle:autofill", "toggle:autocorrect", "toggle:local_ai"])
+        self.assertEqual([a for _, a in home],
+                         ["toggle:autofill", "toggle:autocorrect", "toggle:sentence_check", "toggle:local_ai"])
         self.assertFalse(ui.seen["autofill_after"])
         self.assertIn("Add commas", ui.seen["search"])
         titles = [t for t, _ in ui.seen["ai"]]

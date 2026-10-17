@@ -84,7 +84,7 @@ MODES = ("snippets", "calc", "settings")
 FOCUSED = bool(ARCHIVED_TOOLS)
 # Direct tool navigation instead of a search magnifier in front. Disabled
 # tools disappear from the bar; settings stay reachable.
-NOTCH_ICONS = ("ai", "settings") if FOCUSED else ("snippets", "translate", "ai", "calc", "settings")
+NOTCH_ICONS = ("settings",) if FOCUSED else ("snippets", "translate", "ai", "calc", "settings")
 HOTKEY_SETTINGS = tuple(row for row in (
     ("tools_hotkey", "Tools"),
     ("ai_hotkey", "AI"),
@@ -194,13 +194,13 @@ SHORTCUT_SETTINGS = tuple(row for row in (
     ("translation_hotkey", "Translate selection shortcut", "hotkey"),
     ("toggle_hotkey", "Pause or resume shortcut", "hotkey"),
     ("calc_hotkey", "Calculate selection shortcut", "hotkey"),
-) if not FOCUSED or row[0] in ("ai_hotkey", "toggle_hotkey"))
+) if not FOCUSED or row[0] in ("toggle_hotkey",))
 # The local model (mora/ai): whether it helps while typing, and the revision of
 # a selection on the shortcut. Prompts, translation and the cloud connection
 # belong to the archived interface.
 LOCAL_AI_SETTINGS = (
     ("local_ai", "AI while typing", "toggle"),
-    ("ai_enabled", "Fix a selection (shortcut)", "toggle"),
+    ("sentence_check", "Check finished sentences", "toggle"),
 )
 APP_SETTINGS = (
     ("access_mode", "Access point", "cycle"),
@@ -4041,14 +4041,7 @@ class ControlCenter(WorkspaceUi):
             items.append(palette.Item("action", "Quit mora", "", action="quit"))
         if FOCUSED and self._settings_page == "ai" and not needle:
             items.insert(0, palette.Item("info", "Local model", self._local_ai_summary()))
-            if self.ai is not None:
-                # Optional: a provider for the shortcut revision. With a key the shortcut
-                # uses it (better grammar); typing help always stays on this PC.
-                connected = bool(getattr(self.ai, "_key", lambda: "")())
-                items.append(palette.Item(
-                    "action", "Cloud for the shortcut",
-                    "Connected · Enter to change" if connected else "Optional · Enter to add an API key",
-                    action="ai_config"))
+
         if self.ai is not None and self._settings_page == "ai" and not needle and not FOCUSED:
             status = "Connected" if self.ai.configured() else "Not connected"
             items.append(palette.Item("action", "Connection", status,
@@ -4081,6 +4074,7 @@ class ControlCenter(WorkspaceUi):
     # The focused home: the one action, then the three switches that matter most.
     HOME_SWITCHES = (("autofill", "Complete words", "toggle"),
                      ("autocorrect", "Correct spelling", "toggle"),
+                     ("sentence_check", "Check sentences", "toggle"),
                      ("local_ai", "AI while typing", "toggle"))
 
     def _focused_home(self):
@@ -4091,11 +4085,10 @@ class ControlCenter(WorkspaceUi):
                                   f"Changed to \u201c{corrected}\u201d \u00b7 Click to keep your spelling",
                                   action="keep:" + typed)
                      for typed, corrected in self.uncertainty.recent_corrections()[:1]]
-            items += tool_items("", self._tool_enabled)
             items += [palette.Item("setting", label, self._value_text(key, kind), action=f"{kind}:{key}")
                       for key, label, kind in self.HOME_SWITCHES]
         else:
-            items = tool_items(needle, self._tool_enabled) + self._settings_items(needle)
+            items = self._settings_items(needle)
         self.items = items
         self.notice = ""
 
@@ -4177,6 +4170,7 @@ class ControlCenter(WorkspaceUi):
 
     TILE_CAPTIONS = {"tool:ai": "Fix", "toggle:autofill": "Complete",
                      "toggle:autocorrect": "Correct", "toggle:local_ai": "AI typing",
+                     "toggle:sentence_check": "Sentences",
                      "settings_page:writing": "Writing", "settings_page:ai": "AI",
                      "settings_page:appearance": "App", "settings_page:words": "Words"}
 
@@ -4210,6 +4204,7 @@ class ControlCenter(WorkspaceUi):
             on = bool(self._value(key)) if kind == "toggle" else True
             icon_name = ("undo" if kind == "keep" else "ai" if key in ("ai", "local_ai")
                          else {"autofill": "keyboard", "autocorrect": "pen", "writing": "pen",
+                               "sentence_check": "book",
                                "appearance": "keyboard", "words": "book"}.get(key, "settings"))
             color = (self.colors.SWITCH_ON if kind == "toggle" and on else
                      self.colors.MUTED if kind == "toggle" else self.colors.TEXT)

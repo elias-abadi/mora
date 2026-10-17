@@ -61,6 +61,9 @@ DEFAULTS: dict[str, Any] = {
     "style": "neutral",
     # --- Local AI (mora/ai): autofill and autocorrection by a small model on the CPU
     "local_ai": True,
+    # When a sentence is finished, the repair model checks it once and mora applies
+    # only small safe fixes (commas, case, endings) in the next typing pause.
+    "sentence_check": True,
     # --- AI for the deliberate selection (ai_improver.py) --------------------
     # How far it may intervene: "correct" (errors only), "refine" (also smooth the
     # wording) or "rewrite" (may rephrase freely).
@@ -79,7 +82,7 @@ DEFAULTS: dict[str, Any] = {
 
 _BOOLEAN_KEYS = {
     "auto_language", "enabled", "autofill", "autocorrect", "commas",
-    "tab_space", "overlay", "backspace_undo", "quiet_fullscreen",
+    "tab_space", "overlay", "backspace_undo", "quiet_fullscreen", "local_ai", "sentence_check",
 }
 # Values written by earlier builds, mapped on load.
 _LEGACY_VALUES = {

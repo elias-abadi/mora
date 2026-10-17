@@ -1099,11 +1099,13 @@ def main() -> None:
     ai.local = state.get("local_ai")
     # The local editing model for grammar and phrasing on the shortcut: loaded on
     # the first revision, unloaded after five idle minutes (mora/ai/editor.py).
+    # The repair model checks finished sentences (no shortcut revision any more:
+    # mora does autofill, autocorrection and the sentence check - ARCHIVE.md).
     try:
         from mora.ai.editor import LocalEditor
         editor = LocalEditor()
-        if editor.available():
-            ai.editor = editor
+        if editor.available() and state.get("local_ai") is not None:
+            state["local_ai"].editor = editor
             state["local_editor"] = editor
     except Exception:
         logging.exception("local editor not available")

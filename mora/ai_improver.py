@@ -605,6 +605,9 @@ class AiImprover:
                     raise AiError(str(exc)) from None
                 mode_name = self.mode
                 growth, extra = MODE_HEADROOM[mode_name]
+                # mora's rules first (spelling, commas, case), then the model for grammar.
+                if hasattr(editor, "prepare"):
+                    original = keep_frame(original, editor.prepare(original, fallback=self._setting("language") or "en"))
                 try:
                     return self._with_form(original, self.prompt_for(mode_name), "local",
                                            reasoning_effort="low", max_growth=growth, max_extra=extra,

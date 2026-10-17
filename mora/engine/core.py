@@ -688,7 +688,10 @@ class Engine:
             self._stats_key(ch)
             self._harvest()
             if self.ai is not None:
-                self._ai_keep(self.ai_screen())
+                start = self._ai_cut + len(self._ai_prev)
+                screen = self.ai_screen()
+                self._ai_keep(screen)
+                self._ai_sentence(start, screen[start - self._ai_cut:])
             dec.reset(start_certain=True)
             self._last_edit = None
             if self._ai_on():
@@ -1514,6 +1517,56 @@ class Engine:
             return                      # the user's own word: learned from typing or added
         self.ai.request_correct({"gen": self._ai_gen, "abs": self._ai_cut + start, "typed": typed,
                                  "ctx": screen_before[:start].rstrip(), "cookie": self.ai_cookie})
+
+    def _ai_sentence(self, start: int, sentence: str) -> None:
+        """A sentence was finished: ask for the sentence check (asynchronously)."""
+        if not self._ai_on() or self._get("sentence_check") is False:
+            return
+        if not hasattr(self.ai, "request_sentence"):
+            return
+        lead = len(sentence) - len(sentence.lstrip())
+        text = sentence.strip()
+        if len(text.split()) < 3 or "@" in text or "://" in text:
+            return
+        self.ai.request_sentence({"gen": self._ai_gen, "abs": start + lead, "text": text,
+                                  "cookie": self.ai_cookie})
+
+    def ai_sentence_apply(self, job: dict, fixed: str, max_back: int = 80) -> list[tuple]:
+        """Apply a checked sentence if it is still exactly on screen.
+
+        Only the changed region is replaced; everything typed after it is typed
+        again, so the hook calls this only in a typing pause.
+        """
+        if job.get("gen") != self._ai_gen:
+            return []
+        screen = self.ai_screen()
+        text = job["text"]
+        i = job["abs"] - self._ai_cut
+        if i < 0 or screen[i:i + len(text)] != text:
+            return []
+        a = 0
+        while a < min(len(text), len(fixed)) and text[a] == fixed[a]:
+            a += 1
+        b = 0
+        while b < min(len(text), len(fixed)) - a and text[-1 - b] == fixed[-1 - b]:
+            b += 1
+        region_start = i + a
+        old_end = i + len(text) - b
+        new_region = fixed[a:len(fixed) - b]
+        back = len(screen) - region_start
+        if back > max_back:
+            return []
+        o_start = len(self._ai_prev) + len(self.decoder.context_prefix)
+        if region_start >= o_start:
+            o_a = region_start - o_start
+            action = self._apply(Edit(o_a, old_end - o_start, new_region, 1.0), self.decoder.text, virtual=0)
+        elif old_end <= len(self._ai_prev):
+            action = ("edit", back, new_region + screen[old_end:])
+            self._ai_prev = self._ai_prev[:region_start] + new_region + self._ai_prev[old_end:]
+        else:
+            return []
+        self.stats["edits_sentence"] = self.stats.get("edits_sentence", 0.0) + 1
+        return [action]
 
     def ai_apply(self, job: dict, best: str) -> list[tuple]:
         """Apply a correction from the model if the word is still exactly there."""

@@ -190,7 +190,8 @@ class WorkspaceUi:
         elif kind in ("toggle", "cycle", "hotkey", "text"):
             # Switches on the focused home (ControlCenter.HOME_SWITCHES) and settings
             # found by its search.
-            icon_name = {"autofill": "keyboard", "autocorrect": "pen", "local_ai": "ai"}.get(icon_name, "settings")
+            icon_name = {"autofill": "keyboard", "autocorrect": "pen", "local_ai": "ai",
+                         "sentence_check": "book"}.get(icon_name, "settings")
         elif kind in ("settings_page", "words"):
             icon_name = "book" if icon_name in ("words", "uncertain", "dictionary") else "settings"
         elif icon_name not in ("snippets", "ai", "translate", "calc"):

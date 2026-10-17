@@ -722,8 +722,8 @@ class TypingAssistant:
         # mora does two things: writing help while typing and the AI revision of a
         # selection. Tool menu, translation, calculator and snippet shortcuts are
         # archived (ARCHIVE.md) - their keys belong to the application again.
-        if self._configured_hotkey(ev, "ai", "ai_hotkey", "ai_open"):
-            return True
+        # The shortcut revision is archived too (ARCHIVE.md): its key belongs to the
+        # application again. Finished sentences are checked while typing instead.
         if self._configured_hotkey(ev, "toggle", "toggle_hotkey", "toggle_assistance"):
             return True
         pid = wintypes.DWORD()
@@ -1732,6 +1732,53 @@ class TypingAssistant:
 
     on_live_correction: Optional[Callable[[str, str, int], None]] = None
 
+    # The sentence check is applied in a typing pause only: it retypes everything
+    # after the first changed character, which would fight with keys still coming.
+    SENTENCE_PAUSE_S = 0.6
+    SENTENCE_GIVE_UP_S = 12.0
+
+    def _sentence_result(self, item) -> None:
+        job, fixed = item[1], item[2]
+        cookie = job.get("cookie")
+        if (cookie is None or not self.input_allowed() or cookie[0] != foreground_target()
+                or cookie[0] != self._target or cookie[1] != self._cursor_epoch):
+            return
+        waited = time.perf_counter() - job.setdefault("_since", time.perf_counter())
+        idle = time.perf_counter() - self.last_key_at
+        if idle < self.SENTENCE_PAUSE_S:
+            if waited < self.SENTENCE_GIVE_UP_S:
+                timer = threading.Timer(self.SENTENCE_PAUSE_S - idle + 0.05,
+                                        lambda: self.queue.put(("ai", item)))
+                timer.daemon = True
+                timer.start()
+            return
+        if any(modifier_held(vk) for vk in (VK_SHIFT, VK_CONTROL, VK_MENU)):
+            return
+        with self._lock:
+            before = self.engine.ai_screen()
+            last_before = getattr(self.engine, "_last_edit", None)
+            edit = _edit_of(self.engine.ai_sentence_apply(job, fixed))
+            if edit is None:
+                return
+            back, text = edit
+            if not self._may_delete(back, before):
+                self.aborted_edits += 1
+                self.engine.reset(start_certain=False, clean_start=False)
+                return
+            ev = KeyEvent(vk=0, scan=0, down=True, extended=False, shift=False, ctrl=False, alt=False,
+                          win=False, caps=caps_on(), time_ms=0, epoch=self._input_epoch,
+                          target=cookie[0], cursor_epoch=self._cursor_epoch)
+            block = _edit_inputs(back, text, ev, before, self.line_end, arrows=False)
+            if not block or not self._edit_still_valid(ev):
+                self.aborted_edits += 1
+                self.engine.reset(start_certain=False, clean_start=False)
+                return
+            self.inject(block)
+            self.edits += 1
+        self._emit("jump")
+        self._note_correction(last_before)
+        self._notify(None)
+
     def _ai_result(self, item) -> None:
         """A result of the local model (mora/ai), queued behind the keys typed so far.
 
@@ -1753,6 +1800,9 @@ class TypingAssistant:
                     sug = a[1]
             if sug is not None and sug is not self._offered:
                 self._notify(sug)       # only a changed suggestion is drawn again
+            return
+        if kind == "sentence":
+            self._sentence_result(item)
             return
         if kind != "correct":
             return

@@ -93,6 +93,10 @@ class LocalAI:
         self._corrections: deque = deque()
         self._want_dist: Optional[str] = None
         self._want_phrase: Optional[str] = None
+        # Sentence check (mora/ai/sentence.py): the repair model, loaded on the first
+        # finished sentence. Set by main.py; None = no sentence check.
+        self.editor = None
+        self._sentences: deque = deque()
         self._phrases: "OrderedDict[str, str]" = OrderedDict()
         self._cv = threading.Condition()
         self._stop = False
@@ -192,6 +196,15 @@ class LocalAI:
             self._want_phrase = ctx
             self._cv.notify()
 
+    def request_sentence(self, job: dict) -> None:
+        if not self.ready or self.editor is None:
+            return
+        with self._cv:
+            self._sentences.append(job)
+            while len(self._sentences) > 2:
+                self._sentences.popleft()
+            self._cv.notify()
+
     def request_correct(self, job: dict) -> None:
         if not self.ready:
             return
@@ -220,7 +233,7 @@ class LocalAI:
         while True:
             with self._cv:
                 while (not self._stop and not self._corrections and self._want_dist is None
-                       and self._want_phrase is None):
+                       and self._want_phrase is None and not self._sentences):
                     self._cv.wait()
                 if self._stop:
                     return
@@ -228,7 +241,10 @@ class LocalAI:
                 # waits for; a correction lands a few ms later just the same.
                 want = self._want_dist
                 job = None if want is not None else (self._corrections.popleft() if self._corrections else None)
-                phrase = None if job is not None or want is not None else self._want_phrase
+                sentence = (self._sentences.popleft() if job is None and want is None and self._sentences
+                            else None)
+                phrase = (None if job is not None or want is not None or sentence is not None
+                          else self._want_phrase)
                 if want is not None:
                     self._want_dist = None
                 if phrase is not None:
@@ -239,6 +255,8 @@ class LocalAI:
                 elif want is not None:
                     self._dist(want)
                     self._emit(("ready", want))
+                elif sentence is not None:
+                    self._check_sentence(sentence)
                 elif phrase is not None:
                     self._phrase(phrase)
                     self._emit(("ready", phrase))
@@ -280,6 +298,20 @@ class LocalAI:
             while len(self._cache) > CACHE:
                 self._cache.popitem(last=False)
         return sc
+
+    def _check_sentence(self, job: dict) -> None:
+        """Repair model on a finished sentence; only safe edits survive."""
+        from mora.ai.sentence import safe_edits
+        text = job["text"]
+        try:
+            fixed = safe_edits(text, self.editor.revise(text))
+        except Exception:
+            log.debug("sentence check failed", exc_info=True)
+            return
+        self.stats["sentences"] = self.stats.get("sentences", 0) + 1
+        if fixed != text:
+            self.stats["sentences_fixed"] = self.stats.get("sentences_fixed", 0) + 1
+            self._emit(("sentence", job, fixed))
 
     def _phrase(self, ctx: str) -> str:
         """Greedy continuation after `ctx`, cut to the whole words whose joint
