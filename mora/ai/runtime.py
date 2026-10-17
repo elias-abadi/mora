@@ -91,7 +91,16 @@ class LocalAI:
         self._stop = False
         self._thread: Optional[threading.Thread] = None
         self._pool = ThreadPoolExecutor(SLOTS, thread_name_prefix="mora-local-ai-exact")
-        self.stats = {"corrections": 0, "changed": 0, "dists": 0, "ms_correct": 0.0, "ms_dist": 0.0}
+        self.stats = {"corrections": 0, "changed": 0, "dists": 0, "ms_correct": 0.0, "ms_dist": 0.0,
+                      "exact_calls": 0}
+        self._own: dict[str, float] = {}
+
+    def update_personal(self, words: dict[str, float]) -> None:
+        """The user's own words (mora's personal model, learned from typing and the
+        personal dictionary): candidates, a small bonus, and never corrected away."""
+        self._own = dict(words)
+        if self.lex is not None:
+            self.lex.set_own(self._own)
 
     # ------------------------------------------------------------ lifecycle
 
@@ -174,6 +183,7 @@ class LocalAI:
     def _run(self) -> None:
         try:
             self.lex = Lex(self.dict_path)
+            self.lex.set_own(self._own)
             if not self._launch():
                 self.stop()
                 return
@@ -272,15 +282,21 @@ class LocalAI:
             prompt = base + self._post("/detokenize", {"tokens": ids[:k + 1]})["content"]
         return total
 
-    def _correct(self, job: dict) -> None:
-        t = time.perf_counter()
-        ctx, typed = job["ctx"], job["typed"]
+    def decide(self, ctx: str, typed: str) -> tuple[str, float]:
+        """The correction for one finished word (lower case), blocking."""
         word = typed.lower()
         sc = self._dist(ctx)
         wanted = sc.exact_wanted(word, self.channel, N_EXACT)
         exact = dict(zip(wanted, self._pool.map(lambda w: self.word_logp(ctx, w), wanted)))
+        self.stats["exact_calls"] += len(wanted)
         typed_lp = exact.get(word) if word not in sc.tok else None
-        best, margin = sc.correct(word, self.channel, OOV, typed_lp, exact=exact, n_exact=N_EXACT)
+        return sc.correct(word, self.channel, OOV, typed_lp, exact=exact, n_exact=N_EXACT)
+
+    def _correct(self, job: dict) -> None:
+        t = time.perf_counter()
+        ctx, typed = job["ctx"], job["typed"]
+        word = typed.lower()
+        best, margin = self.decide(ctx, typed)
         self.stats["corrections"] += 1
         self.stats["ms_correct"] += 1000 * (time.perf_counter() - t)
         if best == word:
@@ -333,6 +349,7 @@ class LocalAI:
         n = max(1, s["corrections"])
         d = max(1, s["dists"])
         return {"ready": self.ready, "corrections": s["corrections"], "changed": s["changed"],
+                "exact_per_word": round(s["exact_calls"] / n, 2),
                 "ms_correct_avg": round(s["ms_correct"] / n, 1), "ms_dist_avg": round(s["ms_dist"] / d, 1)}
 
 

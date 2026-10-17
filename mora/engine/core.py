@@ -1415,6 +1415,37 @@ class Engine:
     _AI_WORD = re.compile(r"([A-Za-z]+)$")
     _AI_NOT_BEFORE = "@/\\._-:'\u2019#$%&"
 
+    def ai_attach(self, ai) -> None:
+        """Connect the local model; for English it learns the user's own words."""
+        self.ai = ai
+        if ai is None or self.language != "en":
+            return
+        previous = self.personal.on_trie_change
+
+        def changed():
+            if previous is not None:
+                previous()
+            self._ai_sync_personal()
+
+        self.personal.on_trie_change = changed
+        self._ai_sync_personal()
+
+    def _ai_sync_personal(self) -> None:
+        if self.ai is None or not hasattr(self.ai, "update_personal"):
+            return
+        from mora.engine.personal import ADMIT_COUNT, DICTIONARY_COUNT
+        p = self.personal
+        words = {w: c for w, c in p.counts.items() if c >= ADMIT_COUNT}
+        for w in p.dictionary:
+            words[w] = max(words.get(w, 0.0), DICTIONARY_COUNT)
+        self.ai.update_personal(words)
+
+    def _ai_own(self, word: str) -> bool:
+        from mora.engine.personal import ADMIT_COUNT
+        p = self.personal
+        return (word in p.dictionary or word.lower() in p.dictionary
+                or p.counts.get(word, 0.0) >= ADMIT_COUNT or p.counts.get(word.lower(), 0.0) >= ADMIT_COUNT)
+
     def _ai_on(self) -> bool:
         return (self.ai is not None and self.ai.ready and self.language == "en"
                 and self._get("local_ai") is not False)
@@ -1446,6 +1477,8 @@ class Engine:
         if (start == len(self._ai_prev) + len(self.decoder.context_prefix)
                 and self.decoder.unsafe_first):
             return                      # may continue a word that was there before
+        if self._ai_own(typed):
+            return                      # the user's own word: learned from typing or added
         self.ai.request_correct({"gen": self._ai_gen, "abs": self._ai_cut + start, "typed": typed,
                                  "ctx": screen_before[:start].rstrip(), "cookie": self.ai_cookie})
 
@@ -1475,6 +1508,8 @@ class Engine:
             return []
         if any(a.lower() == typed.lower() and b.lower() == best.lower() for a, b in self._rejected):
             return []
+        if self.personal.undo_count(typed, best) or self.personal.undo_count(typed.lower(), best.lower()):
+            return []                   # undone once with Ctrl+Z: never again (persisted)
         o_start = len(self._ai_prev) + len(dec.context_prefix)
         if i >= o_start:
             o_a = i - o_start

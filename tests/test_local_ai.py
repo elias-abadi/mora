@@ -147,6 +147,37 @@ class TestEngineWithLocalAI(unittest.TestCase):
         self.assertNotIn("ASAP", typed)
 
 
+class TestPersonalWords(unittest.TestCase):
+    """The user's own words: kept, found as correction targets, completed."""
+
+    def setUp(self):
+        self.lex = Lex(BASE_DIR / "dict_en.tsv", top=20000)
+        self.lex.set_own({"kubectl": 3.0, "pnpm": 3.0})
+        from mora.engine.channel import Channel
+        self.ch = Channel()
+        self.sc = Scorer(self.lex, [(" the", math.log(0.3)), (" npm", math.log(0.01)),
+                                     (" yarn", math.log(0.01))])
+
+    def test_own_word_is_kept(self):
+        self.assertEqual(self.sc.correct("kubectl", self.ch)[0], "kubectl")
+
+    def test_typo_of_own_word_becomes_it(self):
+        self.assertEqual(self.sc.correct("kubetcl", self.ch)[0], "kubectl")
+
+    def test_own_word_completes(self):
+        self.assertIn("kubectl", [w for w, _ in self.sc.complete("kub", n=3)])
+
+    def test_engine_never_sends_an_own_word(self):
+        values = dict(DEFAULTS, language="en")
+        eng = Engine(BASE_DIR, language="en", get_setting=values.get, load_personal=False)
+        ai = FakeAI({"desk": 0.5})
+        eng.ai = ai
+        eng.personal.add_word("kubctl")
+        eng.reset(start_certain=True, clean_start=True)
+        Screen(eng).type("Please run kubctl now ")
+        self.assertNotIn("kubctl", [j["typed"] for j in ai.jobs])
+
+
 class TestHookAppliesModelResult(unittest.TestCase):
     """A queued model result reaches a real Edit control."""
 

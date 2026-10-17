@@ -18,6 +18,9 @@ from pathlib import Path
 
 
 LET = re.compile(r"[a-z']+")
+# A word the user writes is likelier from them than the corpus says.
+OWN_BONUS = 1.5
+OWN_FLOOR_GAP = 3.0
 
 
 class Lex:
@@ -45,6 +48,29 @@ class Lex:
                 # a tenth of the memory of the symmetric index, measured 1.75 M -> 0.6 M keys
                 for d in self._dels(w, 1):
                     self.deletes.setdefault(d, []).append(w)
+        # The user's own words (mora's personal model): candidates like any other,
+        # and a word of their own is never "corrected" away (see Scorer.correct).
+        self.own: dict[str, int] = {}
+        self.own_deletes: dict[str, list[str]] = {}
+
+    # A personal word counts like a fairly common word, more with more use.
+    OWN_BASE = 40_000
+
+    def set_own(self, words: dict[str, float]) -> None:
+        own = {w.lower(): int(self.OWN_BASE * max(1.0, c)) for w, c in words.items()
+               if LET.fullmatch(w.lower() or "-") and len(w) >= 2}
+        deletes: dict[str, list[str]] = {}
+        for w in own:
+            if len(w) >= 3:
+                for d in self._dels(w, 1):
+                    deletes.setdefault(d, []).append(w)
+        self.own, self.own_deletes = own, deletes
+
+    def count(self, w: str) -> int:
+        return self.freq.get(w) or self.own.get(w, 0)
+
+    def is_own(self, w: str) -> bool:
+        return w.lower() in self.own
 
     @staticmethod
     def _dels(w: str, n: int) -> set[str]:
@@ -55,7 +81,7 @@ class Lex:
         return out
 
     def known(self, w: str) -> bool:
-        return w.lower() in self.freq
+        return w.lower() in self.freq or w.lower() in self.own
 
     def prefix_mass(self, p: str) -> int:
         i = bisect.bisect_left(self.sorted, p)
@@ -69,6 +95,7 @@ class Lex:
         out: set[str] = set()
         for d in self._dels(typed, 2):
             out.update(self.deletes.get(d, ()))
+            out.update(self.own_deletes.get(d, ()))
         return out
 
 
@@ -99,10 +126,11 @@ class Scorer:
                 break
         if best is None or not self.lex.known(w):
             return self.tok.get(w)
-        mass = self.lex.prefix_mass(best)
-        if not mass:
+        n = self.lex.count(w)
+        mass = self.lex.prefix_mass(best) + (n if w not in self.lex.freq else 0)
+        if not mass or not n:
             return None
-        return self.tok[best] + math.log(self.lex.freq[w] / mass)
+        return self.tok[best] + math.log(n / mass)
 
     def complete(self, prefix: str, n: int = 3) -> list[tuple[str, float]]:
         """Whole-word completions for a typed prefix, normalised over consistent mass."""
@@ -118,6 +146,13 @@ class Scorer:
                     v = self.logp(w)
                     if v is not None:
                         cands[w] = max(cands.get(w, -1e9), v)
+        # The user's own words complete too ("kub" -> "kubectl"), at least like an
+        # ordinary word just below the list.
+        for w in self.lex.own:
+            if w.startswith(p) and len(w) > len(p):
+                v = self.logp(w)
+                cands[w] = max(cands.get(w, -1e9), max(v if v is not None else -1e9,
+                                                       self.floor - OWN_FLOOR_GAP) + OWN_BONUS)
         if not cands:
             return []
         tot = sum(math.exp(v) for v in cands.values())
@@ -138,16 +173,47 @@ class Scorer:
             v = self.logp(c)
             if v is not None:
                 lp[c] = min(v, self.tok.get(c, v)) if c in self.tok else min(v, self.floor)
+            elif self.lex.is_own(c):
+                lp[c] = self.floor - OWN_FLOOR_GAP     # raised to this floor in `correct` anyway
             elif self.lex.known(c):
                 unscored.append(c)
-        prior = lambda c: channel.log_align(c, t) + math.log(self.lex.freq[c])
+        prior = lambda c: channel.log_align(c, t) + math.log(self.lex.count(c))
         return lp, sorted(unscored, key=prior, reverse=True)[:n_exact]
 
+    def bound(self, word: str) -> float:
+        """Upper bound of log P(word | ctx) for a word outside the top-k: it can be no
+        likelier than its first token, and that is either in the list (as a prefix
+        of the word) or below its last entry."""
+        w = word.lower()
+        best = self.floor
+        for k in range(len(w), 0, -1):
+            v = self.tok.get(w[:k])
+            if v is not None:
+                best = max(best, v)
+        return best
+
     def exact_wanted(self, typed: str, channel, n_exact: int = 3) -> list[str]:
-        """The words `correct` would score exactly - to compute them in one batch first."""
+        """The words `correct` would score exactly - to compute them in one batch first.
+
+        Branch and bound: a word outside the top-k is never likelier than `bound`.
+        If even at that bound it cannot beat the best candidate already scored, its
+        exact score cannot change the decision, and the model call is skipped.
+        """
         t = typed.lower()
-        want = self._scored(t, channel, n_exact)[1]
-        return ([t] if t not in self.tok else []) + [w for w in want if w != t]
+        lp, want = self._scored(t, channel, n_exact)
+        bonus = lambda c: OWN_BONUS if self.lex.is_own(c) else 0.0
+        top = lambda c: max(self.bound(c), self.floor - OWN_FLOOR_GAP) if self.lex.is_own(c) else self.bound(c)
+        scored = [lp[c] + bonus(c) + channel.log_align(c, t) for c in lp if c != t]
+        best = max(scored) if scored else -1e9
+        out = []
+        if t not in self.tok and self.bound(t) + channel.log_align(t, t) >= best:
+            out.append(t)
+        # The user's own words near the typed one always get their exact score.
+        own = sorted((c for c in self.lex.near(t) if self.lex.is_own(c) and c not in lp and c != t),
+                     key=lambda c: channel.log_align(c, t), reverse=True)[:2]
+        out += [w for w in dict.fromkeys(own + want) if w != t
+                and top(w) + bonus(w) + channel.log_align(w, t) >= best]
+        return out
 
     def correct(self, typed: str, channel, oov: float = 14.0, typed_lp: float | None = None,
                 exact=None, n_exact: int = 3) -> tuple[str, float]:
@@ -158,6 +224,8 @@ class Scorer:
         lp, wanted = self._scored(t, channel, n_exact)
         if exact is not None:
             get = exact.get if isinstance(exact, dict) else exact
+            if isinstance(exact, dict):
+                wanted = list(dict.fromkeys(wanted + [c for c in exact if c != t]))
             for c in wanted:
                 v = get(c)
                 if v is not None:
@@ -166,6 +234,13 @@ class Scorer:
             lp[t] = max(typed_lp, lp.get(t, -1e9))
         elif t not in lp:
             lp[t] = self.floor - (1.0 if self.lex.known(t) else oov)
+        if self.lex.is_own(t):
+            return t, 0.0          # the user's own word stays as typed
+        for c in lp:
+            if self.lex.is_own(c):
+                # The model barely knows a user's own word ("pnpm"); the user does. It
+                # counts at least like an ordinary word just below the top-k list.
+                lp[c] = max(lp[c], self.floor - OWN_FLOOR_GAP) + OWN_BONUS
         score = lambda c: lp[c] + channel.log_align(c, t)
         best = max(lp, key=score)
         return best, score(best) - score(t)

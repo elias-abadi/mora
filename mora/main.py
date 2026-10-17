@@ -669,7 +669,7 @@ def main() -> None:
                 done = Engine(BASE_DIR, language=code, get_setting=settings.get,
                                 spelling=SpellingWorker(code),
                                 personal_path=DATA_DIR / f"personal_{code}.json")
-                done.ai = state.get("local_ai")
+                done.ai_attach(state.get("local_ai"))
                 engine_cache[code] = done
                 gc.freeze()
             return done
@@ -740,7 +740,7 @@ def main() -> None:
             local_ai.start()
             state["local_ai"] = local_ai
             for cached in engine_cache.values():
-                cached.ai = local_ai
+                cached.ai_attach(local_ai)
         except Exception:
             logging.exception("local AI not available")
     from mora.win.privacy import PrivacyGuard
