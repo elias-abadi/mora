@@ -258,6 +258,13 @@ class LocalAI:
         for k, i in enumerate(ids):
             r = self._post("/completion", {"prompt": prompt, "n_predict": 1, "temperature": -1,
                                            "cache_prompt": True, "n_probs": 1, "logit_bias": [[i, 100]]})
+            if "completion_probabilities" not in r:
+                # A piece that is half a UTF-8 character ("ö" typed in English text) comes
+                # back without probabilities: score the word by the grammar instead (rare).
+                g = self._post("/completion", {
+                    "prompt": base, "n_predict": len(ids), "temperature": 0, "cache_prompt": True,
+                    "n_probs": 1, "grammar": "root ::= " + " ".join(f"<[{j}]>" for j in ids)})
+                return sum(p["logprob"] for p in g["completion_probabilities"])
             total += r["completion_probabilities"][0]["logprob"]
             prompt = base + self._post("/detokenize", {"tokens": ids[:k + 1]})["content"]
         return total
