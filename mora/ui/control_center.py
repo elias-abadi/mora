@@ -91,7 +91,7 @@ HOTKEY_SETTINGS = tuple(row for row in (
     ("translation_hotkey", "Translate"),
     ("toggle_hotkey", "Pause or resume"),
     ("calc_hotkey", "Calculate selection"),
-) if not FOCUSED or row[0] in ("ai_hotkey", "toggle_hotkey"))
+) if not FOCUSED or row[0] in ("toggle_hotkey",))
 MODE_PREFIX = {"search": "", "calc": "/calc ", "snippets": "/snippet "}
 MODE_HINT = {"search": "Search or /command", "calc": "Calculate",
              "snippets": "Click to copy · + new snippet", "settings": "Search or choose a section"}
