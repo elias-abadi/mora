@@ -61,8 +61,8 @@ def run(ai, its, names_rule=True):
     calls0 = ai.stats["exact_calls"]
     for it in its:
         t = time.perf_counter()
-        if names_rule and it["typed"][:1].isupper() and not ai.lex.known(it["typed"]) \
-                and it["ctx"][-1:] not in ".!?":
+        if names_rule and it["typed"][:1].isupper() and it["ctx"][-1:] not in ("", ".", "!", "?", ":", '"'):
+            # as core._ai_boundary: a capital mid-sentence never reaches the model
             best = it["typed"].lower()
         else:
             best, _ = ai.decide(it["ctx"], it["typed"])
@@ -71,6 +71,10 @@ def run(ai, its, names_rule=True):
     bad = [i for i in its if i["typed"] != i["w"]]
     good = [i for i in its if i["typed"] == i["w"]]
     lat.sort()
+    if "--show-broken" in sys.argv:
+        for i in good:
+            if i["out"] != i["w"].lower():
+                print(f"   broken: {i['w']} -> {i['out']}   | ...{i['ctx'][-40:]}")
     return {"fixed%": round(100 * sum(i["out"] == i["w"].lower() for i in bad) / max(1, len(bad)), 1),
             "broken%": round(100 * sum(i["out"] != i["w"].lower() for i in good) / max(1, len(good)), 1),
             "ms_med": round(1000 * statistics.median(lat), 1), "ms_p90": round(1000 * lat[int(.9 * len(lat))], 1),

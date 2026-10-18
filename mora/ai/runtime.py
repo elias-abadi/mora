@@ -83,7 +83,8 @@ class LocalAI:
         self.model = model or os.environ.get("MORA_LOCAL_AI_MODEL") or DEFAULT_MODEL
         # Below-normal priority: Windows always prefers the user's programs, so the
         # model may use four cores (half of a typical CPU) without being felt.
-        self.threads = threads or int(os.environ.get("MORA_LOCAL_AI_THREADS") or min(4, max(1, (os.cpu_count() or 2) // 2)))
+        # 2 threads: 83 vs 81 ms per word against 4, same results (2026-10-18) - half the cores
+        self.threads = threads or int(os.environ.get("MORA_LOCAL_AI_THREADS") or min(2, max(1, (os.cpu_count() or 2) // 2)))
         self.ready = False
         self.on_result: Optional[Callable[[tuple], None]] = None
         self.lex: Optional[Lex] = None

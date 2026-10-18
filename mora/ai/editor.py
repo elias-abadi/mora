@@ -83,7 +83,9 @@ class LocalEditor:
                  threads: int = 0) -> None:
         self.runtime_dir = runtime_dir or default_runtime_dir()
         self.model = model or os.environ.get("MORA_LOCAL_EDITOR_MODEL") or DEFAULT_EDITOR
-        self.threads = threads or max(2, (os.cpu_count() or 4) // 2)
+        # at most 4: 397 vs 339 ms per sentence against 8 threads, same output (2026-10-18);
+        # the check waits for a typing pause anyway
+        self.threads = threads or max(2, min(4, (os.cpu_count() or 4) // 2))
         self._proc: Optional[subprocess.Popen] = None
         self._url = ""
         self._used = 0.0

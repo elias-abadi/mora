@@ -90,6 +90,13 @@ class TestEngineWithLocalAI(unittest.TestCase):
         self.assertEqual(job["typed"], "dsek")
         self.assertEqual(job["ctx"], "I left it on my")
 
+    def test_capital_mid_sentence_never_reaches_the_model(self):
+        # "Ikea" and "Aoife" are in the word list; the model turned them into idea / alice
+        self.screen.type("Lars said the Ikea one ")
+        typed = [j["typed"] for j in self.ai.jobs]
+        self.assertNotIn("Ikea", typed)
+        self.assertIn("one", typed)
+
     def test_late_result_is_applied_while_typing_goes_on(self):
         self.screen.type("I left it on my dsek ")
         job = self.ai.jobs[-1]

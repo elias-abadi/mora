@@ -225,10 +225,11 @@ class Presenter:
         self._shown_form = ""           # word on the card right now ("" = no card)
         self._card_extra = ""           # typed since the current suggestion arrived
 
-    # Calm typing: a suggestion appears only once typing pauses for this long. While
-    # someone types fluently nothing moves next to the text; the moment they hesitate
-    # (which is when a completion helps) it is there. MORA_SUGGEST_DELAY_MS, 0 = off.
-    HESITATE = float(os.environ.get("MORA_SUGGEST_DELAY_MS", "90")) / 1000.0
+    # Optional calm typing: a suggestion appears only once typing pauses for this long.
+    # Off by default (2026-10-18): at 150-250 ms per key the card vanished on nearly
+    # every key and faded back in - slow and restless. Now it is there the moment the
+    # suggestion is, and a new suggestion replaces it in place. MORA_SUGGEST_DELAY_MS.
+    HESITATE = float(os.environ.get("MORA_SUGGEST_DELAY_MS", "0")) / 1000.0
 
     def _hide(self) -> None:
         self._shown_form = ""
@@ -258,23 +259,21 @@ class Presenter:
                 self._typed_since += payload
                 if self.HESITATE > 0:
                     self._last_typed = time.monotonic()
-                    s = self._suggestion
-                    self._card_extra += payload
-                    if not (s is not None and not s.replaces
-                            and self._still_fits(s.typed + self._card_extra)):
-                        self._hide()
+                s = self._suggestion
+                self._card_extra += payload
+                if self._shown_form and not (s is not None and not s.replaces
+                                             and self._still_fits(s.typed + self._card_extra)):
+                    self._hide()        # the card no longer completes what is typed
             elif kind == "jump":
                 self._jumped = True
                 self._edits_to_verify += 1
             elif kind == "suggest":
                 if payload is not None and payload is self._suggestion:
                     return             # the same suggestion again: leave it standing
-                if not (payload is not None and self._suggestion is not None
-                        and payload.typed == self._suggestion.typed
-                        and payload.form.startswith(self._suggestion.form)) \
-                        and not (payload is not None and self._shown_form
-                                 and payload.form.lower() == self._shown_form.lower()):
-                    self._hide()   # a grown phrase replaces in place
+                if payload is None:
+                    self._hide()
+                # a different suggestion is painted over the card in place (on_caret_update):
+                # hiding first made it blink and fade in again on every word
                 self._suggestion = payload
                 self._card_extra = ""
             elif kind == "reset":

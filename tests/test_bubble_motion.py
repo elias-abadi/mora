@@ -81,3 +81,34 @@ def test_card_stays_standing_while_typing_through_it():
     p.on_worker_event("typed", "x")             # "hellx" does not: hide
     assert p.ui.get_nowait() == ("hide", None)
     assert p._shown_form == ""
+
+
+def test_a_new_suggestion_replaces_the_card_in_place():
+    import queue
+    import threading
+    from types import SimpleNamespace
+    from mora import main
+
+    p = main.Presenter.__new__(main.Presenter)
+    p._lock = threading.Lock()
+    p.ui = queue.Queue()
+    p.tracker = SimpleNamespace(request=lambda: None)
+    p._typed_since, p._jumped, p._edits_to_verify = "", False, 0
+    p._last_typed, p._calm_timer = 0.0, None
+    p._suggestion = SimpleNamespace(typed="he", form="hello", replaces=False)
+    p._card_extra, p._shown_form = "", "hello"
+    assert main.Presenter.HESITATE == 0             # no waiting for a pause by default
+    p.on_worker_event("suggest", SimpleNamespace(typed="hel", form="help", replaces=False))
+    assert p.ui.empty()                             # no hide in between: no blink, no fade
+    p.on_worker_event("suggest", None)
+    assert p.ui.get_nowait() == ("hide", None)
+
+
+def test_a_gap_between_words_is_no_pause():
+    c = _Card()
+    c.show_bubble("hello", 2, 100, 100, 20, True)
+    _run(c, overlay.BUBBLE_IN_MS + 30)
+    c.hide()
+    _run(c, 400)                                    # space + first letters of the next word
+    c.show_bubble("world", 1, 100, 100, 20, True)
+    assert c.frames[-1] == (1.0, 0) and c._motion is None

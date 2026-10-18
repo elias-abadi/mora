@@ -1515,6 +1515,8 @@ class Engine:
             return                      # may continue a word that was there before
         if self._ai_own(typed):
             return                      # the user's own word: learned from typing or added
+        if typed[:1].isupper() and screen_before[:start].rstrip()[-1:] not in ("", ".", "!", "?", ":", '"'):
+            return                      # a capital mid-sentence is the user's: a name or brand (Ikea, Aoife)
         self.ai.request_correct({"gen": self._ai_gen, "abs": self._ai_cut + start, "typed": typed,
                                  "ctx": screen_before[:start].rstrip(), "cookie": self.ai_cookie})
 
