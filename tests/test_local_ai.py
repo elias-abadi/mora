@@ -264,10 +264,32 @@ class TestSentenceCheck(unittest.TestCase):
                          "When you get home, could you call me?")
         self.assertEqual(safe_edits("she dont know where he live.", "She doesn't know where he lives."),
                          "She doesn't know where he lives.")
-        # rewording is refused, the safe part (Friday) stays
+        # rewording is refused, the safe part (Friday) stays; no full stop is added at the end
         self.assertEqual(safe_edits("The meeting was moved to friday", "The meeting has been postponed to Friday."),
-                         "The meeting was moved to Friday.")
+                         "The meeting was moved to Friday")
         self.assertEqual(safe_edits("All good here.", "All good here."), "All good here.")
+
+    def test_safe_edits_keeps_spacing(self):
+        from mora.ai.sentence import safe_edits
+        # a change elsewhere must not tear numbers, hyphens, slashes or apostrophes apart
+        self.assertEqual(safe_edits("the car does 0.74 m/s with 14,000 kg and drag-and-drop",
+                                    "The car does 0.74 m/s with 14,000 kg and drag-and-drop."),
+                         "The car does 0.74 m/s with 14,000 kg and drag-and-drop")
+        self.assertEqual(safe_edits("one employee's 11 years' seniority dont count",
+                                    "One employee's 11 years' seniority don't count."),
+                         "One employee's 11 years' seniority don't count")
+        self.assertEqual(safe_edits("If you can come call me (soon).", "If you can come, call me (soon)."),
+                         "If you can come, call me (soon).")
+        # a made-up name is not "repaired" through its ending, a real ending is
+        self.assertEqual(safe_edits("Names: Squid, Aarifjop, Xyrt.", "Names: Squid, Aarifop, Xyrt."),
+                         "Names: Squid, Aarifjop, Xyrt.")
+        self.assertEqual(safe_edits("she study hard.", "She studies hard."), "She studies hard.")
+        # a small word may not be traded for a full stop - that splits the sentence
+        self.assertEqual(safe_edits("Lisa was late is a complex sentence.", "Lisa was late. A complex sentence."),
+                         "Lisa was late is a complex sentence.")
+        self.assertEqual(safe_edits("I am agree with you.", "I agree with you."), "I agree with you.")
+        # changing the end mark is still allowed
+        self.assertEqual(safe_edits("can you call me.", "Can you call me?"), "Can you call me?")
 
     def test_finished_sentence_is_sent_and_applied(self):
         values = dict(DEFAULTS, language="en")
