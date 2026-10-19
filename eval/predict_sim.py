@@ -31,7 +31,8 @@ from mora.ai import suggest  # noqa: E402
 from mora.ai.runtime import LocalAI, _prompt  # noqa: E402
 from mora.engine.channel import Channel  # noqa: E402
 
-WORD = re.compile(r"[A-Za-z][A-Za-z']*")
+SUB = "--sub" in sys.argv
+WORD = re.compile(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß']*")
 
 
 def phrase_steps(ai, ctx, cache={}, n_words=4):
@@ -99,6 +100,8 @@ def simulate(ai, sents, rate, seed, variants, stream=False):
                 want = [x.lower() for x, _ in words[i:]]
                 took = 0
                 # next-word card at the word start
+                if SUB:
+                    ai._subs(ctx, [x for x, _ in sorted(sc.tok.items(), key=lambda y: -y[1]) if len(x) >= 3][:3])
                 top = sc.words()
                 cards = []
                 own = mem.predict(ctx) if mem is not None else None
@@ -114,6 +117,8 @@ def simulate(ai, sents, rate, seed, variants, stream=False):
                             and len(own[0]) > n):
                         cards.append((n, own[0].lower(), mem.continuation(ctx, own[0])))
                         continue
+                    if SUB:
+                        ai._subs(ctx, sc.sub_wanted(t[:n], 2))
                     o = suggest.offer(sc, t[:n], ch, ai.lex, bound=v["bound"])
                     if o:
                         cards.append((n, o[0], None))
@@ -176,7 +181,8 @@ def main():
     which = args[args.index("--set") + 1] if "--set" in args else "test"
     rate = float(args[args.index("--rate") + 1]) if "--rate" in args else 0.0
     model = args[args.index("--model") + 1] if "--model" in args else None
-    ai = LocalAI(BASE / "mora" / "data" / "dict_en.tsv", Channel(), model=model)
+    lang = args[args.index("--lang") + 1] if "--lang" in args else "en"
+    ai = LocalAI(BASE / "mora" / "data" / f"dict_{lang}.tsv", Channel(), model=model, threads=4)
     ai.start()
     while not ai.ready:
         time.sleep(0.2)
@@ -199,6 +205,10 @@ def main():
         variants = {k: variants[k] for k in ("stepwise Tab, card .5, phrase .2", "stepwise + own phrases")}
     if "--few" in args:
         variants = {k: variants[k] for k in ("now: card .6, phrase .4 everywhere", "stepwise Tab, card .5, phrase .2")}
+    if "--many" in args:
+        variants = {"stepwise card .5 bound .45": dict(V(0.5, 0.2), stepwise=True),
+                    "stepwise card .4 bound .35": dict(V(0.4, 0.2, True, 0.35), stepwise=True),
+                    "stepwise card .3 bound .3": dict(V(0.3, 0.2, True, 0.3), stepwise=True)}
     t0 = time.perf_counter()
     path = SETS.get(which) or BASE / "eval" / f"{which}.txt"
     res = simulate(ai, sentences(path), rate, 1, variants, stream="--stream" in args)
