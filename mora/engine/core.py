@@ -1637,7 +1637,19 @@ class Engine:
             self.ai.request_dist(ctx)
             self._ai_pending = True
             return None
-        if typed:
+        fixes = False
+        if typed and self.AI_TYPO_TOLERANT and getattr(self.ai, "channel", None) is not None:
+            # Typo-tolerant: "recie" still offers "receive" (mora/ai/suggest.py).
+            from mora.ai import suggest
+            # Its confidence is spread over more candidates than the exact completion's,
+            # so its own bound applies until real use has tuned one (ai_threshold).
+            bound = self.ai_threshold()
+            got = suggest.offer(sc, typed, self.ai.channel, self.ai.lex,
+                                bound=suggest.BOUND if bound == self.AI_COMPLETE_MIN else bound)
+            if got is None:
+                return None
+            word, p, fixes = got
+        elif typed:
             options = sc.complete(typed, n=1)
             if not options or options[0][1] < self.ai_threshold():
                 return None
@@ -1647,9 +1659,12 @@ class Engine:
             if not options or math.exp(options[0][1]) < self.AI_CARD_MIN:
                 return None
             word, p = options[0][0], math.exp(options[0][1])
-        form = typed + word[len(typed):] if typed else word
-        if len(form) <= len(typed):
-            return None
+        if fixes:
+            form = word[:1].upper() + word[1:] if typed[:1].isupper() else word
+        else:
+            form = typed + word[len(typed):] if typed else word
+            if len(form) <= len(typed):
+                return None
         # A whole phrase when the model is sure of the next words too ("forward to
         # hearing from you"). Computed in the background; shown once it is there.
         if hasattr(self.ai, "phrase_for"):
@@ -1662,7 +1677,7 @@ class Engine:
         cur = self.decoder.current
         if cur is not None and cur.form == form and cur.typed == typed:
             return cur            # unchanged: same object, nothing to redraw, Tab stays valid
-        return Suggestion(form, typed, form[len(typed):], False, p)
+        return Suggestion(form, typed, form[len(typed):], form[:len(typed)] != typed, p)
 
     def suggestion_actions(self, ch: str) -> list[tuple]:
         """Compute optional UI work after the physical key has been delivered."""
