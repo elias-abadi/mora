@@ -224,6 +224,9 @@ class Presenter:
         self._calm_timer: threading.Timer | None = None
         self._shown_form = ""           # word on the card right now ("" = no card)
         self._card_extra = ""           # typed since the current suggestion arrived
+        self._stale = None              # suggestion whose card no longer fits the typed text
+        self._anchor = None             # (line y, typed, x): the card's place for this word
+        self._mark = None               # (corrected word, text after it): line to draw
 
     # Optional calm typing: a suggestion appears only once typing pauses for this long.
     # Off by default (2026-10-18): at 150-250 ms per key the card vanished on nearly
@@ -240,6 +243,19 @@ class Presenter:
         instead of blinking it away and back while someone types through it."""
         form = self._shown_form.lower()
         return bool(form) and len(typed) < len(form) and form.startswith(typed.lower())
+
+    def _anchored(self, rect, typed: str, x_word: int) -> int:
+        """One place per word. The word start is estimated from the caret minus the
+        advance of the typed letters; that estimate is off by a pixel or two in a
+        different direction on every key, so the card wobbled sideways while typing.
+        While the same word grows on the same line, the first place is kept."""
+        a = self._anchor
+        if (a is not None and a[0] == rect.y and typed.lower().startswith(a[1].lower())
+                and abs(a[2] - x_word) <= max(6, rect.height)):
+            return a[2]
+        # A card without typed letters sits at the caret = exactly the word start.
+        self._anchor = (rect.y, typed, x_word)
+        return x_word
 
     def _calm(self) -> bool:
         return time.monotonic() - self._last_typed < self.HESITATE
@@ -263,7 +279,12 @@ class Presenter:
                 self._card_extra += payload
                 if self._shown_form and not (s is not None and not s.replaces
                                              and self._still_fits(s.typed + self._card_extra)):
-                    self._hide()        # the card no longer completes what is typed
+                    # The card no longer completes what is typed. Hiding it here blinked:
+                    # the next suggestion is a few ms away, but the card is only drawn
+                    # again after the caret measurement (settle + lookup, 30-60 ms), so
+                    # every non-fitting key showed 2-4 empty frames. Mark it stale; the
+                    # caret update replaces it in place, or hides it if nothing new came.
+                    self._stale = s
             elif kind == "jump":
                 self._jumped = True
                 self._edits_to_verify += 1
@@ -276,6 +297,7 @@ class Presenter:
                 # hiding first made it blink and fade in again on every word
                 self._suggestion = payload
                 self._card_extra = ""
+                self._stale = None
             elif kind == "reset":
                 self._suggestion = None
                 self._jumped = True
@@ -309,7 +331,9 @@ class Presenter:
         model.background(state.background)
         if verify and self.engine is not None:
             self._verify_shadow()
-        if suggestion is None or not self.settings.get("overlay"):
+        if self._mark is not None:
+            self._draw_mark(rect, model)
+        if suggestion is None or not self.settings.get("overlay") or suggestion is self._stale:
             self._hide()
             return
         steady = bool(self._shown_form) and suggestion.form.lower() == self._shown_form.lower()
@@ -332,6 +356,7 @@ class Presenter:
                     fm = None
                 if fm is not None:
                     x_word = int(round(rect.x - est.font_px * fm.advance(typed)))
+            x_word = self._anchored(rect, typed, x_word)
             self.shown += 1
             self._shown_form = suggestion.form
             self.ui.put(("offer", ("bubble", (suggestion.form, 0 if suggestion.replaces else len(typed),
@@ -346,6 +371,40 @@ class Presenter:
         self.ui.put(("offer", ("show", (suggestion.suffix, rect.x, rect.y, rect.height, int(round(est.font_px)),
                               est.family, est.background_dark, 0), suggestion)))
 
+    # ---- from the hook's worker thread: a word was just corrected
+    def mark_correction(self, word: str, after: str) -> None:
+        if self.settings.get("correction_mark") is False:
+            return
+        with self._lock:
+            self._mark = (word, after)
+        self.tracker.request()
+
+    def _draw_mark(self, rect, model) -> None:
+        """The fine line under the corrected word, placed from the caret back over
+        the text after it and the word itself (advance widths of the estimated font).
+        Without a font estimate there is no place to put it: nothing is drawn."""
+        with self._lock:
+            mark, self._mark = self._mark, None
+        if mark is None or rect is None:
+            return
+        word, after = mark
+        est = model.estimate()
+        if est.observations <= 0:
+            return
+        try:
+            from mora.win.target import font_metrics
+            fm = font_metrics(est.family)
+        except Exception:
+            fm = None
+        if fm is None:
+            return
+        x_end = rect.x - est.font_px * fm.advance(after)
+        width = est.font_px * fm.advance(word)
+        if width < 4 or x_end - width < -50:
+            return
+        y = rect.y + rect.height - max(2, rect.height // 8)
+        self.ui.put(("mark", (int(round(x_end - width)), int(y), int(round(width)), rect.height)))
+
     # ---- from the caret thread, as soon as another window has the focus
     def on_focus_change(self, hwnd: int) -> None:
         with self._lock:
@@ -354,6 +413,7 @@ class Presenter:
             self._typed_since = ""
             self._jumped = True
         self._hide()
+        self.ui.put(("hide_mark", None))
         if self.assistant is not None:
             self.assistant.request_reset(None, None)
 
@@ -806,6 +866,9 @@ def main() -> None:
     # Switch back on: MORA_NOTCH_CORRECTION=1.
     if os.environ.get("MORA_NOTCH_CORRECTION") == "1":
         assistant.on_live_correction = live.correction
+    # Instead: a fine green line under the corrected word that fades in 1.5 s
+    # (decided 2026-10-19). Setting correction_mark = false switches it off.
+    assistant.on_correction_mark = presenter.mark_correction
     assistant.require_display_ack = True
     state["assistant"] = assistant
     presenter.assistant = assistant

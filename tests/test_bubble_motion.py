@@ -78,9 +78,33 @@ def test_card_stays_standing_while_typing_through_it():
     p.on_worker_event("typed", "l")             # two keys before the next suggestion
     p.on_worker_event("typed", "l")             # still fit "hello": no hide
     assert p.ui.empty()
-    p.on_worker_event("typed", "x")             # "hellx" does not: hide
-    assert p.ui.get_nowait() == ("hide", None)
-    assert p._shown_form == ""
+    p._stale = None
+    s = p._suggestion
+    p.on_worker_event("typed", "x")             # "hellx" does not: stale, but no blink -
+    assert p.ui.empty() and p._stale is s       # the caret update replaces or hides it
+    p.on_worker_event("suggest", SimpleNamespace(typed="hellx", form="hellxyz", replaces=False))
+    assert p._stale is None and p.ui.empty()    # a new suggestion is painted in place
+
+
+def test_the_card_keeps_its_place_while_the_word_grows():
+    from types import SimpleNamespace
+    from mora import main
+
+    p = main.Presenter.__new__(main.Presenter)
+    p._anchor = None
+    line = SimpleNamespace(y=200, height=20)
+    assert p._anchored(line, "", 100) == 100            # card after a space: at the caret
+    assert p._anchored(line, "h", 101) == 100           # estimates wobble by a pixel or two
+    assert p._anchored(line, "he", 98) == 100
+    assert p._anchored(line, "hel", 102) == 100
+    assert p._anchored(line, "w", 160) == 160           # another word: a new place
+    assert p._anchored(SimpleNamespace(y=230, height=20), "wo", 161) == 161   # another line
+
+
+def test_the_card_is_as_wide_on_every_key():
+    from mora.ui.overlay import render_bubble
+    widths = {render_bubble("received", k, 16, True)[0].size for k in range(1, 8)}
+    assert len(widths) == 1
 
 
 def test_a_new_suggestion_replaces_the_card_in_place():

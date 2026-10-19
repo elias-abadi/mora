@@ -202,6 +202,9 @@ def _render_bubble_base(word: str, typed_len: int, font_px: int,
     font, bold = _bubble_fonts(font_px)
     head, tail = word[:typed_len], word[typed_len:]
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
+    # The typed part in the same weight as the rest, only quieter: with a lighter
+    # weight the card got a pixel narrower on every key and its right edge shimmered.
+    font = bold
     w_head = probe.textlength(head, font=font) if head else 0.0
     w_tail = probe.textlength(tail, font=bold) if tail else 0.0
     ascent, descent = font.getmetrics()
@@ -279,6 +282,24 @@ def render_bubble(word: str, typed_len: int, font_px: int, background_dark: Opti
     return faded, text_x + marker_space
 
 
+MARK_RGB = (48, 209, 88)        # the island's green (appearance.DARK)
+MARK_HOLD_MS = 350
+MARK_FADE_MS = 1150
+
+
+@lru_cache(maxsize=64)
+def render_mark(width: int, line_height: int) -> Image.Image:
+    """The correction mark: a rounded line, 2 px (3 px on large text), soft ends."""
+    thick = 2 if line_height < 28 else 3
+    w = max(4, int(width))
+    big = Image.new("L", (w * 4, thick * 4), 0)
+    ImageDraw.Draw(big).rounded_rectangle((0, 0, w * 4 - 1, thick * 4 - 1), radius=thick * 2, fill=235)
+    mask = big.resize((w, thick), Image.LANCZOS)
+    r, g, b = MARK_RGB
+    return Image.merge("RGBA", (Image.new("L", mask.size, r), Image.new("L", mask.size, g),
+                                Image.new("L", mask.size, b), mask))
+
+
 def premultiplied_bgra(img: Image.Image) -> bytes:
     """Bytes for a 32-bit DIB section: BGRA, colour premultiplied with alpha, top-down."""
     r, g, b, a = img.split()
@@ -326,6 +347,11 @@ class GhostOverlay:
             CLASS_NAME, "mora", WS_POPUP, 0, 0, 1, 1, None, None, hinst, None)
         if not self.hwnd:
             raise OSError(f"CreateWindowEx: {ctypes.get_last_error()}")
+        # The correction mark: a fine line under a corrected word that fades out.
+        self.mark_hwnd = user32.CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+            CLASS_NAME, "mora mark", WS_POPUP, 0, 0, 1, 1, None, None, hinst, None)
+        self._mark: Optional[tuple] = None          # (image, x, y, start)
         self._visible = False
         self._shown_at = 0.0
         self._last_args: Optional[tuple] = None
@@ -383,6 +409,14 @@ class GhostOverlay:
             img = render_ghost(text, family, font_px, background_dark, GHOST_ALPHA * fade, underline_px)
             w, h = img.size
             top = y + (line_height - h) // 2
+        if not self._visible:
+            user32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)
+            self._visible = True
+        self._blit(self.hwnd, img, int(x - underline_px), int(top))
+
+    def _blit(self, hwnd, img: Image.Image, x: int, y: int, alpha: int = 255) -> None:
+        """Put a premultiplied RGBA image on a layered window at (x, y)."""
+        w, h = img.size
         data = premultiplied_bgra(img)
         screen = user32.GetDC(None)
         mem = gdi32.CreateCompatibleDC(screen)
@@ -399,16 +433,13 @@ class GhostOverlay:
                 return
             ctypes.memmove(bits, data, len(data))
             old = gdi32.SelectObject(mem, hbm)
-            blend = BLENDFUNCTION(AC_SRC_OVER, 0, 255, AC_SRC_ALPHA)
-            dst = wintypes.POINT(int(x - underline_px), int(top))
+            blend = BLENDFUNCTION(AC_SRC_OVER, 0, max(0, min(255, int(alpha))), AC_SRC_ALPHA)
+            dst = wintypes.POINT(int(x), int(y))
             size = wintypes.SIZE(w, h)
             src = wintypes.POINT(0, 0)
-            if not self._visible:
-                user32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)
-                self._visible = True
-            user32.SetWindowPos(self.hwnd, ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0,
+            user32.SetWindowPos(hwnd, ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0,
                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)
-            if not user32.UpdateLayeredWindow(self.hwnd, None, ctypes.byref(dst), ctypes.byref(size), mem,
+            if not user32.UpdateLayeredWindow(hwnd, None, ctypes.byref(dst), ctypes.byref(size), mem,
                                               ctypes.byref(src), 0, ctypes.byref(blend), ULW_ALPHA):
                 log.debug("UpdateLayeredWindow: %d", ctypes.get_last_error())
             gdi32.SelectObject(mem, old)
@@ -443,6 +474,31 @@ class GhostOverlay:
         if self._motion is None:
             self._paint(args, 1.0)
 
+    def show_mark(self, x: int, y: int, width: int, line_height: int) -> None:
+        """A fine green line under a corrected word; it holds briefly, then fades."""
+        if not self.mark_hwnd or width < 4:
+            return
+        self._mark = (render_mark(width, line_height), int(x), int(y), time.perf_counter())
+        img, mx, my, _ = self._mark
+        user32.ShowWindow(self.mark_hwnd, SW_SHOWNOACTIVATE)
+        self._blit(self.mark_hwnd, img, mx, my, 255)
+
+    def hide_mark(self) -> None:
+        if self._mark is not None and self.mark_hwnd:
+            user32.ShowWindow(self.mark_hwnd, SW_HIDE)
+        self._mark = None
+
+    def _tick_mark(self) -> None:
+        if self._mark is None:
+            return
+        img, x, y, start = self._mark
+        ms = (time.perf_counter() - start) * 1000.0
+        if ms >= MARK_HOLD_MS + MARK_FADE_MS:
+            self.hide_mark()
+        elif ms > MARK_HOLD_MS:
+            # a 2 px image, only its alpha changes per frame
+            self._blit(self.mark_hwnd, img, x, y, 255 * (1.0 - _ease_out((ms - MARK_HOLD_MS) / MARK_FADE_MS)))
+
     def accept(self) -> None:
         """Tab took the suggestion: the card settles down into the text and dissolves."""
         if self._visible and self._last_args is not None and self._last_args[0] == "bubble":
@@ -462,6 +518,7 @@ class GhostOverlay:
 
     def tick(self) -> None:
         """Continue fading in, and the card's motions."""
+        self._tick_mark()
         if self._motion is not None and self._visible and self._last_args is not None:
             kind, start = self._motion
             ms = (time.perf_counter() - start) * 1000.0
@@ -512,6 +569,9 @@ class GhostOverlay:
                     if cmd == "accept":
                         self.accept()       # a motion, not a state: never dropped by a later command
                         continue
+                    if cmd in ("mark", "hide_mark"):
+                        (self.show_mark(*payload) if cmd == "mark" else self.hide_mark())
+                        continue
                     pending = (cmd, payload)
             except queue.Empty:
                 pass
@@ -531,6 +591,10 @@ class GhostOverlay:
                         self.show(*payload)
                     elif cmd == "bubble":
                         self.show_bubble(*payload)
+                    elif cmd == "mark":
+                        self.show_mark(*payload)
+                    elif cmd == "hide_mark":
+                        self.hide_mark()
                     elif cmd == "hide":
                         self.hide()
                         self._painted_offer = None
@@ -542,6 +606,9 @@ class GhostOverlay:
                 self.on_tick()
 
     def destroy(self) -> None:
+        if getattr(self, "mark_hwnd", None):
+            user32.DestroyWindow(self.mark_hwnd)
+            self.mark_hwnd = None
         if self.hwnd:
             user32.DestroyWindow(self.hwnd)
             self.hwnd = None

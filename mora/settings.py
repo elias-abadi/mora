@@ -50,6 +50,11 @@ DEFAULTS: dict[str, Any] = {
     # Accepting with Tab adds the space: typing goes on without a second key.
     "tab_space": True,
     "overlay": True,
+    # A fine green line under a word mora just corrected, fading out in 1.5 s.
+    "correction_mark": True,
+    # Learn the user's own recurring phrases (encrypted, on this PC only; a sequence
+    # seen once is kept only as a keyed hash). Word sequences need consent: off.
+    "learn_phrases": False,
     # "bubble": rounded card above the word showing the whole word (needs no
     # calibration to the target application's font); "inline": ghost text after
     # the caret in the target application's font.
@@ -83,6 +88,7 @@ DEFAULTS: dict[str, Any] = {
 _BOOLEAN_KEYS = {
     "auto_language", "enabled", "autofill", "autocorrect", "commas",
     "tab_space", "overlay", "backspace_undo", "quiet_fullscreen", "local_ai", "sentence_check",
+    "correction_mark", "learn_phrases",
 }
 # Values written by earlier builds, mapped on load.
 _LEGACY_VALUES = {

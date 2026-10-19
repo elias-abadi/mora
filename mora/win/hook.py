@@ -1732,6 +1732,8 @@ class TypingAssistant:
             self._notify(sug)
 
     on_live_correction: Optional[Callable[[str, str, int], None]] = None
+    # (new word, text after it on screen): the fine line under a corrected word
+    on_correction_mark: Optional[Callable[[str, str], None]] = None
 
     # The sentence check is applied in a typing pause only: it retypes everything
     # after the first changed character, which would fight with keys still coming.
@@ -1847,8 +1849,9 @@ class TypingAssistant:
         """Reports a replaced word, not casing, comma or space."""
         report_ = self.on_correction
         live = self.on_live_correction
+        mark = self.on_correction_mark
         last_ = getattr(self.engine, "_last_edit", None)
-        if (report_ is None and live is None) or last_ is None or last_ is last_before:
+        if (report_ is None and live is None and mark is None) or last_ is None or last_ is last_before:
             return
         try:
             alt, new_value = last_[3].strip(), last_[4].strip()
@@ -1858,6 +1861,11 @@ class TypingAssistant:
                     report_(alt, new_value)
                 if live is not None:
                     live(alt, new_value, getattr(self, "_processing_epoch", -1))
+                if mark is not None:
+                    screen = self.engine.ai_screen()
+                    at = screen.rfind(new_value)
+                    if at >= 0 and "\n" not in screen[at:]:
+                        mark(new_value, screen[at + len(new_value):])
         except Exception:
             log.exception("correction could not be reported")
 
