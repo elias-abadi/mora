@@ -234,6 +234,8 @@ class Presenter:
     # suggestion is, and a new suggestion replaces it in place. MORA_SUGGEST_DELAY_MS.
     HESITATE = float(os.environ.get("MORA_SUGGEST_DELAY_MS", "0")) / 1000.0
 
+    FIELD_CONTEXT_CHARS = 0 if os.environ.get("MORA_FIELD_CONTEXT") == "0" else 1500
+
     def _hide(self) -> None:
         self._shown_form = ""
         self.ui.put(("hide", None))
@@ -582,7 +584,11 @@ class Presenter:
             certain = self.engine.is_sentence_end(stripped)
         else:
             certain = stripped[-1] in ".!?\n"
-        return certain, clean, re.split(r"[.!?\n]", before)[-1]
+        fragment = re.split(r"[.!?\n]", before)[-1]
+        # Everything before the current sentence goes to the model as context (RAM
+        # only): clicking into a half-written mail, it knows what the mail is about.
+        earlier = before[:len(before) - len(fragment)][-self.FIELD_CONTEXT_CHARS:] if self.FIELD_CONTEXT_CHARS else ""
+        return certain, clean, fragment, earlier
 
     @staticmethod
     def _caret_really_at_start(ctx) -> bool:

@@ -1376,7 +1376,7 @@ class TypingAssistant:
         # Mouse, focus change, arrow keys: the caret belongs to the user again. What
         # was inserted before must not be repaired any more.
         self.last_was_insertion = False
-        context = ""
+        context = earlier = ""
         epoch = self._input_epoch
         if self.input_allowed() and (certain is None or clean is None) and self.start_info is not None:
             info = None
@@ -1389,9 +1389,12 @@ class TypingAssistant:
                 clean = info[1] if clean is None else clean
                 if len(info) > 2 and clean and epoch == self._input_epoch:
                     context = info[2]
+                    earlier = info[3] if len(info) > 3 else ""
         with self._lock:
             self.engine.reset(start_certain=bool(certain), clean_start=bool(clean))
             self.engine.decoder.context_prefix = context
+            if earlier and hasattr(self.engine, "_ai_prev"):
+                self.engine._ai_prev = earlier      # model context only; never edited
         self._notify(None)
         self._emit("reset")
 
@@ -1644,7 +1647,9 @@ class TypingAssistant:
                         self.inject(block)
                         self._emit("accepted")
                         self._emit("jump")
-                        self._notify(None)
+                        # the rest of a phrase stays on the card for the next Tab
+                        rest = next((a[1] for a in actions if a[0] == "suggest"), None)
+                        self._notify(rest)
                         return
                 self._reinject(ev)
                 self._reset(False)

@@ -53,3 +53,25 @@ def test_engine_offers_and_tab_writes_the_repaired_word():
     assert sug is not None and sug.form == "receive" and sug.replaces
     screen.apply(eng.accept())
     assert screen.text == "Did you receive "
+
+
+def test_tab_takes_a_phrase_word_by_word():
+    from mora.engine.decoder import Suggestion
+    values = dict(DEFAULTS, language="en", tab_space=True)
+    eng = Engine(BASE_DIR, language="en", get_setting=values.get, load_personal=False)
+    eng.reset(start_certain=True, clean_start=True)
+    screen = Screen(eng)
+    screen.type("I look forw")
+    eng.decoder.current = Suggestion("forward to hearing", "forw", "ard to hearing", False, 0.8)
+    actions = eng.accept()
+    screen.apply(actions)
+    assert screen.text == "I look forward "
+    rest = [a[1] for a in actions if a[0] == "suggest"][0]
+    assert rest is not None and rest.form == "to hearing" and rest.typed == ""
+    screen.apply(eng.accept())
+    assert screen.text == "I look forward to "
+    rest = eng.decoder.current
+    assert rest is not None and rest.form == "hearing"
+    screen.apply(eng.accept())
+    assert screen.text == "I look forward to hearing "
+    assert eng.decoder.current is None

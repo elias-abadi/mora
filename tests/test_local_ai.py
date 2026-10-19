@@ -150,9 +150,10 @@ class TestEngineWithLocalAI(unittest.TestCase):
         self.assertEqual(sug.form, "desk")
 
     def test_next_word_card_needs_confidence(self):
+        self.ai.dist = [(" desk", math.log(0.45)), (" table", math.log(0.3))]
         self.screen.type("I left it on my ")
         card = self.eng.decoder.current
-        self.assertFalse(card is not None and card.form == "desk")   # 0.5 < card bound 0.6
+        self.assertFalse(card is not None and card.form == "desk")   # 0.45 < card bound 0.5
         self.ai.dist = [(" desk", math.log(0.8))]
         self.eng.reset(start_certain=True, clean_start=True)
         self.screen = Screen(self.eng)

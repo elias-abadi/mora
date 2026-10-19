@@ -44,7 +44,7 @@ OOV = 14.0
 N_EXACT = 3
 # Whole phrases: words are appended while their joint probability stays above
 # this, at most PHRASE_WORDS of them.
-PHRASE_MIN = 0.40
+PHRASE_MIN = 0.40 if os.environ.get("MORA_TAB_WORDS") == "0" else 0.20   # Tab takes a phrase word by word: a shorter sure start is enough (eval/predict_sim.py)
 PHRASE_WORDS = 4
 # Parallel server slots: the exact scores of one correction are decoded as one batch.
 SLOTS = 4

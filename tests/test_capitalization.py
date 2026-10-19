@@ -55,19 +55,19 @@ class TestSentenceStartOracle(unittest.TestCase):
     'An empty response proves a sentence start only when the application confirms the caret is actually at the beginning.'
 
     def test_empty_field_is_sentence_start(self):
-        certain, clean, _ = _start_info(_Ctx("", after="", sentence=""))
+        certain, clean, *_ = _start_info(_Ctx("", after="", sentence=""))
         self.assertTrue(certain)
         self.assertTrue(clean)
 
     def test_caret_at_start_of_full_field(self):
-        certain, _, _ = _start_info(
+        certain, *_ = _start_info(
             _Ctx("", after="wie geht es dir", sentence="wie geht es dir"))
         self.assertTrue(certain)
 
     def test_empty_range_mid_sentence_does_not_count(self):
         # Reported case: the line contains half a sentence although the text provider returns an
         # empty prefix.
-        certain, _, _ = _start_info(
+        certain, *_ = _start_info(
             _Ctx("", after="", sentence="Schau dir an "))
         self.assertFalse(certain)
 
@@ -83,20 +83,20 @@ class TestSentenceStartOracle(unittest.TestCase):
         self.assertTrue(_start_info(indented)[0])
 
     def test_period_before_is_sentence_start(self):
-        certain, _, _ = _start_info(_Ctx("Er kam. ", sentence="Er kam. "))
+        certain, *_ = _start_info(_Ctx("Er kam. ", sentence="Er kam. "))
         self.assertTrue(certain)
 
     def test_word_before_is_not(self):
-        certain, _, _ = _start_info(_Ctx("Schau dir an ", sentence="Schau dir an "))
+        certain, *_ = _start_info(_Ctx("Schau dir an ", sentence="Schau dir an "))
         self.assertFalse(certain)
 
     def test_abbreviation_before_is_not_sentence_start(self):
         engine = _engine()
         for text in ("Birnen usw. ", "Birnen etc. ", "das ist z.B. ", "wir treffen H. "):
             with self.subTest(text=text):
-                certain, _, _ = _start_info(_Ctx(text, sentence=text), engine)
+                certain, *_ = _start_info(_Ctx(text, sentence=text), engine)
                 self.assertFalse(certain, text)
-        certain, _, _ = _start_info(_Ctx("Wir gehen ins Kino. ",
+        certain, *_ = _start_info(_Ctx("Wir gehen ins Kino. ",
                                          sentence="Wir gehen ins Kino. "), engine)
         self.assertTrue(certain)
 
@@ -271,3 +271,8 @@ class TestInitials(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_earlier_text_in_the_field_goes_to_the_model_as_context():
+    info = _start_info(_Ctx("Hi Sam, thanks for the slides. I will ", sentence="I will "))
+    assert info[2] == " I will " and info[3] == "Hi Sam, thanks for the slides."

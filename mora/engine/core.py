@@ -1424,7 +1424,13 @@ class Engine:
     # probability mass (playground default; research/curve.py: 0.5 -> ~75 % right
     # after one letter). Card without prefix: the same bound as mora's own card.
     AI_COMPLETE_MIN = 0.5
-    AI_CARD_MIN = CARD_WITHOUT_PREFIX
+    # Next-word card from the model: 0.5 instead of 0.6 saves 0.4 points more on clean
+    # text for one more wrong card per 100 words (eval/predict_sim.py, with word-by-word Tab).
+    AI_CARD_MIN = 0.5
+    # Tab takes a phrase word by word (MORA_TAB_WORDS=0: the whole card at once).
+    TAB_WORD_BY_WORD = os.environ.get("MORA_TAB_WORDS", "1") != "0"
+    # Typo-tolerant autofill (mora/ai/suggest.py); MORA_TYPO_TOLERANT=0 = exact prefix only.
+    AI_TYPO_TOLERANT = os.environ.get("MORA_TYPO_TOLERANT", "1") != "0"
     _AI_WORD = re.compile(r"([A-Za-z]+)$")
     _AI_NOT_BEFORE = "@/\\._-:'\u2019#$%&"
 
@@ -2596,6 +2602,15 @@ class Engine:
             dec.current = None
             return []
         add_space = bool(self._get("tab_space"))
+        # A card with a phrase behind its word: Tab takes one word, the card then
+        # shows the rest at once. Measured (eval/predict_sim.py): more keys saved than
+        # one Tab for all, fewer wrong cards, and a right word is never lost to a
+        # wrong phrase behind it.
+        rest = ""
+        cut = sug.form.find(" ", len(sug.typed))
+        if self.TAB_WORD_BY_WORD and add_space and cut > 0 and sug.form[cut + 1:].strip():
+            rest = sug.form[cut + 1:]
+            sug = Suggestion(sug.form[:cut], sug.typed, sug.form[len(sug.typed):cut], sug.replaces, sug.p)
         typed = sug.typed
         o_start = len(dec.O) - len(typed)
         text = sug.form + (" " if add_space else "")
@@ -2630,6 +2645,9 @@ class Engine:
         self._score_offer(sug.form)
         self._last_edit = None
         self._last_key_was_edit = False
+        if rest:
+            dec.current = Suggestion(rest, "", rest, False, sug.p)
+            return [("edit", back, insert), ("suggest", dec.current)]
         return [("edit", back, insert), ("suggest", None)]
 
     # ------------------------------------------------------------ Learning
