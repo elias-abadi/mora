@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mora Haptik-Labor</title>
+<style>
+:root{
+  --bg:#f5f5f3;--panel:#ffffff;--fg:#1c1c1e;--mut:#6e6e73;--line:#e2e2df;--ghost:#a1a1a6;
+  --cap:#1c1c1e;--cap-fg:#f2f2f7;--cap-mut:#8e8e93;--cap-key:#3a3a3c;--acc:#30d158;--acc-soft:rgba(48,209,88,.28);
+  --warn:#ff9f0a;--shadow:0 6px 18px rgba(0,0,0,.18),0 1px 3px rgba(0,0,0,.12)
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b0b0c;--panel:#161618;--fg:#ececee;--mut:#8d8d93;--line:#2a2a2d;--ghost:#6c6c72;
+  --cap:#1c1c1e;--cap-key:#3a3a3c;--shadow:0 6px 18px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.09)}}
+:root[data-theme="dark"]{--bg:#0b0b0c;--panel:#161618;--fg:#ececee;--mut:#8d8d93;--line:#2a2a2d;--ghost:#6c6c72;
+  --shadow:0 6px 18px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.09)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:28px 16px 40px}
+h1{font:600 21px/1.2 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0 0 20px;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:0 0 12px}
+.row .lbl{color:var(--mut);font-size:13px;min-width:92px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{font:inherit;font-size:13.5px;border:0;background:transparent;color:var(--mut);padding:5px 12px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.seg button kbd{font:11px "Segoe UI",system-ui;opacity:.6;margin-left:6px}
+.desc{color:var(--mut);font-size:13px;margin:-2px 0 16px;min-height:20px}
+.box{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.ed,.mirror{font:18px/1.65 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;padding:48px 22px 22px;margin:0;width:100%;
+  min-height:300px;white-space:pre-wrap;overflow-wrap:break-word;letter-spacing:normal;border:0}
+.ed{position:relative;display:block;background:transparent;color:var(--fg);outline:0;resize:vertical;z-index:1;caret-color:var(--fg)}
+.mirror{position:absolute;inset:0;color:transparent;pointer-events:none;overflow:hidden;z-index:0}
+.mirror .ghost{color:var(--ghost)}
+.mirror .fixmark{border-radius:3px;box-shadow:inset 0 -2px 0 var(--acc);transition:box-shadow 1.6s ease-out}
+.mirror .fixmark.gone{box-shadow:inset 0 -2px 0 transparent}
+.layer{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:visible}
+/* A: capsule above the word */
+.capsule{position:absolute;display:flex;align-items:center;gap:9px;height:30px;padding:0 6px 0 13px;border-radius:15px;background:var(--cap);
+  box-shadow:var(--shadow);font:600 15px/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;white-space:nowrap;
+  opacity:0;will-change:opacity,transform}
+.capsule .h{color:var(--cap-mut)} .capsule .t{color:var(--cap-fg)}
+.capsule .fx{color:var(--acc);margin-right:-3px;font-size:12px}
+.key{font:500 11px/1 "Segoe UI",system-ui;color:var(--cap-mut);background:var(--cap-key);border-radius:9px;padding:4px 7px}
+/* C: pill under the caret */
+.pill{position:absolute;height:20px;padding:0 7px;border-radius:6px;border:1px solid var(--line);background:var(--panel);
+  color:var(--mut);font:500 12.5px/18px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;white-space:nowrap;opacity:0}
+.pill b{color:var(--fg);font-weight:600}
+/* D + feedback: the island at the top edge */
+.island{position:absolute;left:50%;top:-1px;transform:translate(-50%,-105%);height:30px;min-width:120px;padding:0 14px;border-radius:0 0 15px 15px;
+  background:#000;color:#f2f2f7;display:flex;align-items:center;justify-content:center;gap:10px;
+  font:600 13.5px/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;white-space:nowrap;transition:transform .22s cubic-bezier(.2,.8,.2,1);z-index:3}
+.island.on{transform:translate(-50%,0)}
+.island .m{color:#8e8e93;font-weight:500}
+.island .ok{color:var(--acc)}
+.bar{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 2px 0;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.bar b{color:var(--fg);font-weight:600}
+.log{margin-top:16px;border-top:1px solid var(--line);padding-top:10px;font-size:13.5px;max-height:180px;overflow:auto}
+.log div{padding:2px 0;color:var(--mut)} .log .c{color:var(--fg)} .log .c i{color:var(--acc);font-style:normal}
+.help{color:var(--mut);font-size:13px;margin-top:16px}
+kbd.k{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:12px;background:var(--panel)}
+.err{color:var(--warn)}
+@media (max-width:600px){.row .lbl{min-width:0;width:100%}.ed,.mirror{font-size:16px;padding:48px 14px 18px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>mora · Haptik-Labor</h1>
+  <p class="sub">Gleiches lokales Modell, verschiedene Arten es zu zeigen. Englisch tippen, umschalten, vergleichen. Nichts verlässt den Rechner.</p>
+
+  <div class="row"><span class="lbl">Darstellung</span>
+    <div class="seg" id="look">
+      <button data-v="capsule" aria-pressed="true">A Kapsel<kbd>Alt 1</kbd></button>
+      <button data-v="ghost">B Geist im Text<kbd>Alt 2</kbd></button>
+      <button data-v="pill">C Leise Pille<kbd>Alt 3</kbd></button>
+      <button data-v="island">D Insel oben<kbd>Alt 4</kbd></button>
+    </div></div>
+  <p class="desc" id="lookDesc"></p>
+
+  <div class="row"><span class="lbl">Logik</span>
+    <div class="seg" id="logic">
+      <button data-v="now">Heute</button>
+      <button data-v="new" aria-pressed="true">Neu: tippfehlertolerant + Nutzen + Rückblick</button>
+    </div></div>
+  <div class="row"><span class="lbl">Korrektur zeigen</span>
+    <div class="seg" id="fb">
+      <button data-v="island">Insel</button>
+      <button data-v="mark" aria-pressed="true">Feine Linie unter dem Wort</button>
+      <button data-v="none">Gar nicht</button>
+    </div></div>
+
+  <div class="box" id="box">
+    <div class="island" id="island"></div>
+    <div class="mirror" id="mirror"></div>
+    <textarea class="ed" id="ed" spellcheck="false" autofocus placeholder="Type English here … e.g. Thanks for your quick reply, I will send the documents tomorrow"></textarea>
+    <div class="layer" id="layer"><div class="capsule" id="capsule"></div><div class="pill" id="pill"></div></div>
+  </div>
+
+  <div class="bar" id="bar">
+    <span>Anschläge gespart <b id="sSaved">–</b></span>
+    <span>Tab <b id="sTab">0</b></span>
+    <span>Korrekturen <b id="sFix">0</b></span>
+    <span>Rückblick <b id="sBack">0</b></span>
+    <span>Kartenwechsel je Wort <b id="sChurn">–</b></span>
+    <span>Modell <b id="sMs">–</b></span>
+  </div>
+  <div class="log" id="log"></div>
+  <p class="help"><kbd class="k">Tab</kbd> übernimmt · <kbd class="k">Strg</kbd>+<kbd class="k">Z</kbd> direkt nach einer Korrektur nimmt sie zurück · <kbd class="k">Alt</kbd>+<kbd class="k">1–4</kbd> wechselt die Darstellung · <kbd class="k">Alt</kbd>+<kbd class="k">0</kbd> leert das Feld</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const ed = $('ed'), mirror = $('mirror'), box = $('box'), capsule = $('capsule'), pill = $('pill'), island = $('island');
+const WORD = /[A-Za-z']+$/;
+const DESC = {
+  capsule: 'Die heutige Karte, ruhig gemacht: ein fester Platz je Wort über dem Wortanfang, gleiche Breite bei jeder Taste, ein neuer Vorschlag ersetzt sie an Ort und Stelle – kein Aus-und-An.',
+  ghost: 'Der Rest des Wortes erscheint grau direkt im Text, wie bei Gmail. Am ruhigsten für das Auge – unter Windows aber nur dort möglich, wo mora die Schrift des Feldes kennt.',
+  pill: 'Nur die fehlenden Buchstaben, klein unter dem Cursor, ohne Schatten. Fast unsichtbar, bis man es braucht.',
+  island: 'Gar nichts am Text. Der Vorschlag steht oben in der Insel; der Blick bleibt beim Schreiben unten.'
+};
+const S = {look: 'capsule', logic: 'new', fb: 'mark'};
+const cache = new Map(), inflight = new Map();
+let shown = null, card = null, lastFix = null, seq = 0;
+let anchor = null, hiddenAt = 0, lastKey = 0;
+let keys = 0, produced = 0, tabs = 0, fixes = 0, backs = 0, changes = 0, words = 0;
+let islandTimer = 0, islandKind = '', prevWord = null;
+
+function seg(id, key, after) {
+  const el = $(id);
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(id, key, b.dataset.v); after && after(); ed.focus(); };
+}
+function set(id, key, v) {
+  S[key] = v;
+  [...$(id).querySelectorAll('button')].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  if (key === 'look') $('lookDesc').textContent = DESC[v];
+  if (key === 'logic') cache.clear();
+  hideAll(true); render();
+}
+seg('look', 'look'); seg('logic', 'logic'); seg('fb', 'fb');
+$('lookDesc').textContent = DESC.capsule;
+
+async function post(path, body) {
+  const t = performance.now();
+  const r = await (await fetch(path, {method: 'POST', body: JSON.stringify(body)})).json();
+  $('sMs').textContent = Math.round(performance.now() - t) + ' ms';
+  if (r.error) note(`<span class="err">${r.error}</span>`);
+  return r;
+}
+
+function split() {
+  const pos = ed.selectionStart, upto = ed.value.slice(0, pos);
+  const m = upto.match(WORD), prefix = m ? m[0] : '';
+  const start = pos - prefix.length;
+  const ctx = upto.slice(0, start).replace(/\s+$/, '');
+  const after = ed.value.slice(pos, pos + 1);
+  return {pos, upto, prefix, start, ctx, clean: !after || /\s/.test(after), wordStart: !prefix && /\s$/.test(upto)};
+}
+
+function want(ctx, prefix) {
+  const key = S.logic + '|' + ctx + '|' + prefix;
+  if (cache.has(key)) return cache.get(key);
+  if (!inflight.has(key)) {
+    inflight.set(key, post('/suggest', {ctx, typed: prefix, logic: S.logic}).then(r => {
+      cache.set(key, r); inflight.delete(key); render();
+    }));
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------- geometry
+function measure(start, pos) {
+  const v = ed.value;
+  mirror.textContent = '';
+  const a = document.createElement('span'), b = document.createElement('span');
+  mirror.append(document.createTextNode(v.slice(0, start)), a, document.createTextNode(v.slice(start, pos)), b,
+                document.createTextNode(v.slice(pos) || ' '));
+  const top = -ed.scrollTop;
+  return {wx: a.offsetLeft, wy: a.offsetTop + top, cx: b.offsetLeft, cy: b.offsetTop + top, lh: 18 * 1.65};
+}
+
+// ---------------------------------------------------------------- drawing
+function hideAll(now) {
+  if (shown && !now) hiddenAt = performance.now();
+  if (shown) hiddenAt = performance.now();
+  shown = null; card = null;
+  capsule.style.transition = 'none'; capsule.style.opacity = 0;
+  pill.style.opacity = 0;
+  if (islandKind === 'offer') islandOff();
+  drawMirror(null);
+}
+
+function drawMirror(ghost) {
+  const {pos} = split(), v = ed.value;
+  mirror.textContent = '';
+  const marks = (lastFix && lastFix.value === v && S.fb === 'mark') ? lastFix : null;
+  const parts = [];
+  let i = 0;
+  if (marks) { parts.push([v.slice(0, marks.start)], [v.slice(marks.start, marks.start + marks.to.length), 'fixmark' + (marks.fading ? ' gone' : '')]); i = marks.start + marks.to.length; }
+  if (ghost && pos >= i) { parts.push([v.slice(i, pos)], [ghost, 'ghost'], [v.slice(pos)]); }
+  else parts.push([v.slice(i)]);
+  for (const [t, cls] of parts) {
+    if (!cls) { mirror.append(document.createTextNode(t)); continue; }
+    const s = document.createElement('span'); s.className = cls; s.textContent = t; mirror.append(s);
+  }
+  mirror.scrollTop = ed.scrollTop;
+}
+
+function show(word, prefix, fixesTypo, start, pos) {
+  const g = measure(start, pos);
+  const same = shown && shown.word === word;
+  if (!shown || shown.word !== word) changes++;
+  const calm = !shown && performance.now() - hiddenAt > 1500;
+  // one place per word: the word start does not move while the word grows
+  if (!anchor || anchor.start !== start) anchor = {start, x: g.wx, y: g.wy};
+  shown = {word, prefix, fixesTypo};
+  const head = fixesTypo ? '' : word.slice(0, prefix.length), tail = fixesTypo ? word : word.slice(prefix.length);
+  if (S.look === 'capsule') {
+    if (!same || capsule.dataset.p !== prefix) {
+      capsule.dataset.p = prefix;
+      capsule.innerHTML = (fixesTypo ? '<span class="fx">✓</span>' : '') +
+        `<span class="h">${esc(head)}</span><span class="t" style="margin-left:-9px">${esc(tail)}</span><span class="key">tab</span>`;
+    }
+    const x = anchor.x - 13 - (fixesTypo ? 16 : 0), y = anchor.y - 30 - 6;
+    capsule.style.left = x + 'px'; capsule.style.top = y + 'px';
+    capsule.style.transform = 'translateY(0)';
+    capsule.style.transition = calm ? 'opacity 90ms ease-out' : 'none';
+    capsule.style.opacity = 1;
+    drawMirror(null);
+  } else if (S.look === 'ghost') {
+    drawMirror(fixesTypo ? '  → ' + word : tail);
+  } else if (S.look === 'pill') {
+    pill.innerHTML = fixesTypo ? `→ <b>${esc(word)}</b>` : `<b>${esc(tail)}</b>`;
+    pill.style.left = (g.cx - 2) + 'px'; pill.style.top = (g.cy + 25) + 'px';
+    pill.style.transition = calm ? 'opacity 120ms ease-out' : 'none';
+    pill.style.opacity = 1; drawMirror(null);
+  } else {
+    islandShow('offer', (fixesTypo ? '<span class="ok">✓</span>' : '') + `<span><span class="m">${esc(head)}</span>${esc(tail)}</span><span class="key">tab</span>`);
+    drawMirror(null);
+  }
+}
+
+function render() {
+  const s = split();
+  if (!s.clean || (!s.prefix && !s.wordStart) || !s.ctx) { if (shown) hideAll(); else drawMirror(null); return; }
+  const r = want(s.ctx, s.prefix);
+  if (r === undefined) {
+    // answer pending: keep a card that still fits instead of blinking it away
+    if (shown && !shown.fixesTypo && shown.word.toLowerCase().startsWith(s.prefix.toLowerCase()) && shown.word.length > s.prefix.length) {
+      show(shown.word, s.prefix, false, s.start, s.pos);
+    } else if (shown && S.logic === 'now') hideAll();
+    return;
+  }
+  if (!r.word) { if (shown) hideAll(); else drawMirror(null); return; }
+  let word = r.word;
+  if (s.prefix && !r.fixes) word = s.prefix + word.slice(s.prefix.length);
+  else if (s.prefix && /^[A-Z]/.test(s.prefix)) word = word[0].toUpperCase() + word.slice(1);
+  card = {word, prefix: s.prefix, start: s.start};
+  show(word, s.prefix, r.fixes, s.start, s.pos);
+}
+
+function esc(t) { return t.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c])); }
+
+// ---------------------------------------------------------------- island
+function islandShow(kind, html) {
+  clearTimeout(islandTimer);
+  if (island.dataset.h !== html) { island.innerHTML = html; island.dataset.h = html; }
+  island.classList.add('on'); islandKind = kind;
+}
+function islandOff() { island.classList.remove('on'); islandKind = ''; island.dataset.h = ''; }
+
+// ---------------------------------------------------------------- actions
+function accept() {
+  if (!card) return false;
+  const s = split();
+  if (s.start !== card.start) return false;
+  const add = card.word + ' ';
+  ed.setRangeText(add, s.start, s.pos, 'end');
+  produced += add.length - s.prefix.length; keys++; tabs++;
+  if (S.look === 'capsule' && shown) {
+    capsule.style.transition = 'opacity 70ms ease-out, transform 70ms ease-out';
+    capsule.style.transform = 'translateY(3px)'; capsule.style.opacity = 0;
+  }
+  shown = null; card = null; anchor = null; hiddenAt = 0; words++;
+  wordDone(s.ctx, card ? card.word : add.trim(), add.trim(), true);
+  lastFix = null; stats(); setTimeout(render, 0);
+  return true;
+}
+
+async function wordEnded(sepLen) {
+  // the word before the separator just typed is finished
+  const pos = ed.selectionStart, before = ed.value.slice(0, pos - sepLen);
+  const m = before.match(WORD); if (!m) return;
+  const typed = m[0], start = before.length - typed.length;
+  const ctx = before.slice(0, start).replace(/\s+$/, '');
+  words++;
+  if (!ctx) { wordDone(ctx, typed, typed, false); return; }
+  const head = ed.value.slice(0, start + typed.length + sepLen);
+  const r = await post('/correct', {ctx, typed});
+  let final = typed;
+  if (r.best && r.best !== typed && ed.value.startsWith(head)) {
+    replaceWord(start, typed, r.best, 'Korrektur');
+    final = r.best; fixes++;
+  }
+  wordDone(ctx, typed, final, false, start);
+}
+
+function wordDone(ctx, typed, final, viaTab, start) {
+  // second look at the previous word, now that this one is there
+  const prev = prevWord;
+  prevWord = viaTab ? null : {ctx, typed, decided: final, start, value: ed.value};
+  if (S.logic !== 'new' || !prev || prev.start == null) return;
+  const v = ed.value;
+  if (v.slice(prev.start, prev.start + prev.decided.length) !== prev.decided) return;
+  post('/lookback', {ctx: prev.ctx, typed: prev.typed, decided: prev.decided, next: final}).then(r => {
+    if (!r.best || r.best.toLowerCase() === prev.decided.toLowerCase()) return;
+    if (ed.value.slice(prev.start, prev.start + prev.decided.length) !== prev.decided) return;
+    let best = r.best; if (/^[A-Z]/.test(prev.typed)) best = best[0].toUpperCase() + best.slice(1);
+    replaceWord(prev.start, prev.decided, best, 'Rückblick'); backs++; stats();
+  });
+}
+
+function replaceWord(start, from, to, why) {
+  const caret = ed.selectionStart, d = to.length - from.length;
+  ed.setRangeText(to, start, start + from.length, 'preserve');
+  ed.selectionStart = ed.selectionEnd = caret + (caret > start ? d : 0);
+  lastFix = {start, from, to, value: ed.value};
+  note(`<span class="c">${esc(from)} → <i>${esc(to)}</i></span> <span>· ${why}</span>`);
+  if (S.fb === 'island') {
+    // like the island today: only after a pause, never while typing
+    const at = performance.now();
+    setTimeout(() => {
+      if (lastKey > at || !lastFix || lastFix.value !== ed.value) return;
+      islandShow('fix', `<span><span class="m">${esc(from)}</span> → ${esc(to)}</span><span class="key">Strg Z</span>`);
+      islandTimer = setTimeout(() => { if (islandKind === 'fix') islandOff(); }, 3200);
+    }, 650);
+  } else if (S.fb === 'mark') {
+    const f = lastFix; drawMirror(null);
+    setTimeout(() => { if (lastFix === f) { f.fading = true; drawMirror(null); } }, 1400);
+  }
+  stats(); render();
+}
+
+function note(html) { const d = document.createElement('div'); d.innerHTML = html; $('log').prepend(d); }
+function stats() {
+  $('sSaved').textContent = produced ? Math.round(100 * (1 - keys / produced)) + ' %' : '–';
+  $('sTab').textContent = tabs; $('sFix').textContent = fixes; $('sBack').textContent = backs;
+  $('sChurn').textContent = words ? (changes / words).toFixed(2) : '–';
+}
+
+ed.addEventListener('keydown', e => {
+  lastKey = performance.now();
+  if (e.altKey && /^[0-4]$/.test(e.key)) {
+    e.preventDefault();
+    if (e.key === '0') { ed.value = ''; lastFix = null; prevWord = null; hideAll(true); keys = produced = tabs = fixes = backs = changes = words = 0; stats(); $('log').textContent = ''; return; }
+    set('look', 'look', ['capsule', 'ghost', 'pill', 'island'][+e.key - 1]); return;
+  }
+  if (e.key === 'Tab') { if (accept()) e.preventDefault(); else e.preventDefault(); return; }
+  if (e.key === 'z' && e.ctrlKey && lastFix && ed.value === lastFix.value) {
+    e.preventDefault();
+    const f = lastFix; lastFix = null;
+    replaceWord(f.start, f.to, f.from, 'zurückgenommen'); lastFix = null; drawMirror(null);
+    if (islandKind === 'fix') islandOff();
+    return;
+  }
+  if (islandKind === 'fix') islandOff();
+});
+ed.addEventListener('input', e => {
+  if (e.inputType === 'insertText' || e.inputType === 'insertLineBreak') { keys++; produced += (e.data || '\n').length; }
+  else if (e.inputType && e.inputType.startsWith('delete')) { keys++; produced = Math.max(0, produced - 1); }
+  if (lastFix && ed.value !== lastFix.value) lastFix = null;
+  const s = split();
+  if (shown && anchor && anchor.start !== s.start) { hideAll(); anchor = null; }
+  if ((e.inputType === 'insertText' && /[\s.,!?;:]/.test(e.data || '')) || e.inputType === 'insertLineBreak') wordEnded(1);
+  stats(); render();
+});
+ed.addEventListener('click', () => { anchor = null; hideAll(true); render(); });
+ed.addEventListener('keyup', e => { if (e.key.startsWith('Arrow')) { anchor = null; hideAll(true); render(); } });
+ed.addEventListener('scroll', () => { mirror.scrollTop = ed.scrollTop; if (shown) render(); });
+stats(); render();
+</script>
+</body>
+</html>
