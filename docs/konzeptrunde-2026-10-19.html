@@ -207,6 +207,37 @@ ul.plain{margin:0;padding-left:18px;display:grid;gap:6px;max-width:68ch}
   <p class="note">Die erste Fassung riet auch an Ein-Wort-Kontexten und zeigte auf Text ohne Wiederholung 8 falsche Karten mehr; mit der Regel „mindestens zwei Wörter Kontext“ ist es noch eine. Die Persona habe ich selbst geschrieben, um Wiederholungen in plausiblem Maß zu haben. Wie viel es bei dir bringt, hängt davon ab, wie oft du Ähnliches schreibst: Chats und Mails profitieren am meisten.</p>
 </section>
 
+<section>
+  <h2>Runde 4: warum es sich schlecht anfühlte, und was jetzt anders ist</h2>
+  <p>Dein Live-Test war berechtigt schlecht. Das Log zeigte zwei Ursachen, die alle Messungen davor nicht abgedeckt hatten:</p>
+  <ul class="plain">
+    <li><b>Dein Profil steht auf Deutsch, und die lokale KI lief nur für Englisch.</b> Auf Deutsch hattest du die alte Logik ohne Modell, daher fast keine Vorschläge. Alles aus den Runden 1–3 (tippfehlertolerant, Phrasen, Wendungen) war für dich unsichtbar.</li>
+    <li><b>In Apps wie Claude findet mora den Cursor nicht.</b> Dort gab es weder Karte noch Linie.</li>
+  </ul>
+  <div class="item">
+    <div class="chips"><span class="chip done">eingebaut</span></div>
+    <h3>Deutsch mit eigenem Modell</h3>
+    <p>Eine zweite lokale KI mit <b>mora-v2</b> (auf Deutsch und Englisch trainiert) und dem deutschen Wortschatz übernimmt Autofill, Phrasen und Wendungen auf Deutsch. Substantive behalten ihre Großschreibung („ter“ → „Termin“), am Satzanfang wird großgeschrieben. Die deutsche Korrektur bleibt bei moras Regeln, weil der Wortschatz die meisten Komposita nicht kennt und das Modell sie sonst „korrigieren“ würde. Antwortzeit gemessen: etwa 50 ms pro Vorhersage.</p>
+  </div>
+  <div class="item">
+    <div class="chips"><span class="chip done">eingebaut</span></div>
+    <h3>Richtig konjugiert: die Endung kommt aus dem Kontext</h3>
+    <p>Drei Fehler im Kern gefunden und behoben: (1) Bei Wörtern aus mehreren Teilen wählte mora die Endung nach Häufigkeit im Wörterbuch statt nach dem Satz. (2) War das Getippte selbst ein Wort („mach“, „geh“), kam gar keine Karte. (3) Die exakte Bewertung lief mit kleingeschriebenen Wörtern; für das Modell ist „im büro“ fast unmöglich (−11,9), „im Büro“ dagegen naheliegend (−2,7). Jetzt bewertet mora die Formen eines Stamms („gehe, gehst, geht, gehen“) exakt im Satz, in der üblichen Schreibung, parallel im Hintergrund, und die Karte wird an Ort und Stelle verfeinert.</p>
+    <p class="note">Konjugations-Stichprobe (12 Fälle): 3 → 5 richtig. Was noch falsch ist, liegt am Modell bei sehr kurzem Kontext („Ich mach“ → „machte“); in echten Sätzen ist mehr Kontext da. Deutscher Testsatz: 27,2 → 31,0 % gesparte Tasten mit allen Korrekturen dieser Runde. Deutsch bleibt schwerer als Englisch (41,9 %). Lockerere Schwellen für noch mehr Karten habe ich gemessen und verworfen: +0,7 bzw. +1,5 Punkte bei 14 bzw. 25 falschen Karten mehr pro 100 Wörter.</p>
+  </div>
+  <div class="item">
+    <div class="chips"><span class="chip done">eingebaut</span></div>
+    <h3>Karte auch ohne auffindbaren Cursor</h3>
+    <p>Wenn eine App den Cursor versteckt, setzt mora die Karte über die linke Kante des fokussierten Eingabefelds, sofern das Feld klein ist (Chat-Zeile). Bei großen Dokumenten rät mora nicht. Die grüne Linie braucht weiterhin die Schriftschätzung und erscheint in solchen Apps nicht.</p>
+  </div>
+  <div class="item">
+    <div class="chips"><span class="chip">GPU, gemessen, nicht übernommen</span></div>
+    <h3>Nachtraining auf Deutsch</h3>
+    <p>mora-v2 hatte nur rund 2 Mio. Tokens deutschen Fließtext gesehen. Ich habe es 300 Schritte (5 Mio. Tokens, 38 Minuten) auf deutschem Text nachtrainiert. Die Perplexität auf deutschem Chat-Text sank von 9,7 auf 8,6, aber auf dem handgeschriebenen Testsatz war das neue Modell <b>nicht besser</b> (28,9 vs 29,1 % gespart, mehr falsche Karten, Konjugation 5 statt 6 von 12). mora-v2 bleibt deshalb das deutsche Modell; mora-de liegt in <code>models/mora-de-q8_0.gguf</code>. Für einen echten Sprung braucht es mehr und alltagsnähere deutsche Texte. Die Wikipedia-Rohdaten konnte ich nicht lesen, weil Smart App Control die Parquet-Bibliothek blockiert.</p>
+  </div>
+  <p><b>Live geprüft:</b> mora mit beiden Modellen neu gestartet; in Notepad <b>64 Karten auf etwa 140 Tasten</b>, vorher 90 auf 790. Den Text in Notepad automatisch zurückzulesen hat nicht funktioniert. Ein Probe-Tab „mora-live-probe.txt“ ist dort noch offen, du kannst ihn ohne Speichern schließen. Der Haken (✓) war nur im Labor und im Bericht, in der App gibt es ihn nicht.</p>
+</section>
+
 <section class="decide">
   <h2>Nächste Entscheidungen</h2>
   <div class="card">
