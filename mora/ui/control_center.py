@@ -1492,6 +1492,7 @@ class ControlCenter(WorkspaceUi):
         heading.pack(fill="x", padx=self.p(8), pady=(self.p(2), 0))
         heading.pack_propagate(False)
         settings_title = ("Personal dictionary" if self._word_page == "dictionary" else
+                          "My phrases" if self._word_page == "phrases" else
                           "Words to review" if self._word_page else
                           SETTINGS_PAGE_TITLES.get(
                               self._settings_page, "Settings"))
@@ -3953,6 +3954,16 @@ class ControlCenter(WorkspaceUi):
             return f"{saved} {saved_label} · {review_label}"
         return fallback
 
+    def _phrase_memory(self):
+        return getattr(getattr(self, "local_ai", None), "phrases", None)
+
+    def _phrases_summary(self):
+        if not self.get("learn_phrases"):
+            return "Off · Learn the phrases you write often"
+        memory = self._phrase_memory()
+        count = len(memory.phrases()) if memory is not None else 0
+        return f"On · {count} {'phrase' if count == 1 else 'phrases'} · Encrypted on this PC"
+
     def _local_ai_summary(self):
         """State of the local model in a few words: where it runs and whether it is ready."""
         local = getattr(self, "local_ai", None)
@@ -3975,6 +3986,23 @@ class ControlCenter(WorkspaceUi):
         if self._word_page:
             items = [palette.Item("action", "Back to words & dictionary",
                                   action="settings_page:words")]
+            if self._word_page == "phrases":
+                items.append(palette.Item("setting", "Learn my phrases", self._value_text("learn_phrases", "toggle"),
+                                          action="toggle:learn_phrases"))
+                memory = self._phrase_memory()
+                rows = memory.phrases() if memory is not None else []
+                items += [palette.Item("action", phrase, f"Used {n} times · Enter removes it",
+                                       action="phrase_forget:" + phrase)
+                          for phrase, n in rows if needle in phrase.casefold()]
+                if rows:
+                    items.append(palette.Item("action", "Delete all phrases",
+                                              "Also forgets everything seen only once", action="phrases_clear"))
+                else:
+                    items.append(palette.Item("info", "No phrases yet",
+                                              "A phrase appears here once you have written it twice"
+                                              if self.get("learn_phrases") else
+                                              "Off: mora keeps no word sequences"))
+                return items
             if self._word_page == "dictionary":
                 items += [palette.Item("action", word, "Remove from your dictionary",
                                        action="word_remove:" + word)
@@ -4016,6 +4044,7 @@ class ControlCenter(WorkspaceUi):
                                  action="words:uncertain"),
                     palette.Item("action", "Personal dictionary", "View and remove saved words",
                                  action="words:dictionary"),
+                    palette.Item("action", "My phrases", self._phrases_summary(), action="words:phrases"),
                 ])
             else:
                 visible_settings = SETTINGS_BY_PAGE.get(self._settings_page, ())
@@ -4377,6 +4406,17 @@ class ControlCenter(WorkspaceUi):
                 self._settings_page = "words"
                 self._word_page = argument
                 self._open_mode("settings", "")
+            elif kind in ("phrase_forget", "phrases_clear"):
+                memory = self._phrase_memory()
+                if memory is not None:
+                    if kind == "phrases_clear":
+                        memory.clear()
+                        self._set_notice("All phrases deleted")
+                    else:
+                        memory.forget(argument)
+                        self._set_notice("Phrase removed")
+                self._refresh_items()
+                self._draw_items()
             elif kind in ("word_add", "word_ignore", "word_remove", "keep"):
                 if self._word_job is not None:
                     return True

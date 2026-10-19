@@ -26,6 +26,7 @@ import logging
 import math
 import os
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -560,7 +561,25 @@ class Engine:
 
     # --------------------------------------------------------------- Input
 
+    def _learn_phrases(self, text: str) -> None:
+        """The user's own recurring phrases (mora/engine/phrase_memory.py), only with
+        their consent (setting learn_phrases). `text` is what ended up on screen."""
+        mem = getattr(self.ai, "phrases", None) if self.ai is not None else None
+        if mem is None or not text.strip() or not self._get("learn_phrases") or self.language != "en":
+            return
+        target = self.ai_cookie[0] if self.ai_cookie else None
+        now = time.monotonic()
+        last = getattr(self, "_phrase_last", None)
+        # the same window within ten minutes: the end of the last text is context
+        continues = bool(last and target is not None and last[0] == target and now - last[1] < 600)
+        try:
+            mem.learn(text, continues=continues)
+        except Exception:
+            log.debug("phrase learning failed", exc_info=True)
+        self._phrase_last = (target, now)
+
     def reset(self, start_certain: bool = False, clean_start: bool = True) -> None:
+        self._learn_phrases(self.decoder.text)
         self._harvest()
         if self._deleted and self._retyped:
             self._finish_pair()
@@ -687,6 +706,7 @@ class Engine:
             # the `reset` - `_stats_key` only touches counters.
             self._stats_key(ch)
             self._harvest()
+            self._learn_phrases(dec.text + ("" if dec.text.endswith(ch) else ch))
             if self.ai is not None:
                 start = self._ai_cut + len(self._ai_prev)
                 screen = self.ai_screen()
@@ -1625,6 +1645,33 @@ class Engine:
         self.stats["edits_ai"] = self.stats.get("edits_ai", 0.0) + 1
         return [action]
 
+    # The user's own phrase beats the model: at a word start from 0.5, while typing
+    # from 0.4 if it starts with the typed letters (eval/predict_sim.py --memory).
+    OWN_CARD = 0.5
+    OWN_WORD = 0.4
+
+    def _own_phrase(self, before: str, typed: str) -> Optional[Suggestion]:
+        mem = getattr(self.ai, "phrases", None)
+        if mem is None or not self._get("learn_phrases"):
+            return None
+        got = mem.predict(before)
+        if got is None or not got[0][:1].isalpha():
+            return None
+        word, p = got[0], got[1]
+        if typed:
+            if p < self.OWN_WORD or len(word) <= len(typed) or not word.lower().startswith(typed.lower()):
+                return None
+            form = typed + word[len(typed):]
+        else:
+            if p < self.OWN_CARD:
+                return None
+            form = word
+        form += mem.continuation(before, word)
+        cur = self.decoder.current
+        if cur is not None and cur.form == form and cur.typed == typed:
+            return cur
+        return Suggestion(form, typed, form[len(typed):], False, p)
+
     def _ai_suggestion(self) -> Optional[Suggestion]:
         screen = self.ai_screen()
         m = self._AI_WORD.search(screen)
@@ -1639,6 +1686,9 @@ class Engine:
             return None
         if not ctx and not typed:
             return None
+        own = self._own_phrase(screen[:len(screen) - len(typed)] if typed else screen, typed)
+        if own is not None:
+            return own
         sc = self.ai.scorer(ctx)
         if sc is None:
             self.ai.request_dist(ctx)

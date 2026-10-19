@@ -858,6 +858,10 @@ def main() -> None:
             from mora.engine.channel import Channel
             local_ai = LocalAI(BASE_DIR / "dict_en.tsv", Channel())
             local_ai.on_result = lambda item: assistant.queue.put(("ai", item))
+            # The user's own recurring phrases, encrypted on this PC (only used and
+            # learned while the setting learn_phrases is on).
+            from mora.engine.phrase_memory import PhraseMemory
+            local_ai.phrases = PhraseMemory(DATA_DIR / "phrases.bin")
             local_ai.start()
             state["local_ai"] = local_ai
             for cached in engine_cache.values():
@@ -1101,6 +1105,9 @@ def main() -> None:
             state["weck_kuerzel"].stop()
         assistant.stop()
         if state.get("local_ai") is not None:
+            phrases = getattr(state["local_ai"], "phrases", None)
+            if phrases is not None and phrases._dirty:
+                phrases.save()
             state["local_ai"].stop()
         if state.get("local_editor") is not None:
             state["local_editor"].stop()
