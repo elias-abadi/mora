@@ -32,7 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Optional
 
-from mora.ai.scorer import Lex, Scorer
+from mora.ai.scorer import LET, Lex, Scorer
 
 log = logging.getLogger(__name__)
 
@@ -87,6 +87,7 @@ class LocalAI:
         # 2 threads: 83 vs 81 ms per word against 4, same results (2026-10-18) - half the cores
         self.threads = threads or int(os.environ.get("MORA_LOCAL_AI_THREADS") or min(2, max(1, (os.cpu_count() or 2) // 2)))
         self.ready = False
+        self.lang = "en"            # the language this model serves (main.py sets "de" for mora-v2)
         self.on_result: Optional[Callable[[tuple], None]] = None
         self.lex: Optional[Lex] = None
         self._proc: Optional[subprocess.Popen] = None
@@ -94,6 +95,7 @@ class LocalAI:
         self._cache: "OrderedDict[str, Scorer]" = OrderedDict()
         self._corrections: deque = deque()
         self._want_dist: Optional[str] = None
+        self._want_sub: Optional[tuple[str, list[str]]] = None   # (ctx, first tokens): the ending in context
         self._want_phrase: Optional[str] = None
         # Sentence check (mora/ai/sentence.py): the repair model, loaded on the first
         # finished sentence. Set by main.py; None = no sentence check.
@@ -189,6 +191,48 @@ class LocalAI:
             self._want_dist = ctx
             self._cv.notify()
 
+    SUB_PIECES = 60
+
+    def request_sub(self, ctx: str, firsts: list[str]) -> None:
+        """Ask for the model's next piece after `ctx` + each first token (background)."""
+        if not self.ready or not firsts:
+            return
+        with self._cv:
+            self._want_sub = (ctx, list(firsts))
+            self._cv.notify()
+
+    def _subs(self, ctx: str, firsts: list) -> None:
+        sc = self.scorer(ctx)
+        if sc is None:
+            return
+        words = [w for w in firsts if isinstance(w, str) and w.startswith("=")]
+        if words:
+            # exact scores for whole candidate words, four at a time (SLOTS)
+            todo = [w[1:] for w in words if w[1:] not in sc.exact]
+            # in the usual spelling: "im Büro" -2.7 against "im büro" -11.9 (mora-v2)
+            spell = (lambda x: self.lex.case.get(x, x)) if self.lex is not None else (lambda x: x)
+            for w, lp in zip(todo, self._pool.map(lambda x: self.word_logp(ctx, spell(x)), todo)):
+                sc.exact[w] = lp
+            self.stats["exact_words"] = self.stats.get("exact_words", 0) + len(todo)
+            firsts = [f for f in firsts if f not in words]
+        for item in firsts:
+            # (key, as written) - the model must see "Bü", not "bü"
+            t, written = item if isinstance(item, tuple) else (item, sc.spelled.get(item, item))
+            if t in sc.sub:
+                continue
+            r = self._post("/completion", {"prompt": _prompt(ctx) + " " + written, "n_predict": 1,
+                                           "n_probs": self.SUB_PIECES, "temperature": 0,
+                                           "cache_prompt": True, "post_sampling_probs": False})
+            top = r["completion_probabilities"][0]["top_logprobs"]
+            pieces: dict[str, float] = {}
+            for x in top:
+                piece = x["token"]
+                if piece and not piece[0].isspace() and LET.fullmatch(piece.lower()):
+                    k = piece.lower()
+                    pieces[k] = max(pieces.get(k, -1e9), x["logprob"])
+            sc.sub[t] = pieces
+            self.stats["subs"] = self.stats.get("subs", 0) + 1
+
     def phrase_for(self, ctx: str) -> Optional[str]:
         """The cached continuation after `ctx` ("" = none worth showing), or None."""
         with self._cv:
@@ -240,6 +284,7 @@ class LocalAI:
         while True:
             with self._cv:
                 while (not self._stop and not self._corrections and self._want_dist is None
+                       and self._want_sub is None
                        and self._want_phrase is None and not self._sentences and not self._looks):
                     self._cv.wait()
                 if self._stop:
@@ -247,7 +292,11 @@ class LocalAI:
                 # The next-word distribution goes first: the suggestion is what the eye
                 # waits for; a correction lands a few ms later just the same.
                 want = self._want_dist
-                job = None if want is not None else (self._corrections.popleft() if self._corrections else None)
+                sub = self._want_sub if want is None else None
+                if sub is not None:
+                    self._want_sub = None
+                job = (None if want is not None or sub is not None
+                       else (self._corrections.popleft() if self._corrections else None))
                 sentence = (self._sentences.popleft() if job is None and want is None and self._sentences
                             else None)
                 phrase = (None if job is not None or want is not None or sentence is not None
@@ -259,7 +308,10 @@ class LocalAI:
                 if phrase is not None:
                     self._want_phrase = None
             try:
-                if job is not None:
+                if sub is not None:
+                    self._subs(*sub)
+                    self._emit(("ready", sub[0]))
+                elif job is not None:
                     self._correct(job)
                 elif want is not None:
                     self._dist(want)

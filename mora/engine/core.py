@@ -565,7 +565,7 @@ class Engine:
         """The user's own recurring phrases (mora/engine/phrase_memory.py), only with
         their consent (setting learn_phrases). `text` is what ended up on screen."""
         mem = getattr(self.ai, "phrases", None) if self.ai is not None else None
-        if mem is None or not text.strip() or not self._get("learn_phrases") or self.language != "en":
+        if mem is None or not text.strip() or not self._get("learn_phrases"):
             return
         target = self.ai_cookie[0] if self.ai_cookie else None
         now = time.monotonic()
@@ -1451,7 +1451,7 @@ class Engine:
     TAB_WORD_BY_WORD = os.environ.get("MORA_TAB_WORDS", "1") != "0"
     # Typo-tolerant autofill (mora/ai/suggest.py); MORA_TYPO_TOLERANT=0 = exact prefix only.
     AI_TYPO_TOLERANT = os.environ.get("MORA_TYPO_TOLERANT", "1") != "0"
-    _AI_WORD = re.compile(r"([A-Za-z]+)$")
+    _AI_WORD = re.compile(r"([A-Za-zÄÖÜäöüß]+)$")
     _AI_NOT_BEFORE = "@/\\._-:'\u2019#$%&"
 
     def ai_attach(self, ai) -> None:
@@ -1509,7 +1509,8 @@ class Engine:
         return best if best is not None else self.AI_COMPLETE_MIN
 
     def _ai_on(self) -> bool:
-        return (self.ai is not None and self.ai.ready and self.language == "en"
+        # Each language has its own local model (English: mora-360m, German: mora-v2).
+        return (self.ai is not None and self.ai.ready and getattr(self.ai, "lang", "en") == self.language
                 and self._get("local_ai") is not False)
 
     def ai_screen(self) -> str:
@@ -1525,6 +1526,8 @@ class Engine:
 
     def _ai_boundary(self, screen_before: str, ch: str) -> None:
         """A word was just finished by `ch`: ask the model about it (asynchronously)."""
+        if self.language != "en":
+            return      # German: corrections stay with mora's rules (compounds the lexicon lacks)
         m = self._AI_WORD.search(screen_before)
         if m is None:
             return
@@ -1549,7 +1552,7 @@ class Engine:
 
     def _ai_sentence(self, start: int, sentence: str) -> None:
         """A sentence was finished: ask for the sentence check (asynchronously)."""
-        if not self._ai_on() or self._get("sentence_check") is False:
+        if not self._ai_on() or self._get("sentence_check") is False or self.language != "en":
             return
         if not hasattr(self.ai, "request_sentence"):
             return
@@ -1694,6 +1697,18 @@ class Engine:
             self.ai.request_dist(ctx)
             self._ai_pending = True
             return None
+        # The endings of the likely words, from the context (Scorer.sub): asked in the
+        # background; the card is refined in place when the answer is there.
+        if hasattr(self.ai, "request_sub") and hasattr(sc, "sub_wanted"):
+            firsts = sc.sub_wanted(typed, 2) if typed else [
+                t for t, _ in sorted(sc.tok.items(), key=lambda x: -x[1]) if len(t) >= 3][:3]
+            firsts = [(t, typed if t == typed.lower() else getattr(sc, "spelled", {}).get(t, t))
+                      for t in firsts if t not in sc.sub]
+            if typed and hasattr(sc, "exact_wanted_prefix"):
+                # the forms of the stem, scored exactly in the context ("ich geh" -> "gehe")
+                firsts += ["=" + w for w in sc.exact_wanted_prefix(typed, 10)]
+            if firsts:
+                self.ai.request_sub(ctx, firsts)
         fixes = False
         if typed and self.AI_TYPO_TOLERANT and getattr(self.ai, "channel", None) is not None:
             # Typo-tolerant: "recie" still offers "receive" (mora/ai/suggest.py).
@@ -1716,12 +1731,18 @@ class Engine:
             if not options or math.exp(options[0][1]) < self.AI_CARD_MIN:
                 return None
             word, p = options[0][0], math.exp(options[0][1])
+        # The usual spelling: German nouns are capitalised ("ter" -> "Termin").
+        usual = getattr(getattr(self.ai, "lex", None), "case", {}).get(word, word)
         if fixes:
-            form = word[:1].upper() + word[1:] if typed[:1].isupper() else word
+            form = usual[:1].upper() + usual[1:] if typed[:1].isupper() else usual
         else:
-            form = typed + word[len(typed):] if typed else word
+            form = typed + usual[len(typed):] if typed else usual
+            if usual[:1].isupper() and form[:1].islower():
+                form = form[:1].upper() + form[1:]
             if len(form) <= len(typed):
                 return None
+        if not typed and (not ctx or ctx[-1] in ".!?\n:"):
+            form = form[:1].upper() + form[1:]          # a sentence start
         # A whole phrase when the model is sure of the next words too ("forward to
         # hearing from you"). Computed in the background; shown once it is there.
         if hasattr(self.ai, "phrase_for"):

@@ -35,7 +35,7 @@ from typing import Optional
 
 log = logging.getLogger(__name__)
 
-TOKEN = re.compile(r"[A-Za-z][A-Za-z'’-]*|[,;:]|[.!?]+|\n|\S+")
+TOKEN = re.compile(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß'’-]*|[,;:]|[.!?]+|\n|\S+")
 MAX_CONTEXT = 4             # tokens before the predicted one
 MAX_SEEN = 60_000           # hashed sequences kept (oldest dropped first)
 MAX_PHRASES = 4_000         # readable (recurring) entries kept
@@ -46,7 +46,7 @@ SHORT_CONTEXT_COUNT = 5     # ... unless the one-token habit was seen this often
 
 
 def _plain(tok: str) -> bool:
-    return bool(re.fullmatch(r"[A-Za-z][A-Za-z'’-]*|[,;:]", tok))
+    return bool(re.fullmatch(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß'’-]*|[,;:]", tok))
 
 
 def _tokens(text: str) -> list[str]:

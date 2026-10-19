@@ -106,6 +106,10 @@ def _candidates(sc, lex, p: str) -> dict[str, float]:
                 v = sc.logp(w)
                 if v is not None:
                     cands[w] = v
+    # words the model scored exactly in this context win over every estimate
+    for w, lp in getattr(sc, "exact", {}).items():
+        if w[:1] in first:
+            cands[w] = lp
     from mora.ai.scorer import OWN_BONUS, OWN_FLOOR_GAP
     for w in lex.own:
         if w[:1] in first and w not in cands:
@@ -138,14 +142,14 @@ def rank(sc, typed: str, channel, lex, n: int = 3) -> list[tuple[str, float]]:
 
 def offer(sc, typed: str, channel, lex, bound: Optional[float] = None) -> Optional[tuple[str, float, bool]]:
     """The card for the word being typed: (word, p, repairs a typo) or None."""
-    r = rank(sc, typed, channel, lex, n=1)
+    low = typed.lower()
+    # The typed letters may be a word themselves ("mach", "geh"): then the card
+    # offers the likeliest longer word ("mache", "gehst"), not nothing.
+    r = [(w, p) for w, p in rank(sc, typed, channel, lex, n=3) if w != low]
     if not r:
         return None
     w, p = r[0]
-    low = typed.lower()
     fixes = not w.startswith(low)
-    if w == low:
-        return None
     if fixes:
         if len(typed) < FIX_MIN_TYPED or p < FIX_BOUND:
             return None

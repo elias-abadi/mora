@@ -48,6 +48,8 @@ from mora.app_version import APP_VERSION  # noqa: E402
 from mora.persistence import atomic_write_text  # noqa: E402
 
 BASE_DIR = data_dir()
+# The German typing model (lokal-ki/models); MORA_LOCAL_AI_DE_MODEL overrides it.
+LOCAL_AI_DE_MODEL = os.environ.get("MORA_LOCAL_AI_DE_MODEL") or "mora-v2-q8_0.gguf"
 # Seconds without a key after which mora and its AI give their memory back.
 IDLE_TRIM_S = 60.0
 DATA_DIR = user_data_dir()
@@ -246,6 +248,21 @@ class Presenter:
         form = self._shown_form.lower()
         return bool(form) and len(typed) < len(form) and form.startswith(typed.lower())
 
+    FIELD_MAX_HEIGHT = 240      # px: a chat line or a small box, not a whole document
+
+    def _field_place(self):
+        """Where the card goes when the application hides its caret (Chromium and
+        Electron apps such as the Claude app): above the left end of the focused
+        input field, if that field is small enough for the card to be near the text."""
+        tracker = getattr(self, "field_tracker", None)
+        ctx = tracker.latest() if tracker is not None else None
+        b = getattr(ctx, "bounds", None) if ctx is not None and ctx.editable else None
+        if b is None or b.height > self.FIELD_MAX_HEIGHT or b.width < 60:
+            return None
+        from types import SimpleNamespace
+        return SimpleNamespace(x=b.left + 14, y=b.top + 4, height=max(18, min(26, b.height - 8)),
+                               source="field")
+
     def _anchored(self, rect, typed: str, x_word: int) -> int:
         """One place per word. The word start is estimated from the caret minus the
         advance of the typed letters; that estimate is off by a pixel or two in a
@@ -323,18 +340,24 @@ class Presenter:
             self._edits_to_verify = 0
         hwnd = self._hwnd or focus_hwnd()
         model = self.targets.for_window(hwnd)
+        field = False
         if state.rect is None:
-            self._hide()
-            return
-        rect = state.rect
-        if jumped:
-            model.forget_position()
-        model.caret(rect.x, rect.y, rect.height, rect.source, typed)
-        model.background(state.background)
-        if verify and self.engine is not None:
-            self._verify_shadow()
-        if self._mark is not None:
-            self._draw_mark(rect, model)
+            rect = self._field_place()
+            if rect is None:
+                self._hide()
+                return
+            field = True
+        else:
+            rect = state.rect
+        if not field:
+            if jumped:
+                model.forget_position()
+            model.caret(rect.x, rect.y, rect.height, rect.source, typed)
+            model.background(state.background)
+            if verify and self.engine is not None:
+                self._verify_shadow()
+            if self._mark is not None:
+                self._draw_mark(rect, model)
         if suggestion is None or not self.settings.get("overlay") or suggestion is self._stale:
             self._hide()
             return
@@ -349,7 +372,7 @@ class Presenter:
             # sits at the caret.
             typed = suggestion.typed
             x_word = rect.x
-            if typed and est.observations > 0:
+            if typed and est.observations > 0 and not field:
                 fm = None
                 try:
                     from mora.win.target import font_metrics
@@ -358,7 +381,7 @@ class Presenter:
                     fm = None
                 if fm is not None:
                     x_word = int(round(rect.x - est.font_px * fm.advance(typed)))
-            x_word = self._anchored(rect, typed, x_word)
+            x_word = x_word if field else self._anchored(rect, typed, x_word)
             self.shown += 1
             self._shown_form = suggestion.form
             self.ui.put(("offer", ("bubble", (suggestion.form, 0 if suggestion.replaces else len(typed),
@@ -790,7 +813,7 @@ def main() -> None:
                 done = Engine(BASE_DIR, language=code, get_setting=settings.get,
                                 spelling=SpellingWorker(code),
                                 personal_path=DATA_DIR / f"personal_{code}.json")
-                done.ai_attach(state.get("local_ai"))
+                done.ai_attach(state.get("local_ai_de" if code == "de" else "local_ai"))
                 engine_cache[code] = done
                 gc.freeze()
             return done
@@ -862,10 +885,20 @@ def main() -> None:
             # learned while the setting learn_phrases is on).
             from mora.engine.phrase_memory import PhraseMemory
             local_ai.phrases = PhraseMemory(DATA_DIR / "phrases.bin")
+            local_ai.lang = "en"
             local_ai.start()
             state["local_ai"] = local_ai
+            # German: its own model (mora-v2, trained on German and English text) and
+            # the German lexicon - for autofill; corrections stay with mora's rules.
+            local_ai_de = LocalAI(BASE_DIR / "dict_de.tsv", Channel(), model=LOCAL_AI_DE_MODEL,
+                                  threads=int(os.environ.get("MORA_LOCAL_AI_DE_THREADS") or 3))
+            local_ai_de.on_result = local_ai.on_result
+            local_ai_de.phrases = PhraseMemory(DATA_DIR / "phrases_de.bin")
+            local_ai_de.lang = "de"
+            local_ai_de.start()
+            state["local_ai_de"] = local_ai_de
             for cached in engine_cache.values():
-                cached.ai_attach(local_ai)
+                cached.ai_attach(local_ai_de if cached.language == "de" else local_ai)
         except Exception:
             logging.exception("local AI not available")
     from mora.win.privacy import PrivacyGuard
@@ -1104,11 +1137,12 @@ def main() -> None:
         if state.get("weck_kuerzel") is not None:
             state["weck_kuerzel"].stop()
         assistant.stop()
-        if state.get("local_ai") is not None:
-            phrases = getattr(state["local_ai"], "phrases", None)
-            if phrases is not None and phrases._dirty:
-                phrases.save()
-            state["local_ai"].stop()
+        for key in ("local_ai", "local_ai_de"):
+            if state.get(key) is not None:
+                phrases = getattr(state[key], "phrases", None)
+                if phrases is not None and phrases._dirty:
+                    phrases.save()
+                state[key].stop()
         if state.get("local_editor") is not None:
             state["local_editor"].stop()
         with assistant._lock:
@@ -1189,6 +1223,7 @@ def main() -> None:
     from mora.win.field_context import FieldTracker
     field_tracker = FieldTracker()
     state["field_tracker"] = field_tracker
+    presenter.field_tracker = field_tracker      # card place when an app hides its caret
     bridge = ToolBridge(assistant, presenter.input_inspector)
     # Endpoint, model, mode and the user's extra instruction come from the
     # settings; empty values fall through to environment variable and default

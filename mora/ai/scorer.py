@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 
 
-LET = re.compile(r"[a-z']+")
+LET = re.compile(r"[a-zäöüß']+")
 # A word the user writes is likelier from them than the corpus says.
 OWN_BONUS = 1.5
 # Weight of the mass outside the list in the completion confidence. 1.0 is the
@@ -35,14 +35,17 @@ class Lex:
     def __init__(self, path: Path, top: int = 80000):
         rows = []
         for line in path.read_text(encoding="utf-8").splitlines():
-            w, _, n = line.partition("\t")
-            w = w.lower()
+            orig, _, n = line.partition("\t")
+            w = orig.lower()
             if LET.fullmatch(w) and n.isdigit():
-                rows.append((w, int(n)))
+                rows.append((w, int(n), orig))
         rows.sort(key=lambda r: -r[1])
         self.freq: dict[str, int] = {}
-        for w, n in rows[:top]:
+        # The usual spelling of each word ("termin" -> "Termin"): German nouns.
+        self.case: dict[str, str] = {}
+        for w, n, orig in rows[:top]:
             self.freq[w] = max(self.freq.get(w, 0), n)
+            self.case.setdefault(w, orig)
         self.sorted = sorted(self.freq)
         cum, s = [], 0
         for w in self.sorted:
@@ -141,32 +144,118 @@ class Scorer:
         # Probability that a comma comes next (for commas from the model).
         self.comma = sum(math.exp(lp) for t, lp in dist if t.strip() == ",")
         self.tok: dict[str, float] = {}
+        self.spelled: dict[str, str] = {}       # lower -> the token as the model wrote it ("bü" -> "Bü")
         for t, lp in dist:
             if t.startswith(" ") and LET.fullmatch(t[1:].lower() or "-"):
                 k = t[1:].lower()
+                if lp > self.tok.get(k, -1e9):
+                    self.spelled[k] = t[1:]
                 self.tok[k] = max(self.tok.get(k, -1e9), lp)
         self.floor = min(self.tok.values()) if self.tok else -20.0
+        # first token -> {next piece: log P(piece | ctx + first token)}, filled by LocalAI
+        self.sub: dict[str, dict[str, float]] = {}
+        # word -> exact log P(word | ctx), filled by LocalAI.request_exact
+        self.exact: dict[str, float] = {}
 
     def words(self) -> list[tuple[str, float]]:
         return sorted(self.tok.items(), key=lambda x: -x[1])
 
+    def exact_wanted_prefix(self, prefix: str, n: int = 5) -> list[str]:
+        """The likeliest whole words for a typed prefix, to be scored exactly by the
+        model (LocalAI.request_exact): the lexicon's most frequent words with that
+        prefix plus whole-word tokens - the forms of one stem ("gehe", "gehst",
+        "geht", "gehen") compete on the context, not on frequency or tokenization."""
+        p = prefix.lower()
+        if len(p) < 2:
+            return []
+        i = bisect.bisect_left(self.lex.sorted, p)
+        j = bisect.bisect_left(self.lex.sorted, p + "￿")
+        ws = sorted(self.lex.sorted[i:min(j, i + 3000)], key=lambda w: -self.lex.freq[w])[:n]
+        ws += sorted((t for t in self.tok if t.startswith(p) and len(t) > len(p) and self.lex.known(t)),
+                     key=lambda t: -self.tok[t])[:2]
+        return [w for w in dict.fromkeys(ws) if w != p and w not in self.exact]
+
     def logp(self, word: str) -> float | None:
         w = word.lower()
+        if w in self.exact:
+            return self.exact[w]            # scored by the model itself, canonical tokens
         if w in self.tok and (self.lex.known(w) or len(w) <= 2):
-            return self.tok[w]
+            whole = self.tok[w]
+            # the same word can also come as first token + ending ("mach" + "en")
+            split = self._via_sub(w)
+            return whole if split is None else max(whole, split) + math.log1p(math.exp(-abs(whole - split)))
+        return self._logp_split(w)
+
+    def _via_sub(self, w: str) -> float | None:
+        for k in range(len(w) - 1, 1, -1):
+            t = w[:k]
+            sub = self.sub.get(t)
+            if t in self.tok and sub:
+                rest = w[k:]
+                if rest in sub:
+                    return self.tok[t] + sub[rest]
+                return None
+        return None
+
+    def _logp_split(self, w: str) -> float | None:
         # longest first token that the word starts with
         best = None
         for k in range(len(w) - 1, 1, -1):
             if w[:k] in self.tok:
                 best = w[:k]
                 break
+        if best is None and self.lex.known(w):
+            # No first token among the likely ones ("Ich mach..."): the model was asked
+            # with the typed letters themselves; their own probability is unknown but
+            # the same for every word that starts with them.
+            for k in range(len(w) - 1, 1, -1):
+                sub = self.sub.get(w[:k])
+                if sub:
+                    rest = w[k:]
+                    piece = max((c for c in sub if rest.startswith(c)), key=len, default=None)
+                    if piece is None:
+                        return None
+                    head = w[:k] + piece
+                    n = self.lex.count(w)
+                    share = 0.0 if head == w else math.log(max(1, n) / max(1, self.lex.prefix_mass(head)))
+                    return self.floor - 1.0 + sub[piece] + share
         if best is None or not self.lex.known(w):
             return self.tok.get(w)
         n = self.lex.count(w)
+        # The model's own next piece after the first token, if it was asked (LocalAI.
+        # request_sub): the ending comes from the context, not from the lexicon -
+        # "ich mach" -> "mache", "wir mach" -> "machen" (the lexicon always says "machen").
+        sub = self.sub.get(best)
+        if sub:
+            rest = w[len(best):]
+            piece = max((c for c in sub if rest.startswith(c)), key=len, default=None)
+            if piece is not None:
+                head = best + piece
+                if head == w:
+                    return self.tok[best] + sub[piece]
+                mass = self.lex.prefix_mass(head) + (n if w not in self.lex.freq else 0)
+                if mass and n:
+                    return self.tok[best] + sub[piece] + math.log(n / mass)
+            elif sub:
+                return self.tok[best] + min(sub.values()) - 1.0 + math.log(
+                    max(1, n) / max(1, self.lex.prefix_mass(best)))
         mass = self.lex.prefix_mass(best) + (n if w not in self.lex.freq else 0)
         if not mass or not n:
             return None
         return self.tok[best] + math.log(n / mass)
+
+    def sub_wanted(self, prefix: str, n: int = 2) -> list[str]:
+        """First tokens whose continuation decides the completions of `prefix`: tokens
+        that are not whole words themselves, cover the typed prefix and are likely."""
+        p = prefix.lower()
+        # the token `logp` will build these words on: the longest one the prefix starts with
+        covering = [t for t in self.tok if len(t) >= 2 and p.startswith(t)]
+        out = [max(covering, key=len)] if covering else ([p] if len(p) >= 2 else [])
+        # and the likeliest tokens that go beyond the typed letters
+        longer = sorted((t for t in self.tok if len(t) > len(p) and t.startswith(p)),
+                        key=lambda t: -self.tok[t])
+        out += longer[:max(0, n - len(out))]
+        return [t for t in dict.fromkeys(out) if t not in self.sub]
 
     def complete(self, prefix: str, n: int = 3) -> list[tuple[str, float]]:
         """Whole-word completions for a typed prefix, normalised over consistent mass."""

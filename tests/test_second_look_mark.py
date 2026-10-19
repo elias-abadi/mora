@@ -88,3 +88,18 @@ def test_mark_image_is_a_thin_green_line():
     from mora.ui.overlay import render_mark
     img = render_mark(60, 20)
     assert img.size == (60, 2) and img.getpixel((30, 0))[1] > 150
+
+
+def test_without_a_caret_the_card_sits_above_a_small_input_field():
+    from mora import main
+    from mora.ui.screens import Rect
+
+    p = main.Presenter.__new__(main.Presenter)
+    field = SimpleNamespace(editable=True, bounds=Rect(100, 700, 900, 740))
+    p.field_tracker = SimpleNamespace(latest=lambda: field)
+    place = p._field_place()
+    assert place is not None and place.x == 114 and place.y == 704
+    field.bounds = Rect(100, 100, 900, 900)            # a whole document: no guess
+    assert p._field_place() is None
+    p.field_tracker = SimpleNamespace(latest=lambda: None)
+    assert p._field_place() is None
