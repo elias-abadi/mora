@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mora Einstellungsentwürfe</title>
+<style>
+/* Seite: helle/dunkle Lesefläche. Die Entwürfe selbst sind Fenster in der Insel-Palette (appearance.DARK / LIGHT). */
+:root{
+  --bg:#f4f4f2; --surface:#ffffff; --fg:#1c1c1e; --muted:#6b6b70; --line:#e1e1dd; --accent:#1f9d4c;
+  --display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+  --text:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+  --desk:linear-gradient(160deg,#d9dbe0,#c9ccd3);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b0b0c; --surface:#161618; --fg:#ececee; --muted:#8e8e93; --line:#2a2a2d; --accent:#30d158;
+  --desk:linear-gradient(160deg,#1a1b1f,#121215); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b0b0c; --surface:#161618; --fg:#ececee; --muted:#8e8e93; --line:#2a2a2d; --accent:#30d158;
+  --desk:linear-gradient(160deg,#1a1b1f,#121215); color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--text)}
+.wrap{max-width:1320px;margin:0 auto;padding:36px 16px 64px;display:grid;gap:32px}
+header{display:grid;gap:8px;max-width:760px}
+.eyebrow{font:600 12px/1 var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font:600 32px/1.15 var(--display);letter-spacing:-.02em;margin:0}
+h2{font:600 20px/1.25 var(--display);margin:0}
+p{margin:0}
+.muted{color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg-page{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--surface)}
+.seg-page button{border:0;background:none;color:var(--muted);font:600 13px/1 var(--text);padding:7px 14px;border-radius:999px;cursor:pointer}
+.seg-page button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+@media (max-width:1100px){.grid{grid-template-columns:1fr}}
+.concept{display:grid;gap:14px;min-width:0}
+.concept-head{display:flex;align-items:baseline;gap:10px}
+.concept-head .tag{font:600 12px/1 var(--mono);color:var(--muted)}
+.desk{background:var(--desk);border-radius:16px;padding:28px 16px;display:grid;place-items:center;min-height:560px;overflow:hidden}
+.why{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:8px;font-size:14px}
+.why ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.why b{font-weight:600}
+.pick{border:1px solid var(--accent);border-radius:12px;padding:16px 18px;display:grid;gap:6px;max-width:860px;background:var(--surface)}
+.pick h2{color:var(--accent)}
+
+/* ---------- Fenster-Palette (mora/ui/appearance.py) ---------- */
+.mora{
+  --CARD:#111113; --TEXT:#F5F5F7; --MUTED:#AFAFB8; --BORDER:#38383F; --FIELD:#222226; --HOVER:#252529;
+  --SELECTED:#303036; --ON:#30D158; --OFF:#39393D; --GROUP:#1C1C20; --KNOB:#FFFFFF; --ISLAND:#0B0B0C;
+  --FOCUS:#8A8A96; --OKTEXT:#30D158; --shadow:0 30px 60px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06);
+  font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--TEXT);
+  -webkit-font-smoothing:antialiased; user-select:none;
+}
+.mora.light{
+  --CARD:#FAFAFC; --TEXT:#202024; --MUTED:#606068; --BORDER:#DEDEE5; --FIELD:#EEEEF2; --HOVER:#F0F0F4;
+  --SELECTED:#E5E5EC; --ON:#34C759; --OFF:#D1D1D6; --GROUP:#FFFFFF; --ISLAND:#FAFAFC; --FOCUS:#80808C; --OKTEXT:#1E7B36;
+  --shadow:0 30px 60px rgba(30,30,40,.18),0 0 0 1px rgba(0,0,0,.06);
+}
+.mora button{font:inherit;color:inherit}
+.mora :focus-visible{outline:2px solid var(--FOCUS);outline-offset:2px}
+.sw{appearance:none;-webkit-appearance:none;width:42px;height:26px;border-radius:13px;background:var(--OFF);position:relative;cursor:pointer;flex:none;transition:background .2s ease;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--KNOB);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.3,.7,.2,1)}
+.sw:checked{background:var(--ON)}
+.sw:checked::after{transform:translateX(16px)}
+.sw.sm{width:34px;height:21px}
+.sw.sm::after{width:15px;height:15px}
+.sw.sm:checked::after{transform:translateX(13px)}
+.segm{display:flex;background:var(--FIELD);border-radius:9px;padding:2px;gap:2px}
+.segm button{flex:1;border:0;background:none;padding:6px 8px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--MUTED);cursor:pointer}
+.segm button[aria-pressed="true"]{background:var(--SELECTED);color:var(--TEXT);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.kbd{font:600 11px/1 var(--text);border:1px solid var(--BORDER);border-radius:5px;padding:3px 5px;color:var(--MUTED)}
+.ico{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.dim{opacity:.38;pointer-events:none;transition:opacity .2s}
+
+/* ---------- A: Insel ---------- */
+.A{width:340px;background:var(--ISLAND);border-radius:30px;box-shadow:var(--shadow);padding:14px;display:grid;gap:6px}
+.A .top{display:flex;align-items:center;gap:10px;padding:6px 6px 10px}
+.A .dot{width:9px;height:9px;border-radius:50%;background:var(--ON);box-shadow:0 0 10px var(--ON);transition:.2s}
+.A .dot.off{background:var(--OFF);box-shadow:none}
+.A .name{font:600 17px/1 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.01em}
+.A .state{font-size:12.5px;color:var(--MUTED);margin-left:auto;margin-right:4px}
+.A .row{background:var(--GROUP);border-radius:20px;overflow:hidden;transition:background .2s}
+.A .rh{display:flex;align-items:center;gap:12px;padding:13px 14px 13px 16px;cursor:pointer}
+.A .rh .t{display:grid;gap:1px;flex:1;min-width:0}
+.A .rh .t b{font-weight:600;font-size:14.5px}
+.A .rh .t span{font-size:12px;color:var(--MUTED);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A .chev{width:14px;height:14px;color:var(--MUTED);transition:transform .25s}
+.A .row.open .chev{transform:rotate(90deg)}
+.A .rb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s cubic-bezier(.3,.7,.2,1)}
+.A .row.open .rb{grid-template-rows:1fr}
+.A .rb>div{overflow:hidden}
+.A .rbi{padding:0 16px 14px;display:grid;gap:10px}
+.A .opt{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.A .opt small{display:block;color:var(--MUTED);font-size:11.5px}
+.A .foot{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 2px;font-size:11.5px;color:var(--MUTED)}
+
+/* ---------- B: Probeblatt ---------- */
+.B{width:440px;max-width:100%;background:var(--CARD);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.B .title{display:flex;align-items:center;gap:10px;padding:14px 18px 8px}
+.B .title b{font:600 15px/1 "Segoe UI Variable Display","Segoe UI",sans-serif}
+.B .title .x{margin-left:auto;color:var(--MUTED);font-size:16px}
+.B .sample{margin:6px 14px 4px;background:var(--FIELD);border-radius:12px;padding:16px 16px 14px;display:grid;gap:8px;min-height:116px;position:relative}
+.B .sample .lbl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--MUTED)}
+.B .line{font-size:15px;line-height:2.75;margin-top:-4px}
+.B .fix{background:linear-gradient(transparent 82%,color-mix(in srgb,var(--ON) 55%,transparent) 82%);border-radius:2px;transition:background .2s}
+.B .ai{background:linear-gradient(transparent 82%,color-mix(in srgb,#64D2FF 60%,transparent) 82%)}
+.B .ghost{color:var(--MUTED)}
+.B .caret{display:inline-block;width:1.5px;height:1.1em;background:var(--TEXT);vertical-align:-2px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.B .bubble{position:relative;display:inline-block;line-height:1.25}
+.B .bubble .card{position:absolute;bottom:calc(100% + 1px);left:-7px;background:var(--CARD);border:1px solid var(--BORDER);border-radius:8px;padding:0 8px;font-size:12.5px;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.25);line-height:1.45}
+.B .bubble .card i{font-style:normal;color:var(--MUTED);font-size:11px;margin-left:6px}
+.B .legend{display:flex;gap:14px;font-size:11.5px;color:var(--MUTED)}
+.B .legend span::before{content:"";display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px;background:var(--c)}
+.B .sec{padding:10px 18px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--MUTED)}
+.B .list{margin:0 14px;background:var(--GROUP);border-radius:12px}
+.B .li{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--BORDER)}
+.B .li:first-child{border-top:0}
+.B .li .t{flex:1;display:grid;gap:1px}
+.B .li .t b{font-weight:600;font-size:13.5px}
+.B .li .t span{font-size:11.5px;color:var(--MUTED)}
+.B .li .segm{width:190px}
+.B .end{padding:12px 18px 16px;font-size:11.5px;color:var(--MUTED);display:flex;justify-content:space-between;align-items:center}
+
+/* ---------- C: Kacheln ---------- */
+.C{width:380px;max-width:100%;background:var(--CARD);border-radius:22px;box-shadow:var(--shadow);padding:16px;display:grid;gap:12px}
+.C .hd{display:flex;align-items:center;gap:10px;padding:2px 4px}
+.C .hd b{font:600 15px/1 "Segoe UI Variable Display","Segoe UI",sans-serif}
+.C .pill{margin-left:auto;display:flex;align-items:center;gap:7px;background:var(--FIELD);border-radius:999px;padding:5px 6px 5px 11px;font-size:12px;font-weight:600}
+.C .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.C .tile{position:relative;aspect-ratio:1/1.08;border:0;border-radius:18px;background:var(--GROUP);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:12px;cursor:pointer;text-align:left;transition:background .2s,box-shadow .2s}
+.C .tile .orb{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--OFF);color:var(--MUTED);transition:.2s}
+.C .tile.on .orb{background:var(--ON);color:#06240f}
+.C .tile b{font-weight:600;font-size:13px;line-height:1.2}
+.C .tile span{font-size:11px;color:var(--MUTED)}
+.C .tile.sel{box-shadow:inset 0 0 0 1.5px var(--TEXT)}
+.C .tile .more{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:var(--MUTED)}
+.C .tile .more:hover{background:var(--HOVER)}
+.C .detail{background:var(--GROUP);border-radius:18px;padding:14px 16px;display:grid;gap:12px;min-height:178px}
+.C .detail h4{margin:0;font:600 14px/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif}
+.C .detail p{font-size:12px;color:var(--MUTED);margin-top:-6px}
+.C .opt{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.C .opt small{display:block;color:var(--MUTED);font-size:11.5px}
+.C .meter{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--MUTED);padding:0 4px}
+.C .meter i{flex:1;height:4px;border-radius:2px;background:var(--FIELD);position:relative;overflow:hidden}
+.C .meter i::after{content:"";position:absolute;inset:0;width:var(--w,60%);background:var(--ON);border-radius:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">mora · Einstellungsfenster · 19. Oktober 2026</div>
+  <h1>Drei Entwürfe für ein neues Einstellungsfenster</h1>
+  <p class="muted">Umfang wie besprochen: nur Autofill, Autokorrektur und lokale KI (Englisch zuerst). Alles ist klickbar: Schalter, Auswahlen, aufklappbare Zeilen. Die Fenster nutzen die Insel-Palette aus <code>appearance.py</code>; die App-Texte sind englisch wie im Release.</p>
+  <div class="bar">
+    <span class="muted" style="font-size:13px">Fenster zeigen:</span>
+    <div class="seg-page" role="group" aria-label="Fensterfarbe">
+      <button type="button" aria-pressed="true" data-win="dark">Dunkel</button>
+      <button type="button" aria-pressed="false" data-win="light">Hell</button>
+    </div>
+  </div>
+</header>
+
+<div class="grid">
+
+<!-- ================= A ================= -->
+<section class="concept">
+  <div class="concept-head"><h2>A · Insel</h2><span class="tag">340 px</span></div>
+  <div class="desk">
+    <div class="mora A" id="A">
+      <div class="top">
+        <span class="dot" data-a="dot"></span>
+        <span class="name">mora</span>
+        <span class="state" data-a="state">On · English</span>
+        <input type="checkbox" class="sw" checked aria-label="mora on" data-a="master">
+      </div>
+      <div data-a="rows">
+        <div class="row open" style="margin-bottom:6px">
+          <div class="rh" data-acc>
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 12h9"/><path d="M4 7h14"/><path d="M4 17h5" opacity=".45"/><path d="m16 15 3 3-3 3"/></svg>
+            <div class="t"><b>Autofill</b><span data-a="sum-fill">Tab accepts · card above the word</span></div>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+            <input type="checkbox" class="sw" checked aria-label="Autofill" data-a="fill">
+          </div>
+          <div class="rb"><div><div class="rbi">
+            <div class="opt"><span>Show suggestion as</span></div>
+            <div class="segm" data-a="style"><button type="button" aria-pressed="true">Card</button><button type="button" aria-pressed="false">Inline</button></div>
+            <div class="opt"><span>Add space after Tab<small>Keep typing without a second key</small></span><input type="checkbox" class="sw sm" checked aria-label="Add space after Tab"></div>
+          </div></div></div>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <div class="rh" data-acc>
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 18 9 6l5 12"/><path d="M5.8 14h6.4"/><path d="m15 15 2.5 2.5L22 12"/></svg>
+            <div class="t"><b>Autocorrect</b><span>Commas on · neutral tone</span></div>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+            <input type="checkbox" class="sw" checked aria-label="Autocorrect">
+          </div>
+          <div class="rb"><div><div class="rbi">
+            <div class="opt"><span>Add missing commas</span><input type="checkbox" class="sw sm" checked aria-label="Commas"></div>
+            <div class="opt"><span>Tone<small>I am ↔ I'm</small></span></div>
+            <div class="segm"><button type="button" aria-pressed="false">Casual</button><button type="button" aria-pressed="true">Neutral</button><button type="button" aria-pressed="false">Formal</button></div>
+            <div class="opt"><span>Undo a correction<small>Ctrl+Z right after it</small></span><span class="kbd">Ctrl Z</span></div>
+          </div></div></div>
+        </div>
+        <div class="row">
+          <div class="rh" data-acc>
+            <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
+            <div class="t"><b>Local AI</b><span>On this PC · English</span></div>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+            <input type="checkbox" class="sw" checked aria-label="Local AI">
+          </div>
+          <div class="rb"><div><div class="rbi">
+            <div class="opt"><span>Runs on your processor.<small>Nothing you type leaves this PC.</small></span></div>
+            <div class="opt"><span>English</span><span style="color:var(--OKTEXT);font-size:12px;font-weight:600">Ready</span></div>
+            <div class="opt"><span style="color:var(--MUTED)">German</span><span style="color:var(--MUTED);font-size:12px">Coming later</span></div>
+          </div></div></div>
+        </div>
+      </div>
+      <div class="foot"><span>Pause anywhere</span><span class="kbd">Ctrl Shift F11</span></div>
+    </div>
+  </div>
+  <div class="why">
+    <p><b>Idee:</b> Das Fenster ist die aufgeklappte Insel. Drei Zeilen, je ein Schalter; ein Klick auf die Zeile klappt ihre zwei, drei Feinheiten auf – immer nur eine zugleich.</p>
+    <ul>
+      <li><b>Gut:</b> gleiche Form, Farbe und Bewegung wie die Notch – mora fühlt sich wie <i>ein</i> Ding an. Kleinste Fläche, nichts zu suchen.</li>
+      <li><b>Kostet:</b> wenig Platz für Erklärungen; wer nicht weiß, was „Card / Inline“ heißt, sieht es nicht.</li>
+      <li><b>Tk-Aufwand:</b> gering – Canvas mit runden Ecken gibt es schon (notch_render).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= B ================= -->
+<section class="concept">
+  <div class="concept-head"><h2>B · Probeblatt</h2><span class="tag">440 px</span></div>
+  <div class="desk">
+    <div class="mora B" id="B">
+      <div class="title"><b>mora</b><span class="muted" style="font-size:12.5px;color:var(--MUTED)">Writing · English</span><span class="x">×</span></div>
+      <div class="sample">
+        <div class="lbl">What you type becomes</div>
+        <div class="line" data-b="line"></div>
+        <div class="legend"><span style="--c:var(--ON)">Autocorrect</span><span style="--c:#64D2FF" data-b="leg-ai">Local AI</span></div>
+      </div>
+      <div class="sec">Autofill</div>
+      <div class="list">
+        <div class="li"><div class="t"><b>Suggest the rest of the word</b><span>Tab accepts</span></div><input type="checkbox" class="sw" checked data-b="fill" aria-label="Autofill"></div>
+        <div class="li" data-b="fillopts"><div class="t"><b>Look</b></div><div class="segm" data-b="look"><button type="button" aria-pressed="true">Card</button><button type="button" aria-pressed="false">Inline</button></div></div>
+      </div>
+      <div class="sec">Autocorrect</div>
+      <div class="list">
+        <div class="li"><div class="t"><b>Fix typos as you go</b><span>Ctrl+Z right after undoes it</span></div><input type="checkbox" class="sw" checked data-b="fix" aria-label="Autocorrect"></div>
+        <div class="li" data-b="fixopts1"><div class="t"><b>Commas</b></div><input type="checkbox" class="sw sm" checked data-b="comma" aria-label="Commas"></div>
+        <div class="li" data-b="fixopts2"><div class="t"><b>Tone</b></div><div class="segm" data-b="tone"><button type="button" aria-pressed="false" data-v="casual">Casual</button><button type="button" aria-pressed="true" data-v="neutral">Neutral</button><button type="button" aria-pressed="false" data-v="formal">Formal</button></div></div>
+      </div>
+      <div class="sec">Local AI</div>
+      <div class="list">
+        <div class="li"><div class="t"><b>Understand the whole sentence</b><span>Runs on this PC · English now, German later</span></div><input type="checkbox" class="sw" checked data-b="ai" aria-label="Local AI"></div>
+      </div>
+      <div class="end"><span>Pause anywhere</span><span class="kbd">Ctrl Shift F11</span></div>
+    </div>
+  </div>
+  <div class="why">
+    <p><b>Idee:</b> Oben steht ein Probesatz, der sich bei jedem Schalter sofort ändert. Man liest nicht, was eine Einstellung tut – man sieht es. Probier „Tone“ und „Local AI“.</p>
+    <ul>
+      <li><b>Gut:</b> selbsterklärend, auch für Tester ohne Einweisung; macht den Unterschied der lokalen KI sichtbar („their going“ → „they're going“).</li>
+      <li><b>Kostet:</b> größte Fläche der drei; der Probesatz muss gepflegt werden, sonst lügt er.</li>
+      <li><b>Tk-Aufwand:</b> mittel – Probesätze fest hinterlegt, oder später echt durch den Motor gerechnet (dann ehrlich, aber Ladezeit).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= C ================= -->
+<section class="concept">
+  <div class="concept-head"><h2>C · Kacheln</h2><span class="tag">380 px</span></div>
+  <div class="desk">
+    <div class="mora C" id="C">
+      <div class="hd"><b>mora</b><div class="pill"><span data-c="lang">English</span><input type="checkbox" class="sw sm" checked aria-label="mora on" data-c="master"></div></div>
+      <div class="tiles" data-c="tiles">
+        <button type="button" class="tile on sel" data-k="fill" aria-pressed="true">
+          <span class="orb"><svg class="ico" viewBox="0 0 24 24"><path d="M4 12h9"/><path d="M4 7h14"/><path d="M4 17h5" opacity=".45"/><path d="m16 15 3 3-3 3"/></svg></span>
+          <span class="more" data-more title="Options">•••</span>
+          <span><b>Autofill</b><br><span data-sub>On</span></span>
+        </button>
+        <button type="button" class="tile on" data-k="fix" aria-pressed="true">
+          <span class="orb"><svg class="ico" viewBox="0 0 24 24"><path d="M4 18 9 6l5 12"/><path d="M5.8 14h6.4"/><path d="m15 15 2.5 2.5L22 12"/></svg></span>
+          <span class="more" data-more title="Options">•••</span>
+          <span><b>Autocorrect</b><br><span data-sub>On</span></span>
+        </button>
+        <button type="button" class="tile on" data-k="ai" aria-pressed="true">
+          <span class="orb"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span>
+          <span class="more" data-more title="Options">•••</span>
+          <span><b>Local AI</b><br><span data-sub>On</span></span>
+        </button>
+      </div>
+      <div class="detail" data-c="detail"></div>
+      <div class="meter"><span>Model</span><i style="--w:100%"></i><span>Ready on CPU</span></div>
+    </div>
+  </div>
+  <div class="why">
+    <p><b>Idee:</b> Wie das Windows-/macOS-Kontrollzentrum: drei große Kacheln, ein Klick schaltet. Die Feinheiten liegen hinter „•••“ und erscheinen in einer Fläche darunter.</p>
+    <ul>
+      <li><b>Gut:</b> Zustand auf einen Blick, große Trefferflächen, vertrautes Muster aus dem System.</li>
+      <li><b>Kostet:</b> zwei Bedienwege je Kachel (Fläche = schalten, ••• = Optionen) – leicht verwechselt; wirkt eher „Werkzeug“ als „ruhig“.</li>
+      <li><b>Tk-Aufwand:</b> gering bis mittel.</li>
+    </ul>
+  </div>
+</section>
+
+</div>
+
+<div class="pick">
+  <h2>Meine Empfehlung: A, mit dem Probesatz aus B</h2>
+  <p>Bei nur drei Funktionen ist ein eigenes Fenster mit Navigation zu groß – A ist die ruhigste Lösung und setzt die Insel fort, die du schon magst. Was A fehlt, ist die Erklärung; die liefert B am besten. Vorschlag: A als Grundform, und in der aufgeklappten Zeile steht eine einzelne Probezeile („teh → the“, „their going → they're going“), die auf die Schalter reagiert. C würde ich nur nehmen, wenn später wieder deutlich mehr Funktionen dazukommen.</p>
+  <p class="muted" style="font-size:13.5px">Nichts davon ist gebaut oder committet; die laufende App ist unberührt. Wähle A, B, C oder eine Mischung – dann setze ich es in Tk um und zeige es über tools/preview_focused.py ohne Fokusraub.</p>
+</div>
+
+</div>
+
+<script>
+// Fensterfarbe für alle drei Entwürfe
+document.querySelectorAll('[data-win]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-win]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  document.querySelectorAll('.mora').forEach(m=>m.classList.toggle('light',b.dataset.win==='light'));
+}));
+// Segment-Auswahl (generisch)
+document.querySelectorAll('.mora .segm').forEach(s=>s.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  s.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  s.dispatchEvent(new Event('change',{bubbles:true}));
+}));
+
+/* ---------- A ---------- */
+(()=>{
+  const A=document.getElementById('A');
+  A.querySelectorAll('[data-acc]').forEach(h=>h.addEventListener('click',e=>{
+    if(e.target.closest('input')) return;
+    const row=h.parentElement, was=row.classList.contains('open');
+    A.querySelectorAll('.row').forEach(r=>r.classList.remove('open'));
+    if(!was) row.classList.add('open');
+  }));
+  A.querySelectorAll('.rh .sw').forEach(sw=>sw.addEventListener('change',()=>{
+    const sub=sw.closest('.row').querySelector('.rb'); sub.classList.toggle('dim',!sw.checked);
+  }));
+  const m=A.querySelector('[data-a=master]');
+  m.addEventListener('change',()=>{
+    A.querySelector('[data-a=dot]').classList.toggle('off',!m.checked);
+    A.querySelector('[data-a=state]').textContent=m.checked?'On · English':'Paused';
+    A.querySelector('[data-a=rows]').classList.toggle('dim',!m.checked);
+  });
+  A.querySelector('[data-a=style]').addEventListener('change',e=>{
+    const card=e.currentTarget.querySelector('[aria-pressed=true]').textContent==='Card';
+    A.querySelector('[data-a=sum-fill]').textContent='Tab accepts · '+(card?'card above the word':'grey text after the cursor');
+  });
+})();
+
+/* ---------- B ---------- */
+(()=>{
+  const B=document.getElementById('B'), q=s=>B.querySelector(`[data-b=${s}]`);
+  const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  function render(){
+    const fill=q('fill').checked, fix=q('fix').checked, comma=q('comma').checked, ai=q('ai').checked;
+    const look=q('look').querySelector('[aria-pressed=true]').textContent;
+    const tone=q('tone').querySelector('[aria-pressed=true]').dataset.v;
+    ['fillopts'].forEach(k=>q(k).classList.toggle('dim',!fill));
+    ['fixopts1','fixopts2'].forEach(k=>q(k).classList.toggle('dim',!fix));
+    const w=(raw,good,cls)=>raw===good?esc(raw):`<span class="${cls}">${esc(good)}</span>`;
+    let parts=[];
+    // "honestly i dont think their going to make teh meeting tomor"
+    parts.push(fix?w('honestly','Honestly','fix'):'honestly');
+    parts.push(fix&&comma?'<span class="fix">,</span> ':' ');
+    parts.push(fix?w('i','I','fix'):'i'); parts.push(' ');
+    const dont=tone==='formal'?'do not':"don't";
+    parts.push(fix?`<span class="fix">${dont}</span>`:'dont'); parts.push(' think ');
+    parts.push(ai?`<span class="ai">they're</span>`:'their'); parts.push(' going to make ');
+    parts.push(fix?w('teh','the','fix'):'teh'); parts.push(' meeting ');
+    if(fill && look==='Card') parts.push(`<span class="bubble"><span class="card">tomorrow<i>Tab</i></span>tomor</span><span class="caret"></span>`);
+    else if(fill) parts.push(`tomor<span class="caret"></span><span class="ghost">row</span>`);
+    else parts.push('tomor<span class="caret"></span>');
+    q('line').innerHTML=parts.join('');
+    q('leg-ai').style.opacity=ai?1:.35;
+  }
+  B.addEventListener('change',render); render();
+})();
+
+/* ---------- C ---------- */
+(()=>{
+  const C=document.getElementById('C'), det=C.querySelector('[data-c=detail]');
+  const views={
+    fill:`<h4>Autofill</h4><p>Suggests the rest of the word. Tab accepts.</p>
+      <div class="segm"><button type="button" aria-pressed="true">Card</button><button type="button" aria-pressed="false">Inline</button></div>
+      <div class="opt"><span>Add space after Tab<small>Keep typing without a second key</small></span><input type="checkbox" class="sw sm" checked aria-label="Space after Tab"></div>`,
+    fix:`<h4>Autocorrect</h4><p>Fixes typos as you go. Ctrl+Z right after undoes it.</p>
+      <div class="opt"><span>Add missing commas</span><input type="checkbox" class="sw sm" checked aria-label="Commas"></div>
+      <div class="segm"><button type="button" aria-pressed="false">Casual</button><button type="button" aria-pressed="true">Neutral</button><button type="button" aria-pressed="false">Formal</button></div>`,
+    ai:`<h4>Local AI</h4><p>Reads the whole sentence. Runs on your processor – nothing leaves this PC.</p>
+      <div class="opt"><span>English</span><span style="color:var(--OKTEXT);font-size:12px;font-weight:600">Ready</span></div>
+      <div class="opt"><span style="color:var(--MUTED)">German</span><span style="color:var(--MUTED);font-size:12px">Coming later</span></div>`
+  };
+  function show(k){
+    C.querySelectorAll('.tile').forEach(t=>t.classList.toggle('sel',t.dataset.k===k));
+    det.innerHTML=views[k];
+    det.querySelectorAll('.segm').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;s.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));}));
+    det.classList.toggle('dim',!C.querySelector(`.tile[data-k=${k}]`).classList.contains('on'));
+  }
+  C.querySelectorAll('.tile').forEach(t=>t.addEventListener('click',e=>{
+    if(e.target.closest('[data-more]')){show(t.dataset.k);return;}
+    const on=!t.classList.contains('on'); t.classList.toggle('on',on); t.setAttribute('aria-pressed',on);
+    t.querySelector('[data-sub]').textContent=on?'On':'Off';
+    if(t.classList.contains('sel')) det.classList.toggle('dim',!on);
+  }));
+  const m=C.querySelector('[data-c=master]');
+  m.addEventListener('change',()=>{
+    C.querySelector('[data-c=tiles]').classList.toggle('dim',!m.checked);
+    det.classList.toggle('dim',!m.checked);
+    C.querySelector('[data-c=lang]').textContent=m.checked?'English':'Paused';
+  });
+  show('fill');
+})();
+</script>
+</body>
+</html>

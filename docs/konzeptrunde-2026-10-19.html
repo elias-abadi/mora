@@ -1,0 +1,265 @@
+<title>mora Konzeptrunde</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one reading column; results as compact tables; decisions as a short list of cards at the end. */
+:root{
+  --bg:#f4f4f2; --surface:#ffffff; --fg:#1c1c1e; --muted:#6b6b70; --line:#e1e1dd;
+  --accent:#1f9d4c; --accent-soft:rgba(31,157,76,.10); --warn:#b45309; --warn-soft:rgba(180,83,9,.10);
+  --display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+  --text:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b0b0c; --surface:#161618; --fg:#ececee; --muted:#8e8e93; --line:#2a2a2d;
+  --accent:#30d158; --accent-soft:rgba(48,209,88,.12); --warn:#ff9f0a; --warn-soft:rgba(255,159,10,.12); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b0b0c; --surface:#161618; --fg:#ececee; --muted:#8e8e93; --line:#2a2a2d;
+  --accent:#30d158; --accent-soft:rgba(48,209,88,.12); --warn:#ff9f0a; --warn-soft:rgba(255,159,10,.12); color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15.5px/1.6 var(--text)}
+.wrap{max-width:860px;margin:0 auto;padding-block:40px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:40px}
+header{display:grid;gap:8px}
+.eyebrow{font:600 12px/1 var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font:600 34px/1.15 var(--display);letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font:600 22px/1.25 var(--display);letter-spacing:-.01em;margin:0;text-wrap:balance}
+h3{font:600 16px/1.35 var(--display);margin:0}
+p{margin:0;max-width:68ch}
+.lead{font-size:17px;color:var(--fg)}
+.muted{color:var(--muted)}
+section{display:grid;gap:16px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.sum{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:4px;min-width:0}
+.sum .n{font:600 26px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.sum .n small{font-size:14px;color:var(--muted);font-weight:500}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px;min-width:560px}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+thead th{font:600 12px/1.3 var(--text);color:var(--muted);letter-spacing:.03em;text-transform:uppercase;background:transparent}
+tbody tr:last-child td{border-bottom:0}
+tr.win td{background:var(--accent-soft)}
+td.good{color:var(--accent);font-weight:600}
+.note{font-size:13.5px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 11.5px/1 var(--text);letter-spacing:.03em;padding:5px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.chip.done{color:var(--accent);border-color:var(--accent)}
+.chip.open{color:var(--warn);border-color:var(--warn)}
+.item{display:grid;gap:8px;padding:16px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0;padding-top:0}
+.decide{display:grid;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;gap:10px;min-width:0}
+.opts{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.opts li{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:baseline}
+.opts b.k{font:600 12px/1 var(--mono);color:var(--muted)}
+code,.path{font:13px/1.4 var(--mono);background:var(--accent-soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+ul.plain{margin:0;padding-left:18px;display:grid;gap:6px;max-width:68ch}
+.rec{color:var(--accent);font-weight:600}
+</style>
+
+<div class="wrap">
+<header>
+  <span class="eyebrow">mora · lokale KI · 19. Oktober 2026</span>
+  <h1>Konzeptrunde: weniger Fehler, ruhigere Karte, deine Wendungen</h1>
+  <p class="lead">Runde 1 hat Fehler und Flackern gemessen und behoben, Runde 2 hat deine drei Entscheidungen eingebaut und ausgemessen, wie nah mora an „es weiß, was ich denke“ kommt. Alles liegt auf dem Zweig <code>lokal-ki</code> in <span class="path">C:\idee\mora-lokal</span>, noch nicht committet und noch nicht in der laufenden App getestet.</p>
+</header>
+
+<section aria-label="Kurzfassung">
+  <div class="summary">
+    <div class="sum"><span class="eyebrow">Restfehler im Text</span><span class="n" id="k1">−43 %<small> bei 5 % Tippfehlern</small></span><span class="muted">1,68 → 0,96 % der Wörter, mit Rückblick</span></div>
+    <div class="sum"><span class="eyebrow">Falsche Karten</span><span class="n">−14 %<small> je 100 Wörter</small></span><span class="muted">33,6 → 29,0, dazu 1,7 Punkte mehr Tasten gespart</span></div>
+    <div class="sum"><span class="eyebrow">Leere Frames beim Tippen</span><span class="n">0<small> statt 2–4</small></span><span class="muted">bei jeder Taste, die nicht mehr zur Karte passte</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>So wurde gemessen</h2>
+  <p>Neu ist <code>eval/typing_sim.py</code>: ein simulierter Schreiber tippt jeden Satz Taste für Taste mit Tippfehlern aus moras Rauschmodell, drückt Tab genau dann, wenn die Karte das gemeinte Wort zeigt, und sonst entscheidet die Wortkorrektur beim Leerzeichen. Gemessen wird, was am Ende <b>falsch stehen bleibt</b>, wie viele Tasten gespart werden, wie oft eine <b>falsche Karte</b> erscheint und wie oft die Karte pro Wort <b>wechselt</b> (ein Maß für Unruhe). Abgestimmt auf <code>en_dev</code> (873 Wörter), berichtet auf dem Testsatz <code>sentences_en</code> (417 Wörter). Modell: mora-360m auf der CPU.</p>
+</section>
+
+<section>
+  <h2>Modell-Logik: Ergebnisse</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Testsatz</th><th>Restfehler</th><th>Tasten gespart</th><th>Falsche Karten / 100 W.</th><th>Kartenwechsel / Wort</th></tr></thead>
+    <tbody>
+      <tr><td colspan="5" class="muted" style="text-align:left">5 % Tippfehler je Buchstabe (81 von 417 Wörtern vertippt)</td></tr>
+      <tr><td>Heute (exakter Präfix, Schwelle 0,5)</td><td>1,68 %</td><td>37,5 %</td><td>33,6</td><td>1,26</td></tr>
+      <tr><td>Neu: tippfehlertolerant</td><td>1,44 %</td><td class="good">39,2 %</td><td class="good">29,0</td><td>1,26</td></tr>
+      <tr class="win"><td>Neu + Rückblick</td><td class="good">0,96 %</td><td class="good">39,2 %</td><td class="good">29,0</td><td>1,26</td></tr>
+      <tr><td colspan="5" class="muted" style="text-align:left">10 % Tippfehler je Buchstabe (131 von 417 Wörtern vertippt)</td></tr>
+      <tr><td>Heute</td><td>5,04 %</td><td>36,3 %</td><td>33,1</td><td>1,23</td></tr>
+      <tr><td>Neu: tippfehlertolerant</td><td>4,32 %</td><td class="good">37,7 %</td><td>33,8</td><td>1,31</td></tr>
+      <tr class="win"><td>Neu + Rückblick</td><td class="good">2,64 %</td><td class="good">37,7 %</td><td>33,8</td><td>1,31</td></tr>
+      <tr><td colspan="5" class="muted" style="text-align:left">Ohne Tippfehler (darf nichts kaputt machen)</td></tr>
+      <tr><td>Heute</td><td>0 %</td><td>42,1 %</td><td>32,6</td><td>1,30</td></tr>
+      <tr><td>Neu + Rückblick</td><td class="good">0 %</td><td>42,0 %</td><td class="good">26,9</td><td>1,24</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Schwelle 0,45. Mit 0,5 wären es auf sauberem Text noch weniger falsche Karten (23,5), aber 1,2 Punkte weniger Ersparnis; du wolltest eher mehr Vorschläge. Bei 10 % Tippfehlern bleibt die Zahl falscher Karten gleich, der Gewinn liegt dort bei den Restfehlern. Der Rückblick hat in keinem Lauf ein richtiges Wort verändert (auch nicht auf sauberem Text, 367 von 367 Wörtern geprüft).</p>
+
+  <div class="item">
+    <div class="chips"><span class="chip done">eingebaut</span><span class="chip">Schalter MORA_TYPO_TOLERANT=0</span></div>
+    <h3>1. Tippfehlertolerantes Autofill</h3>
+    <p>Bisher verschwand die Karte beim ersten Tippfehler im Wortanfang, genau dann, wenn sie am meisten helfen würde. Jetzt bewertet mora jedes Wort mit P(Wort | Kontext) × P(Getipptes | Anfang dieses Wortes) über denselben Tippkanal wie die Korrektur. Aus <code>recie</code> wird die Karte <code>✓ receive</code>, Tab schreibt das Wort richtig. Eine Karte erscheint ab 45 % Sicherheit, Reparatur-Karten brauchen drei Buchstaben und 70 %. Kosten: 1,5 ms je Taste, kein zusätzlicher Modellaufruf. Code: <code>mora/ai/suggest.py</code>, verdrahtet in <code>core._ai_suggestion</code>.</p>
+  </div>
+  <div class="item">
+    <div class="chips"><span class="chip done">in Runde 2 eingebaut</span></div>
+    <h3>2. Rückblick: das vorige Wort noch einmal prüfen</h3>
+    <p>Sobald das nächste Wort fertig ist, wird ein verdächtiges Wort (unbekannt, schon geändert, oder eine Verbform) neu entschieden: linke Bewertung plus P(nächstes Wort | …, Kandidat). Das löst Fälle, die mit linkem Kontext allein nicht gehen: <code>ths is</code> → this, und <code>What do you</code> behält „do“ statt „does“. Behebt 40–50 % der verbliebenen Fehler, kostet etwa 230 ms im Hintergrund für gut 40 % der Wörter. Weil die Korrektur dabei ein Wort zurückgreift, setzt mora sie erst in einer Tipp-Pause ein (Entscheidung 3).</p>
+  </div>
+  <div class="item">
+    <div class="chips"><span class="chip">getestet, verworfen</span></div>
+    <h3>3. Was nicht trug</h3>
+    <ul class="plain">
+      <li><b>Nur Karten mit ≥2 gesparten Buchstaben:</b> 40 % weniger falsche Karten, aber 3 Punkte weniger Ersparnis. Du wolltest eher mehr Vorschläge.</li>
+      <li><b>Erwarteter Nutzen p × Buchstaben ≥ 1,5 / 2:</b> sehr ruhig (0,57 Wechsel/Wort), kostet aber 5 bis 14 Punkte Ersparnis.</li>
+      <li><b>Haltende Karte (Hysterese):</b> praktisch kein Effekt, die Karte wechselt meist, weil das Modell ein anderes Wort wirklich vorzieht.</li>
+      <li><b>Höhere Schwelle 0,6 auf der alten Logik:</b> weniger falsche Karten, aber 2,4 Punkte weniger Ersparnis. Die neue Logik erreicht dieselbe Ruhe ohne diesen Verlust.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Haptik: was flackerte und was jetzt anders ist</h2>
+  <div class="item">
+    <div class="chips"><span class="chip done">behoben</span><span class="chip">main.Presenter</span></div>
+    <h3>Blinken bei fast jedem Wortwechsel</h3>
+    <p>Passte ein getippter Buchstabe nicht mehr zur Karte, wurde sie sofort versteckt. Der nächste Vorschlag war Millisekunden später da, gezeichnet wurde er aber erst nach der Cursor-Messung (25 ms Wartezeit plus Abfrage, zusammen 30–60 ms). Das ergab 2–4 leere Frames, also ein Aus-und-An. Jetzt wird die Karte nur als veraltet markiert; die Cursor-Messung ersetzt sie an Ort und Stelle oder versteckt sie, wenn nichts Neues kam.</p>
+  </div>
+  <div class="item">
+    <div class="chips"><span class="chip done">behoben</span><span class="chip">main.Presenter._anchored</span></div>
+    <h3>Seitliches Wackeln</h3>
+    <p>Der Wortanfang wurde bei jeder Taste neu geschätzt (Cursor minus Breite der getippten Buchstaben) und lag jedes Mal ein, zwei Pixel woanders. Jetzt behält die Karte ihren Platz, solange dasselbe Wort auf derselben Zeile wächst.</p>
+  </div>
+  <div class="item">
+    <div class="chips"><span class="chip done">behoben</span><span class="chip">overlay._render_bubble_base</span></div>
+    <h3>Zitternde rechte Kante</h3>
+    <p>Der getippte Teil stand in einem leichteren Schnitt als der Rest. Mit jeder Taste wanderte ein Buchstabe von halbfett nach normal, die Karte wurde 1 px schmaler und die Tab-Taste rutschte. Jetzt ist alles halbfett, der getippte Teil nur leiser gefärbt: gleiche Breite bei jeder Taste.</p>
+  </div>
+  <p class="note">Diese drei Änderungen sind mit Tests abgesichert, aber noch nicht in der echten App unter Windows angesehen. Das Gefühl musst du beim nächsten Start beurteilen.</p>
+</section>
+
+<section>
+  <h2>Runde 2: deine Entscheidungen sind eingebaut</h2>
+  <div class="item">
+    <div class="chips"><span class="chip done">eingebaut</span><span class="chip">A Kapsel</span></div>
+    <h3>Kapsel, ruhig gemacht</h3>
+    <p>Bleibt die Darstellung, mit den drei Haptik-Korrekturen oben.</p>
+  </div>
+  <div class="item">
+    <div class="chips"><span class="chip done">eingebaut</span><span class="chip">Einstellung correction_mark</span></div>
+    <h3>Feine grüne Linie unter dem korrigierten Wort</h3>
+    <p>Ein zweites, durchklickbares Overlay-Fenster zeichnet eine 2-px-Linie im Insel-Grün unter das Wort, hält sie 0,35 s und blendet sie in 1,15 s aus. Die Position kommt aus dem Cursor minus der Breite des Textes danach und des Wortes selbst, in der Schrift, die mora für das Feld schätzt. Kennt mora die Schrift eines Feldes noch nicht, erscheint keine Linie statt einer falsch platzierten. Gilt für alle Korrekturen: Regeln, KI und Rückblick.</p>
+  </div>
+  <div class="item">
+    <div class="chips"><span class="chip done">eingebaut</span><span class="chip">Schalter MORA_SECOND_LOOK=0</span></div>
+    <h3>Rückblick in der Tipp-Pause</h3>
+    <p>Nach jeder Wortkorrektur reiht die KI einen zweiten Blick auf das Wort davor ein, mit niedrigster Priorität, nur für verdächtige Wörter und nur, wenn beide Wörter direkt hintereinander im selben Fenster stehen. Eine Änderung wartet, bis du 0,6 s nicht tippst, und wird dann ohne Pfeiltasten eingesetzt (derselbe Weg wie früher die Satzprüfung).</p>
+  </div>
+</section>
+
+<section>
+  <h2>Gedanken lesen: wie weit kommt das Modell?</h2>
+  <p>Gemessen mit <code>eval/predict_sim.py</code> auf fehlerfreiem Text: Nächstes-Wort-Karten, tippfehlertolerante Wortkarten und Phrasen hinter dem Wort. Tab wird nur gedrückt, wenn die ganze Karte stimmt.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Variante (Testsatz, 417 Wörter)</th><th>Tasten gespart</th><th>Falsche Karten / 100 W.</th><th>Richtiges Wort, falsche Phrase</th></tr></thead>
+    <tbody>
+      <tr><td>Bisher: eine Tab für Wort + Phrase (ab 40 %)</td><td>40,7 %</td><td>28,5</td><td>3,0</td></tr>
+      <tr><td>Ohne Phrasen</td><td>39,6 %</td><td>25,5</td><td>0</td></tr>
+      <tr><td>Strengere oder lockerere Schwellen</td><td>39,5–42,2 %</td><td>26,6–36,0</td><td>1,1</td></tr>
+      <tr class="win"><td>Neu: Tab nimmt Wort für Wort, Phrasen ab 20 %, Karte ab 50 %</td><td class="good">41,4 %</td><td class="good">26,6</td><td class="good">0</td></tr>
+      <tr><td>Größeres eigenes Modell mora-v2 (0,6 B) statt mora-360m</td><td>38,8 %</td><td>30,8</td><td>5,6</td></tr>
+    </tbody>
+  </table></div>
+  <div class="item">
+    <div class="chips"><span class="chip done">eingebaut</span><span class="chip">Schalter MORA_TAB_WORDS=0</span></div>
+    <h3>Tab nimmt eine Phrase Wort für Wort</h3>
+    <p>Steht auf der Karte „forward to hearing“, schreibt Tab „forward “ und die Karte zeigt sofort „to hearing“. Wer weiterdrückt, schreibt die Phrase Tab für Tab; wo sie nicht mehr passt, tippt man einfach weiter. Bisher machte eine falsche Phrase hinter einem richtigen Wort die ganze Karte unbrauchbar (3 von 100 Wörtern). Jetzt darf die Phrase früher erscheinen, weil ein falsches Ende nichts mehr kostet: 15 % aller Wörter kommen über die Phrase.</p>
+  </div>
+  <div class="item">
+    <div class="chips"><span class="chip done">eingebaut</span><span class="chip">Schalter MORA_FIELD_CONTEXT=0</span></div>
+    <h3>Der Text, der schon im Feld steht, ist Kontext</h3>
+    <p>Bisher kannte das Modell nur, was seit dem Klick ins Feld getippt wurde, plus den angefangenen Satz. Jetzt bekommt es bis zu 1.500 Zeichen davor, nur im Arbeitsspeicher. Wer in eine halb geschriebene Mail klickt, bekommt Vorschläge, die zur Mail passen. Das lässt sich mit Einzelsätzen nicht messen; es wirkt dort, wo Text vor dem Cursor steht.</p>
+  </div>
+  <p><b>Die ehrliche Grenze:</b> Auf fremden, handgeschriebenen Sätzen liegt ein allgemeines Modell dieser Größe bei gut 40 % gesparten Tasten, und an den Schwellen zu drehen bringt nur ±1 Punkt. Ein größeres Modell sagt sogar schlechter vorher. Das Gefühl „es weiß, was ich denke“ entsteht nur, wenn mora <i>dich</i> kennt. Dafür gibt es drei Hebel, die du entscheiden musst:</p>
+</section>
+
+<section>
+  <h2>Runde 3: deine Wendungen</h2>
+  <p>Du hast zugestimmt, dass mora deine häufigen Wendungen lokal lernt. So ist es gebaut (<code>mora/engine/phrase_memory.py</code>):</p>
+  <ul class="plain">
+    <li><b>Einmal Geschriebenes ist nicht lesbar gespeichert.</b> Eine Wortfolge, die nur einmal vorkam, liegt nur als Prüfsumme mit geheimem Schlüssel vor. Sie dient allein dazu, eine Wiederholung zu erkennen.</li>
+    <li><b>Erst beim zweiten Mal wird sie zur Wendung</b> und als Text gespeichert. Zahlen, Adressen und Links unterbrechen eine Wendung und gehören nie dazu.</li>
+    <li><b>Verschlüsselt für dein Windows-Konto</b> (DPAPI) in <code>phrases.bin</code>, verlässt den PC nie.</li>
+    <li><b>Sichtbar und löschbar:</b> Einstellungen → Words → My phrases. Dort gibt es den Schalter, jede Wendung (Enter löscht sie) und „Delete all phrases“, das auch alle Prüfsummen und den Schlüssel verwirft.</li>
+    <li><b>Grundsätzlich aus</b> (Einstellung <code>learn_phrases</code>), in deinem lokalen Profil eingeschaltet.</li>
+    <li><b>Vorhersage:</b> Der längste passende Kontext (bis vier Wörter, Satzende und Zeilenumbruch zählen mit) schlägt das Modell, also auch „nach dieser Schlusszeile kommt mein Gruß“. Ein einzelnes Wort als Kontext zählt erst ab fünf Wiederholungen.</li>
+  </ul>
+  <div class="tbl"><table>
+    <thead><tr><th>Gemessen (fehlerfreies Tippen)</th><th>Tasten gespart</th><th>2. Hälfte</th><th>Falsche Karten / 100 W.</th><th>Wörter aus eigenen Wendungen</th></tr></thead>
+    <tbody>
+      <tr><td colspan="5" class="muted" style="text-align:left">Persona-Strom: 85 Chats und Mails einer Projektleiterin in Schreibreihenfolge, handgeschrieben</td></tr>
+      <tr><td>Ohne Gedächtnis</td><td>51,2 %</td><td>50,6 %</td><td>18,5</td><td>0 %</td></tr>
+      <tr class="win"><td>Mit Gedächtnis (lernt beim Schreiben)</td><td class="good">56,3 %</td><td class="good">58,4 %</td><td>22,3</td><td class="good">23,7 %</td></tr>
+      <tr><td colspan="5" class="muted" style="text-align:left">Testsatz ohne Wiederholungen (darf nicht schaden)</td></tr>
+      <tr><td>Ohne Gedächtnis</td><td>41,4 %</td><td>41,9 %</td><td>26,6</td><td>0 %</td></tr>
+      <tr><td>Mit Gedächtnis</td><td>41,4 %</td><td>41,9 %</td><td>27,6</td><td>0 %</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Die erste Fassung riet auch an Ein-Wort-Kontexten und zeigte auf Text ohne Wiederholung 8 falsche Karten mehr; mit der Regel „mindestens zwei Wörter Kontext“ ist es noch eine. Die Persona habe ich selbst geschrieben, um Wiederholungen in plausiblem Maß zu haben. Wie viel es bei dir bringt, hängt davon ab, wie oft du Ähnliches schreibst: Chats und Mails profitieren am meisten.</p>
+</section>
+
+<section class="decide">
+  <h2>Nächste Entscheidungen</h2>
+  <div class="card">
+    <h3>5. Darf mora die Nachricht lesen, auf die du antwortest?</h3>
+    <p>Beim Antworten steht die Frage meist sichtbar im Fenster (WhatsApp, Outlook). Als Kontext würde sie die Vorhersage stark verbessern, ist aber fremder Text auf deinem Bildschirm.</p>
+    <ul class="opts">
+      <li><b class="k">a</b><span><b>Ja, pro App freischalten</b>, nur im Arbeitsspeicher, nie gespeichert.</span></li>
+      <li><b class="k">b</b><span><b>Nein</b>, nur der Text im eigenen Feld (jetzt eingebaut).</span></li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>6. Vorhersage-Modell neu trainieren?</h3>
+    <p>mora-360m schlägt das größere Modell, also liegt der Gewinn in besseren Daten, nicht in mehr Größe: mehr Chat- und Mail-Englisch, kurze Antworten, Grußformeln. Ein Lauf dauert etwa 75 Minuten auf der GPU. Ich mache das nur in einem Zeitfenster, das du nennst.</p>
+  </div>
+</section>
+
+<section class="decide">
+  <h2>Runde 1: die Entscheidungen von heute Mittag</h2>
+  <p>Zum Ausprobieren gibt es das <b>Haptik-Labor</b>: eine lokale Seite mit dem echten Modell, auf der du dieselbe Logik in vier Darstellungen und drei Arten von Korrektur-Rückmeldung tippen und umschalten kannst. Start: <span class="path">C:\idee\mora-lokal\tools\feel_lab\Start.cmd</span> öffnet <span class="path">http://127.0.0.1:8095</span>.</p>
+
+  <div class="card">
+    <h3>1. Wie soll der Vorschlag aussehen?</h3>
+    <ul class="opts">
+      <li><b class="k">A</b><span><b>Kapsel, ruhig gemacht</b>: die heutige Karte über dem Wortanfang mit den drei Haptik-Korrekturen. <span class="rec">Mein Vorschlag als Standard</span>, weil sie in jeder App funktioniert.</span></li>
+      <li><b class="k">B</b><span><b>Geist im Text</b>: Rest des Wortes grau direkt nach dem Cursor. Am ruhigsten, braucht unter Windows aber eine Schriftschätzung pro App (das scheiterte am 17. Oktober).</span></li>
+      <li><b class="k">C</b><span><b>Leise Pille</b>: nur die fehlenden Buchstaben klein unter dem Cursor, ohne Schatten.</span></li>
+      <li><b class="k">D</b><span><b>Insel oben</b>: nichts am Text, der Vorschlag steht oben in der Insel.</span></li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>2. Wie soll eine Korrektur sich zeigen?</h3>
+    <ul class="opts">
+      <li><b class="k">1</b><span><b>Insel</b> wie heute, nach 0,65 s Pause, mit Strg+Z.</span></li>
+      <li><b class="k">2</b><span><b>Feine grüne Linie</b> unter dem korrigierten Wort, die in 1,5 s verblasst. Kein Element taucht auf, der Blick bleibt beim Wort. <span class="rec">Mein Vorschlag.</span> In Windows braucht das die Wortposition, die mora für die Karte ohnehin schätzt.</span></li>
+      <li><b class="k">3</b><span><b>Gar nicht</b>: Strg+Z funktioniert weiter, man sieht nur das richtige Wort.</span></li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>3. Soll der Rückblick in die App?</h3>
+    <ul class="opts">
+      <li><b class="k">a</b><span><b>Ja, sofort:</b> das vorige Wort wird per Rücktaste und Neutippen ersetzt (ohne Pfeile, also ohne springenden Cursor), dabei wird das gerade getippte Wort kurz mit neu geschrieben. Größter Qualitätsgewinn.</span></li>
+      <li><b class="k">b</b><span><b>Ja, in der Tipp-Pause:</b> Änderung erst nach 0,6 s Ruhe, wie früher die Satzprüfung. Unsichtbarer beim Schreiben, greift aber seltener. <span class="rec">Mein Vorschlag.</span></span></li>
+      <li><b class="k">c</b><span><b>Nein</b>, nur die Wortkorrektur beim Leerzeichen wie heute.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Was noch fehlt</h2>
+  <ul class="plain">
+    <li><b>Live-Test unter Windows.</b> Alles ist mit Tests abgesichert, aber nicht in der echten App angesehen: Dafür muss deine Alltags-App beendet und <span class="path">C:\idee\mora-lokal\Start-lokal.cmd</span> gestartet werden, zwei Tastatur-Hooks gleichzeitig gehen nicht. Am besten Notepad und WhatsApp „Cloud Ablage“: ruht die Karte, sitzt die Linie unter dem Wort, kommt der Rückblick in der Pause?</li>
+    <li><b>Nichts ist committet.</b> Alles liegt als Änderung auf dem Zweig <code>lokal-ki</code>.</li>
+    <li>Das Einstellungsfenster von Grund auf neu entwerfen, als eigene Runde mit Entwürfen zum Anklicken.</li>
+  </ul>
+</section>
+</div>
