@@ -1518,7 +1518,8 @@ class Engine:
         if typed[:1].isupper() and screen_before[:start].rstrip()[-1:] not in ("", ".", "!", "?", ":", '"'):
             return                      # a capital mid-sentence is the user's: a name or brand (Ikea, Aoife)
         self.ai.request_correct({"gen": self._ai_gen, "abs": self._ai_cut + start, "typed": typed,
-                                 "ctx": screen_before[:start].rstrip(), "cookie": self.ai_cookie})
+                                 "ctx": screen_before[:start].rstrip(), "base": self._ai_cut,
+                                 "cookie": self.ai_cookie})
 
     def _ai_sentence(self, start: int, sentence: str) -> None:
         """A sentence was finished: ask for the sentence check (asynchronously)."""

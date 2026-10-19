@@ -21,6 +21,7 @@ import json
 import logging
 import math
 import os
+import re
 import socket
 import subprocess
 import threading
@@ -99,6 +100,11 @@ class LocalAI:
         self.editor = None
         self._sentences: deque = deque()
         self._phrases: "OrderedDict[str, str]" = OrderedDict()
+        # Second look (mora/ai/suggest.second_look): the previous word, decided again
+        # once the next one is there. Lowest priority; the result is applied by the
+        # hook in a typing pause like the sentence check.
+        self._looks: deque = deque()
+        self._last_job: Optional[dict] = None
         self._cv = threading.Condition()
         self._stop = False
         self._thread: Optional[threading.Thread] = None
@@ -234,7 +240,7 @@ class LocalAI:
         while True:
             with self._cv:
                 while (not self._stop and not self._corrections and self._want_dist is None
-                       and self._want_phrase is None and not self._sentences):
+                       and self._want_phrase is None and not self._sentences and not self._looks):
                     self._cv.wait()
                 if self._stop:
                     return
@@ -246,6 +252,8 @@ class LocalAI:
                             else None)
                 phrase = (None if job is not None or want is not None or sentence is not None
                           else self._want_phrase)
+                look = (self._looks.popleft() if job is None and want is None and sentence is None
+                        and phrase is None and self._looks else None)
                 if want is not None:
                     self._want_dist = None
                 if phrase is not None:
@@ -261,6 +269,8 @@ class LocalAI:
                 elif phrase is not None:
                     self._phrase(phrase)
                     self._emit(("ready", phrase))
+                elif look is not None:
+                    self._second_look(look)
             except Exception:
                 log.debug("local AI job failed", exc_info=True)
                 if self._proc is not None and self._proc.poll() is not None:
@@ -389,6 +399,7 @@ class LocalAI:
         ctx, typed = job["ctx"], job["typed"]
         word = typed.lower()
         best, margin = self.decide(ctx, typed)
+        self._queue_look(job, best)
         self.stats["corrections"] += 1
         self.stats["ms_correct"] += 1000 * (time.perf_counter() - t)
         if best == word:
@@ -397,6 +408,47 @@ class LocalAI:
             best = best[:1].upper() + best[1:]
         self.stats["changed"] += 1
         self._emit(("correct", job, best, round(margin, 2)))
+
+    SECOND_LOOK = os.environ.get("MORA_SECOND_LOOK", "1") != "0"
+    _LAST_WORD = re.compile(r"([A-Za-z][A-Za-z']*)$")
+
+    def _queue_look(self, job: dict, best: str) -> None:
+        """Queue a second look at the word before `job`, now that `job`'s word is decided."""
+        prev, self._last_job = self._last_job, {"job": job, "best": best}
+        if not self.SECOND_LOOK or prev is None or "base" not in job:
+            return
+        pj = prev["job"]
+        if pj.get("gen") != job.get("gen") or pj.get("cookie") != job.get("cookie"):
+            return
+        ctx = job["ctx"]
+        m = self._LAST_WORD.search(ctx)
+        if m is None or job["base"] + m.start() != pj["abs"]:
+            return                     # the previous job is not the word right before this one
+        on_screen = m.group(1)
+        if on_screen.lower() not in (pj["typed"].lower(), prev["best"]):
+            return
+        from mora.ai.suggest import suspicious
+        if not suspicious(self.lex, pj["typed"], on_screen.lower()):
+            return
+        with self._cv:
+            self._looks.append({"gen": job["gen"], "abs": pj["abs"], "text": on_screen, "typed": pj["typed"],
+                                "ctx": pj["ctx"], "next": best, "cookie": job.get("cookie")})
+            while len(self._looks) > 2:
+                self._looks.popleft()
+
+    def _second_look(self, look: dict) -> None:
+        from mora.ai.suggest import second_look
+        t = time.perf_counter()
+        on_screen = look["text"]
+        best = second_look(self, look["ctx"], look["typed"], on_screen.lower(), look["next"])
+        self.stats["looks"] = self.stats.get("looks", 0) + 1
+        self.stats["ms_look"] = self.stats.get("ms_look", 0.0) + 1000 * (time.perf_counter() - t)
+        if best == on_screen.lower():
+            return
+        if on_screen[:1].isupper():
+            best = best[:1].upper() + best[1:]
+        self.stats["looks_changed"] = self.stats.get("looks_changed", 0) + 1
+        self._emit(("sentence", look, best))
 
     def fix(self, text: str) -> str:
         """Hotkey revision, English: a constrained word pass over the selection.
