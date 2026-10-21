@@ -29,6 +29,8 @@ OWN_FLOOR_GAP = 3.0
 # How much likelier another form of the same verb must be (log scale) before it
 # replaces a correctly spelled word: e^2.5 = 12 times.
 FORM_COST = -2.5
+import os as _os
+CAP_BY_BOUND = _os.environ.get("MORA_CAP_BOUND", "1") == "1"
 
 
 class Lex:
@@ -139,6 +141,7 @@ class Scorer:
 
     def __init__(self, lex: Lex, dist: list[tuple[str, float]]):
         self.lex = lex
+        self.raw = dist             # the model's own pieces, as written (mora/ai/complete.py)
         # Probability mass outside the top-k list (for honest completion confidence).
         self.rest = max(0.0, 1.0 - sum(math.exp(lp) for _, lp in dist))
         # Probability that a comma comes next (for commas from the model).
@@ -359,7 +362,10 @@ class Scorer:
             for c in wanted:
                 v = get(c)
                 if v is not None:
-                    lp[c] = min(v, self.floor)
+                    # no likelier than its first token (bound): the floor for a word whose
+                    # start is outside the list, but "werkstatt" after " Werk" (-2) may be
+                    # -3 - capped at the floor it lost against every typo
+                    lp[c] = min(v, self.bound(c) if CAP_BY_BOUND else self.floor)
         if typed_lp is not None:
             lp[t] = max(typed_lp, lp.get(t, -1e9))
         elif t not in lp:

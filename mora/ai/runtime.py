@@ -17,6 +17,7 @@ started, `ready` stays False and mora works exactly as without it.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import math
@@ -26,6 +27,7 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor
@@ -51,6 +53,13 @@ SLOTS = 4
 # Context per slot: 600 characters of text are ~160 tokens plus one word. 2048
 # per slot reserved ~330 MB of KV cache for nothing (765 -> ~470 MB working set).
 CTX_PER_SLOT = 512
+# Exact word scores include the probability that the word ends there. Default: German
+# (64.7 -> 67.3 % fixed, eval/local_ai_bench.py --lang de); MORA_WORD_END=1/0 forces it.
+WORD_END = {"1": True, "0": False}.get(os.environ.get("MORA_WORD_END", ""))
+END_PIECES = 30
+# Correction candidates from the model's completions of the first letters (MORA_MODEL_CANDS=0: off).
+# German only: 68 -> 72 % fixed there; English stays at 85.6 % and only got slower.
+MODEL_CANDIDATES = os.environ.get("MORA_MODEL_CANDS", "1") == "1"
 DEFAULT_MODEL = "mora-360m-q8_0.gguf"   # own model: SmolLM2-360M trained on typing text (see lokal-ki/FORSCHUNG)
 _BELOW_NORMAL = 0x00004000
 _NO_WINDOW = 0x08000000
@@ -97,6 +106,10 @@ class LocalAI:
         self._want_dist: Optional[str] = None
         self._want_sub: Optional[tuple[str, list[str]]] = None   # (ctx, first tokens): the ending in context
         self._want_phrase: Optional[str] = None
+        # Exact completion (mora/ai/complete.py): the model spells the word being typed.
+        self._want_complete: Optional[tuple[str, str]] = None
+        self._completions: "OrderedDict[tuple[str, str], list]" = OrderedDict()
+        self.completer = None
         # Sentence check (mora/ai/sentence.py): the repair model, loaded on the first
         # finished sentence. Set by main.py; None = no sentence check.
         self.editor = None
@@ -111,6 +124,7 @@ class LocalAI:
         self._stop = False
         self._thread: Optional[threading.Thread] = None
         self._pool = ThreadPoolExecutor(SLOTS, thread_name_prefix="mora-local-ai-exact")
+        self._local = threading.local()
         self.stats = {"corrections": 0, "changed": 0, "dists": 0, "ms_correct": 0.0, "ms_dist": 0.0,
                       "exact_calls": 0}
         self._own: dict[str, float] = {}
@@ -155,7 +169,10 @@ class LocalAI:
         args = [str(exe), "-m", str(model), "--host", "127.0.0.1", "--port", str(port),
                 "-t", str(self.threads), "-tb", str(self.threads), "-c", str(CTX_PER_SLOT * SLOTS), "-np", str(SLOTS),
                 "--no-webui"]
-        self._proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        err = subprocess.DEVNULL
+        if os.environ.get("MORA_AI_SERVER_LOG"):          # diagnosis: the server's own log
+            err = open(os.environ["MORA_AI_SERVER_LOG"], "ab")
+        self._proc = subprocess.Popen(args, stdout=err, stderr=err,
                                       stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _BELOW_NORMAL)
         from mora.ai.procs import adopt
         adopt(self._proc)
@@ -233,6 +250,58 @@ class LocalAI:
             sc.sub[t] = pieces
             self.stats["subs"] = self.stats.get("subs", 0) + 1
 
+    def completion_for(self, ctx: str, typed: str) -> Optional[list]:
+        """The exact completions of `typed` after `ctx`: [(word, p), ...] ([] = none),
+        or None while not computed."""
+        got, exact = self.completion_near(ctx, typed)
+        return got if exact else None
+
+    def completion_near(self, ctx: str, typed: str) -> tuple[Optional[list], bool]:
+        """The completions of `typed`, and whether they were computed for exactly these
+        letters. Otherwise from the longest shorter start already computed, cut to the
+        words that still fit: one completion takes ~100-200 ms and a key comes every
+        ~150 ms, so the answer for exactly the letters on screen was never there - the
+        card always ran one key behind and was never shown (eval/autofill_e2e.py)."""
+        from mora.ai.complete import ranked
+        k, p = _key(ctx), typed.lower()
+        with self._cv:
+            for n in range(len(p), -1, -1):        # down to "" (computed at the word start)
+                hit = self._completions.get((k, p[:n]))
+                if hit is not None:
+                    break
+            else:
+                return None, False
+        found, pruned = hit
+        if n < len(p):
+            found = {w: v for w, v in found.items() if w.startswith(p)}
+        return ranked(found, pruned, typed, n=3), n == len(p)
+
+    def request_complete(self, ctx: str, typed: str) -> None:
+        if not self.ready:
+            return
+        with self._cv:
+            if (_key(ctx), typed.lower()) in self._completions:
+                return
+            self._want_complete = (ctx, typed)
+            self._cv.notify()
+
+    def _complete(self, ctx: str, typed: str) -> list:
+        from mora.ai.complete import Completer, ranked
+        if self.completer is None:
+            self.completer = Completer(self)
+        sc = self._dist(ctx)
+        t = time.perf_counter()
+        found, pruned = self.completer.complete(ctx, typed, first=sc.raw)
+        out = ranked(found, pruned, typed, n=3)
+        self.stats["completions"] = self.stats.get("completions", 0) + 1
+        self.stats["ms_complete"] = self.stats.get("ms_complete", 0.0) + 1000 * (time.perf_counter() - t)
+        with self._cv:
+            # kept whole: a longer typed start is answered from it at once (completion_near)
+            self._completions[(_key(ctx), typed.lower())] = (found, pruned)
+            while len(self._completions) > 4 * CACHE:
+                self._completions.popitem(last=False)
+        return out
+
     def phrase_for(self, ctx: str) -> Optional[str]:
         """The cached continuation after `ctx` ("" = none worth showing), or None."""
         with self._cv:
@@ -284,31 +353,42 @@ class LocalAI:
         while True:
             with self._cv:
                 while (not self._stop and not self._corrections and self._want_dist is None
-                       and self._want_sub is None
+                       and self._want_sub is None and self._want_complete is None
                        and self._want_phrase is None and not self._sentences and not self._looks):
                     self._cv.wait()
                 if self._stop:
                     return
-                # The next-word distribution goes first: the suggestion is what the eye
-                # waits for; a correction lands a few ms later just the same.
+                # The next-word distribution goes first (8 ms): the suggestion is what the
+                # eye waits for. Then a finished word's correction: it must land within
+                # AI_TRAIL_MAX letters or it is dropped, and behind the completions of the
+                # next word's first letters it came too late (eval/autofill_e2e.py --rate).
                 want = self._want_dist
-                sub = self._want_sub if want is None else None
+                job = (self._corrections.popleft() if want is None and self._corrections else None)
+                busy = want is not None or job is not None
+                comp = None if busy else self._want_complete
+                if comp is not None:
+                    self._want_complete = None
+                busy = busy or comp is not None
+                sub = None if busy else self._want_sub
                 if sub is not None:
                     self._want_sub = None
-                job = (None if want is not None or sub is not None
-                       else (self._corrections.popleft() if self._corrections else None))
-                sentence = (self._sentences.popleft() if job is None and want is None and self._sentences
-                            else None)
-                phrase = (None if job is not None or want is not None or sentence is not None
-                          else self._want_phrase)
-                look = (self._looks.popleft() if job is None and want is None and sentence is None
-                        and phrase is None and self._looks else None)
+                busy = busy or sub is not None
+                # One job per round; whatever is not taken now stays queued (a sentence
+                # or phrase taken here while an ending ran used to be dropped).
+                sentence = self._sentences.popleft() if not busy and self._sentences else None
+                busy = busy or sentence is not None
+                phrase = None if busy else self._want_phrase
+                busy = busy or phrase is not None
+                look = self._looks.popleft() if not busy and self._looks else None
                 if want is not None:
                     self._want_dist = None
                 if phrase is not None:
                     self._want_phrase = None
             try:
-                if sub is not None:
+                if comp is not None:
+                    self._complete(*comp)
+                    self._emit(("ready", comp[0]))
+                elif sub is not None:
                     self._subs(*sub)
                     self._emit(("ready", sub[0]))
                 elif job is not None:
@@ -339,10 +419,29 @@ class LocalAI:
                 log.debug("local AI result could not be delivered", exc_info=True)
 
     def _post(self, path: str, body: dict) -> dict:
-        req = urllib.request.Request(self._base + path, data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return json.loads(r.read())
+        # One kept-alive connection per thread: a new TCP connection per call left
+        # thousands of sockets in TIME_WAIT once the exact completion asked the model
+        # ~5 times per key - Windows ran out of them (WinError 10055).
+        data = json.dumps(body).encode()
+        for attempt in (0, 1):
+            conn = getattr(self._local, "conn", None)
+            if conn is None:
+                host, port = self._base.rsplit("//", 1)[1].split(":")
+                conn = http.client.HTTPConnection(host, int(port), timeout=10)
+                self._local.conn = conn
+            try:
+                conn.request("POST", path, body=data, headers={"Content-Type": "application/json"})
+                r = conn.getresponse()
+                raw = r.read()
+                if r.status >= 400:
+                    raise urllib.error.HTTPError(self._base + path, r.status, r.reason, r.headers, None)
+                return json.loads(raw)
+            except (http.client.HTTPException, ConnectionError, OSError):
+                conn.close()
+                self._local.conn = None
+                if attempt:
+                    raise
+        raise RuntimeError("unreachable")
 
     def _dist(self, ctx: str) -> Scorer:
         sc = self.scorer(ctx)
@@ -413,11 +512,22 @@ class LocalAI:
         typo - the word is scored step by step instead; both give the grammar's value.
         """
         ids = self._post("/tokenize", {"content": " " + word, "add_special": False})["tokens"]
+        end = WORD_END if WORD_END is not None else self.lang == "de"
         r = self._post("/completion", {
-            "prompt": _prompt(ctx), "n_predict": len(ids), "temperature": -1, "cache_prompt": True,
-            "n_probs": 1, "logit_bias": [[i, 100] for i in set(ids)], "return_tokens": True})
-        if r.get("tokens") == ids:
-            return sum(p["logprob"] for p in r["completion_probabilities"])
+            "prompt": _prompt(ctx), "n_predict": len(ids) + (1 if end else 0), "temperature": -1,
+            "cache_prompt": True, "n_probs": END_PIECES if end else 1,
+            "logit_bias": [[i, 100] for i in set(ids)], "return_tokens": True})
+        if (r.get("tokens") or [])[:len(ids)] == ids:
+            probs = r["completion_probabilities"]
+            lp = sum(p["logprob"] for p in probs[:len(ids)])
+            if end and len(probs) > len(ids):
+                # ...and the word ENDS here: "werkstat" is no likelier than the start
+                # of "werkstatt" without it (raw softmax, the bias only steers)
+                mass = sum(math.exp(x["logprob"]) for x in probs[len(ids)].get("top_logprobs", [])
+                           if x["token"][:1].isspace() or (x["token"][:1] and not x["token"][:1].isalnum()
+                                                            and x["token"][:1] != "'"))
+                lp += math.log(max(mass, 1e-4))
+            return lp
         # A prompt that mixes text and token ids returns no probabilities (measured with
         # SmolLM2): rebuild it as text from the pieces forced so far.
         base = _prompt(ctx)
@@ -436,15 +546,69 @@ class LocalAI:
             prompt = base + self._post("/detokenize", {"tokens": ids[:k + 1]})["content"]
         return total
 
+    def _word_lp(self, ctx: str, w: str, typed: str) -> float:
+        """Exact log P of a candidate in its likelier spelling: a German word that is
+        verb and noun ("quietschen" / "das Quietschen", "essen" / "das Essen") is scored
+        both ways - in the noun's spelling alone, "die Bremsen quietschen" lost
+        against "quetschen" (-21.7 against -12.3)."""
+        first = self._spelled(w, typed)
+        lp = self.word_logp(ctx, first)
+        if self.lang == "de" and first != w and not typed[:1].isupper():
+            lp = max(lp, self.word_logp(ctx, w))
+        return lp
+
+    def _spelled(self, w: str, typed: str) -> str:
+        """A candidate as the model should see it: capitalised like the typed word,
+        else in its usual spelling (German nouns: "im büro" -11.9, "im Büro" -2.7)."""
+        if typed[:1].isupper():
+            return w[:1].upper() + w[1:]
+        if self.lang == "de" and self.lex is not None:
+            return self.lex.case.get(w, w)
+        return w
+
     def decide(self, ctx: str, typed: str) -> tuple[str, float]:
         """The correction for one finished word (lower case), blocking."""
         word = typed.lower()
         sc = self._dist(ctx)
         wanted = sc.exact_wanted(word, self.channel, N_EXACT)
-        exact = dict(zip(wanted, self._pool.map(lambda w: self.word_logp(ctx, w), wanted)))
+        exact = dict(zip(wanted, self._pool.map(lambda w: self._word_lp(ctx, w, typed), wanted)))
+        # only for a word the lexicon does not know: a known word is nearly always meant,
+        # and the extra searches made each correction ~100 ms slower while letters waited
+        if MODEL_CANDIDATES and self.lang == "de" and not (self.lex is not None and self.lex.known(word)):
+            # The model's own words for the first letters (the autofill computed most of
+            # them while the word was typed): "kolaegne" -> "kollegen", "vorberditeh" ->
+            # "vorbereiten" are more than two edits from the typed word, beyond the
+            # lexicon's reach. Scores are whole-word probabilities (end included).
+            from mora.ai.complete import Completer
+            if self.completer is None:
+                self.completer = Completer(self)
+            for k in (2, 3):
+                if len(word) < k + 2 or not LET.fullmatch(word[:k]):
+                    continue
+                found, _ = self.completer.complete(ctx, typed[:k], first=sc.raw)
+                best = sorted(((w, v) for w, v in found.items() if w != word and abs(len(w) - len(word)) <= 3
+                               and self.lex is not None and self.lex.known(w)), key=lambda x: -x[1])[:6]
+                for w, v in best:
+                    exact.setdefault(w, v)
         self.stats["exact_calls"] += len(wanted)
+        if (word not in sc.tok and word not in exact and self.lex is not None
+                and not self.lex.known(word)):
+            # An unknown word is judged by the model itself, not by the flat penalty:
+            # "die Bremsen quietschen" (not in the lexicon) became "quetschen" once the
+            # candidates were no longer capped at the floor (Scorer.correct)
+            exact[word] = self._word_lp(ctx, word, typed)
+            self.stats["exact_calls"] += 1
         typed_lp = exact.get(word) if word not in sc.tok else None
-        return sc.correct(word, self.channel, OOV, typed_lp, exact=exact, n_exact=N_EXACT)
+        best, margin = sc.correct(word, self.channel, OOV, typed_lp, exact=exact, n_exact=N_EXACT)
+        return self._keep_negation(word, best), margin
+
+    def _keep_negation(self, word: str, best: str) -> str:
+        """A typed "k" in front of an "ein" form is the negation: "kienem" may become
+        "keinem", never "einem" - the meaning flips (eval/autofill_e2e.py --rate)."""
+        if (self.lang == "de" and best != word and word.startswith("k") and best.startswith("ein")
+                and self.lex is not None and self.lex.known("k" + best)):
+            return "k" + best
+        return best
 
     def _correct(self, job: dict) -> None:
         t = time.perf_counter()
@@ -458,6 +622,8 @@ class LocalAI:
             return
         if typed[:1].isupper():
             best = best[:1].upper() + best[1:]
+        elif self.lang == "de" and self.lex is not None:
+            best = self.lex.case.get(best, best)      # "kolaegne" -> "Kollegen" (a noun)
         self.stats["changed"] += 1
         self._emit(("correct", job, best, round(margin, 2)))
 

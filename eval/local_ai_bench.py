@@ -26,8 +26,9 @@ from eval.noise import NoiseModel  # noqa: E402
 from mora.ai.runtime import LocalAI  # noqa: E402
 from mora.engine.channel import Channel  # noqa: E402
 
-WORD = re.compile(r"[A-Za-z][A-Za-z']*")
-LETTERS = re.compile(r"[A-Za-z]+")
+LANG = sys.argv[sys.argv.index("--lang") + 1] if "--lang" in sys.argv else "en"
+WORD = re.compile(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß']*")
+LETTERS = re.compile(r"[A-Za-zÄÖÜäöüß]+")
 
 
 def sentences(path: Path) -> list[str]:
@@ -71,6 +72,10 @@ def run(ai, its, names_rule=True):
     bad = [i for i in its if i["typed"] != i["w"]]
     good = [i for i in its if i["typed"] == i["w"]]
     lat.sort()
+    if "--show-missed" in sys.argv:
+        for i in bad:
+            if i["out"] != i["w"].lower():
+                print(f"   missed: {i['typed']} -> {i['out']} (want {i['w']})   | ...{i['ctx'][-40:]}")
     if "--show-broken" in sys.argv:
         for i in good:
             if i["out"] != i["w"].lower():
@@ -82,19 +87,25 @@ def run(ai, its, names_rule=True):
 
 
 def main():
-    model = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else None
-    ai = LocalAI(BASE / "mora" / "data" / "dict_en.tsv", Channel(), model=model)
+    model = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else (
+        "mora-v2-q8_0.gguf" if LANG == "de" else None)
+    ai = LocalAI(BASE / "mora" / "data" / f"dict_{LANG}.tsv", Channel(), model=model, threads=4)
+    ai.lang = LANG
     ai.start()
     t = time.time()
     while not ai.ready and time.time() - t < 90:
         time.sleep(0.2)
     assert ai.ready
-    test = sentences(BASE / "eval" / "sentences_en.txt")
-    print("test   ", json.dumps(run(ai, items(test))))
+    test = sentences(BASE / "eval" / f"sentences_{LANG}.txt")
+    print("test   ", json.dumps(run(ai, items(test), names_rule=LANG == "en")))
     protect = Path(sys.argv[sys.argv.index("--protect") + 1]) if "--protect" in sys.argv else \
-        Path("C:/idee/lokal-ki/eval/en_protect.txt")
+        Path(f"C:/idee/lokal-ki/eval/{LANG}_protect.txt")
     if protect.exists():
-        print("protect", json.dumps(run(ai, items(sentences(protect), corrupt=False))))
+        print("protect file", protect)
+        print("protect", json.dumps(run(ai, items(sentences(protect), corrupt=False), names_rule=LANG == "en")))
+    if LANG != "en":
+        ai.stop()
+        return
     # personal words: lowercase jargon that would otherwise be at risk
     own = {"kubectl": 3.0, "pnpm": 3.0, "lowkey": 3.0, "gzipped": 3.0, "webhook": 3.0, "tahini": 3.0}
     ai.update_personal(own)

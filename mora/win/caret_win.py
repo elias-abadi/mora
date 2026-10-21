@@ -240,7 +240,98 @@ class MsaaCaret:
 _UIA_TextPatternId = 10014
 _UIA_TextPattern2Id = 10024
 _ENDPOINT_START = 0
+_ENDPOINT_END = 1
 _UNIT_CHARACTER = 0
+
+
+def _plain(text: str) -> str:
+    return text.replace(" ", " ").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _rfind_plain(text: str, needle: str) -> int:
+    """Last occurrence of `needle` in `text`; soft wraps and non-breaking spaces
+    count as spaces. Same length on both sides, so the index is a position."""
+    return text.replace(" ", " ").replace("\r", "\n").rfind(needle.replace(" ", " "))
+
+
+_EM_GETSEL = 0x00B0
+_EM_POSFROMCHAR = 0x00D6
+_WM_GETTEXT = 0x000D
+_WM_GETTEXTLENGTH = 0x000E
+
+
+def word_rects_win32(needle: str, length: int, reach: int = 80, hwnd: int = 0) -> Optional[list]:
+    """Like UiaCaret.word_rects, for the classic Edit control: exact character
+    positions via EM_POSFROMCHAR. None if the focus is no such control.
+
+    Rich Edit (Windows 11 Notepad) is left to UI Automation: its EM_POSFROMCHAR
+    takes a POINTL pointer, which Windows does not marshal into another process,
+    and it probes even an index as a pointer first (measured: an access
+    violation inside the control, caught there - in someone else's process
+    that is no risk to take for a line)."""
+    try:
+        from mora.win.text_win import _edit_text, _native_slice, send_msg
+        if not hwnd:
+            info = _gui_thread_info()
+            hwnd = info.hwndFocus if info is not None else 0
+        if not hwnd or not needle:
+            return None
+        buf = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(wintypes.HWND(hwnd), buf, 64)
+        cls = buf.value.lower()
+        if cls != "edit":
+            return None
+        start, end = wintypes.DWORD(), wintypes.DWORD()
+        send_msg(hwnd, _EM_GETSEL, ctypes.byref(start), ctypes.byref(end))
+        caret = end.value
+        n = send_msg(hwnd, _WM_GETTEXTLENGTH, 0, 0)
+        if n <= 0 or n > 500_000:
+            return None
+        text_buf = ctypes.create_unicode_buffer(n + 1)
+        send_msg(hwnd, _WM_GETTEXT, n + 1, text_buf)
+        full = _edit_text(text_buf.value, cls)
+        if caret > len(full.encode("utf-16-le")) // 2:
+            return None
+        first = max(0, caret - reach)
+        window = _native_slice(full, first, caret)
+        if any(ord(c) > 0xFFFF for c in window):
+            return None                 # surrogates: positions and indices differ
+        at = _rfind_plain(window, needle)
+        if at < 0:
+            return []
+
+        def pos(index: int):
+            packed = send_msg(hwnd, _EM_POSFROMCHAR, index, 0)
+            if packed == -1:
+                return None
+            return ctypes.c_short(packed & 0xFFFF).value, ctypes.c_short((packed >> 16) & 0xFFFF).value
+
+        s = first + at
+        points = [pos(i) for i in range(s, s + length)]
+        if not points or any(p is None for p in points):
+            return None
+        behind = pos(s + length)
+        # One rectangle per text line (x of each letter on it).
+        lines: list[tuple[int, list[int]]] = []
+        for x, y in points:
+            if lines and lines[-1][0] == y:
+                lines[-1][1].append(x)
+            else:
+                lines.append((y, [x]))
+        rects = []
+        for i, (y, xs) in enumerate(lines):
+            if i == len(lines) - 1 and behind is not None and behind[1] == y and behind[0] > xs[-1]:
+                x1 = behind[0]          # the next character starts where the word ends
+            else:
+                # at a wrap: the last letter as wide as the average of the others
+                x1 = xs[-1] + ((xs[-1] - xs[0]) / (len(xs) - 1) if len(xs) > 1 else 8)
+            tl = wintypes.POINT(int(xs[0]), int(y))
+            if not user32.ClientToScreen(wintypes.HWND(hwnd), ctypes.byref(tl)):
+                return None
+            rects.append((tl.x, tl.y, int(round(x1 - xs[0])), 0))
+        return rects
+    except Exception:
+        return None
 _COINIT_MULTITHREADED = 0x0
 
 
@@ -355,6 +446,47 @@ class UiaCaret:
             self._inner = inner
             return inner
         return element
+
+    # How far back from the caret a corrected word is searched (the user may have
+    # typed on since the correction).
+    WORD_REACH = 80
+
+    def word_rects(self, needle: str, length: int) -> Optional[list]:
+        """Screen rectangles of the first `length` characters of the LAST occurrence
+        of `needle` in the text just before the caret (one per line).
+
+        None: the application exposes no text here - the caller may estimate.
+        []:   text is there, but `needle` is not (yet): the edit has not arrived,
+              or the text changed.
+        """
+        if not self.available or not needle:
+            return None
+        try:
+            element = self._focused_text_element()
+            if not element:
+                return None
+            rng = self._caret_range(element)
+            if rng is None:
+                return None
+            window = rng.Clone()
+            window.MoveEndpointByRange(_ENDPOINT_START, rng, _ENDPOINT_END)   # collapse
+            moved = -window.MoveEndpointByUnit(_ENDPOINT_START, _UNIT_CHARACTER, -self.WORD_REACH)
+            text = window.GetText(-1) or ""
+            if len(text) != moved:
+                return None             # characters and positions disagree: no measuring
+            at = _rfind_plain(text, needle)
+            if at < 0:
+                return []
+            word = window.Clone()
+            word.MoveEndpointByUnit(_ENDPOINT_START, _UNIT_CHARACTER, at)
+            word.MoveEndpointByRange(_ENDPOINT_END, word, _ENDPOINT_START)
+            word.MoveEndpointByUnit(_ENDPOINT_END, _UNIT_CHARACTER, length)
+            if _plain(word.GetText(-1) or "") != _plain(needle[:length]):
+                return []
+            rects = [r for r in self._rects(word) if r[2] > 0 and r[3] > 0]
+            return [tuple(int(round(v)) for v in r) for r in rects] or None
+        except Exception:
+            return None
 
     def get(self) -> Optional[CaretRect]:
         if not self.available:
@@ -607,6 +739,14 @@ class CaretTracker:
                     self.on_update(state)
                 except Exception:
                     log.exception("caret update could not be processed")
+
+    def word_rects(self, needle: str, length: int) -> Optional[list]:
+        """Where the word before the caret really stands on screen (see
+        UiaCaret.word_rects). Only from the caret thread, i.e. inside on_update."""
+        rects = word_rects_win32(needle, length)
+        if rects is None and self._uia is not None:
+            rects = self._uia.word_rects(needle, length)
+        return rects
 
     def request(self) -> None:
         self._wake.set()

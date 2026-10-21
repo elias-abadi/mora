@@ -1451,6 +1451,21 @@ class Engine:
     TAB_WORD_BY_WORD = os.environ.get("MORA_TAB_WORDS", "1") != "0"
     # Typo-tolerant autofill (mora/ai/suggest.py); MORA_TYPO_TOLERANT=0 = exact prefix only.
     AI_TYPO_TOLERANT = os.environ.get("MORA_TYPO_TOLERANT", "1") != "0"
+    # Exact completion: the model spells the word being typed (mora/ai/complete.py);
+    # MORA_EXACT=0 = the lexicon estimate (suggest.offer) as before.
+    # Per language (eval/autofill_e2e.py, real time, 40 sentences): German 15.4 -> 17.7 %
+    # keys saved and 40.6 -> 21.8 wrong cards per 100 words; English 34.7 -> 32.6 % saved
+    # for 48.5 -> 39.6 wrong cards - its words are mostly one token, the old way is fast
+    # and good there. MORA_EXACT=1/0 switches both.
+    AI_EXACT_LANGS = ({"de", "en"} if os.environ.get("MORA_EXACT") == "1" else
+                      set() if os.environ.get("MORA_EXACT") == "0" else {"de"})
+    # Display bound per language (eval/exact_sim.py): German 0.45 = 37 % keys saved and
+    # 24 wrong cards per 100 words (lexicon estimate: 26 % / 45); English 0.55 = better on
+    # both counts than before (41 % / 22.5 against 40 % / 26.6), 0.45 had more wrong cards.
+    AI_EXACT_MIN = {"de": 0.45, "en": 0.55}
+    PHRASE_ASK_MIN = 0.7
+    # German word corrections from the model too (eval/local_ai_bench.py --lang de).
+    AI_CORRECT_DE = os.environ.get("MORA_AI_CORRECT_DE", "1") == "1"
     _AI_WORD = re.compile(r"([A-Za-zÄÖÜäöüß]+)$")
     _AI_NOT_BEFORE = "@/\\._-:'\u2019#$%&"
 
@@ -1508,6 +1523,10 @@ class Engine:
                 break
         return best if best is not None else self.AI_COMPLETE_MIN
 
+    def ai_threshold_exact(self) -> float:
+        b = self.ai_threshold()
+        return self.AI_EXACT_MIN.get(self.language, 0.5) if b == self.AI_COMPLETE_MIN else b
+
     def _ai_on(self) -> bool:
         # Each language has its own local model (English: mora-360m, German: mora-v2).
         return (self.ai is not None and self.ai.ready and getattr(self.ai, "lang", "en") == self.language
@@ -1526,7 +1545,7 @@ class Engine:
 
     def _ai_boundary(self, screen_before: str, ch: str) -> None:
         """A word was just finished by `ch`: ask the model about it (asynchronously)."""
-        if self.language != "en":
+        if self.language != "en" and not self.AI_CORRECT_DE:
             return      # German: corrections stay with mora's rules (compounds the lexicon lacks)
         m = self._AI_WORD.search(screen_before)
         if m is None:
@@ -1544,8 +1563,13 @@ class Engine:
             return                      # may continue a word that was there before
         if self._ai_own(typed):
             return                      # the user's own word: learned from typing or added
-        if typed[:1].isupper() and screen_before[:start].rstrip()[-1:] not in ("", ".", "!", "?", ":", '"'):
+        lex = getattr(self.ai, "lex", None)
+        if not screen_before[:start].strip() and lex is not None and lex.known(typed):
+            return                      # first word of the field: no context to judge by ("Er" -> "Der")
+        if (self.language == "en" and typed[:1].isupper()
+                and screen_before[:start].rstrip()[-1:] not in ("", ".", "!", "?", ":", '"')):
             return                      # a capital mid-sentence is the user's: a name or brand (Ikea, Aoife)
+        # (German capitalises every noun: there the model sees them, in their spelling)
         self.ai.request_correct({"gen": self._ai_gen, "abs": self._ai_cut + start, "typed": typed,
                                  "ctx": screen_before[:start].rstrip(), "base": self._ai_cut,
                                  "cookie": self.ai_cookie})
@@ -1697,9 +1721,17 @@ class Engine:
             self.ai.request_dist(ctx)
             self._ai_pending = True
             return None
+        exact_on = self.language in self.AI_EXACT_LANGS
+        use_exact = bool(typed) and exact_on and hasattr(self.ai, "completion_near")
+        if not typed and exact_on and hasattr(self.ai, "request_complete"):
+            # right after the space: every likely next word spelled out once, so the
+            # first letters are answered at once (completion_near filters it)
+            self.ai.request_complete(ctx, "")
         # The endings of the likely words, from the context (Scorer.sub): asked in the
-        # background; the card is refined in place when the answer is there.
-        if hasattr(self.ai, "request_sub") and hasattr(sc, "sub_wanted"):
+        # background; the card is refined in place when the answer is there. Not with the
+        # exact completion: it spells the words itself, and these jobs only held up the
+        # worker in front of it.
+        if not exact_on and hasattr(self.ai, "request_sub") and hasattr(sc, "sub_wanted"):
             firsts = sc.sub_wanted(typed, 2) if typed else [
                 t for t, _ in sorted(sc.tok.items(), key=lambda x: -x[1]) if len(t) >= 3][:3]
             firsts = [(t, typed if t == typed.lower() else getattr(sc, "spelled", {}).get(t, t))
@@ -1710,7 +1742,34 @@ class Engine:
             if firsts:
                 self.ai.request_sub(ctx, firsts)
         fixes = False
-        if typed and self.AI_TYPO_TOLERANT and getattr(self.ai, "channel", None) is not None:
+        exact = None
+        if use_exact:
+            # The model spells the word itself (mora/ai/complete.py): German 26 -> 37 %
+            # keys saved and half the wrong cards against the lexicon estimate.
+            exact, is_exact = self.ai.completion_near(ctx, typed)
+            if not is_exact:
+                # computed in the background; meanwhile the answer for a shorter start,
+                # cut to the words that still fit (completion_near)
+                self.ai.request_complete(ctx, typed)
+                self._ai_pending = True
+            if exact is None:
+                # nothing yet: the card on screen stays if it still fits the letters
+                cur = self.decoder.current
+                if (cur is not None and cur.typed and len(cur.form) > len(typed)
+                        and cur.form.lower().startswith(typed.lower())):
+                    form = typed + cur.form[len(typed):]
+                    if cur.form[:1].isupper() and form[:1].islower():
+                        form = form[:1].upper() + form[1:]      # a noun stays a noun
+                    if form == cur.form and cur.typed == typed:
+                        return cur
+                    return Suggestion(form, typed, form[len(typed):], form[:len(typed)] != typed, cur.p)
+                return None
+            exact = [(w, p) for w, p in exact if self.ai.lex is None or self.ai.lex.known(w)]
+        if exact:
+            word, p = exact[0]
+            if p < self.ai_threshold_exact():
+                return None
+        elif typed and self.AI_TYPO_TOLERANT and getattr(self.ai, "channel", None) is not None:
             # Typo-tolerant: "recie" still offers "receive" (mora/ai/suggest.py).
             from mora.ai import suggest
             # Its confidence is spread over more candidates than the exact completion's,
@@ -1718,7 +1777,8 @@ class Engine:
             bound = self.ai_threshold()
             got = suggest.offer(sc, typed, self.ai.channel, self.ai.lex,
                                 bound=suggest.BOUND if bound == self.AI_COMPLETE_MIN else bound)
-            if got is None:
+            # after an exact answer without any word, only a typo repair is left to offer
+            if got is None or (exact is not None and not got[2]):
                 return None
             word, p, fixes = got
         elif typed:
@@ -1748,7 +1808,9 @@ class Engine:
         if hasattr(self.ai, "phrase_for"):
             after = (ctx + " " + form) if ctx else form
             more = self.ai.phrase_for(after)
-            if more is None:
+            # with the exact completion, a phrase is asked only for a sure card: each one
+            # holds the worker ~200 ms (8 tokens one by one) while letters wait
+            if more is None and (not use_exact or p >= self.PHRASE_ASK_MIN):
                 self.ai.request_phrase(after)
             elif more:
                 form += more

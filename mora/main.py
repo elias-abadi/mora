@@ -49,7 +49,18 @@ from mora.persistence import atomic_write_text  # noqa: E402
 
 BASE_DIR = data_dir()
 # The German typing model (lokal-ki/models); MORA_LOCAL_AI_DE_MODEL overrides it.
-LOCAL_AI_DE_MODEL = os.environ.get("MORA_LOCAL_AI_DE_MODEL") or "mora-v2-q8_0.gguf"
+# mora-de2 = mora-v2 + German chat text (lokal-ki/train/prep_v5de.py): 38.4 against
+# 36.7 % keys saved (eval/exact_sim.py, 2026-10-21); falls back to mora-v2 if missing.
+def _de_model() -> str:
+    env = os.environ.get("MORA_LOCAL_AI_DE_MODEL")
+    if env:
+        return env
+    from mora.ai.runtime import default_runtime_dir
+    root = default_runtime_dir()
+    return "mora-de2-q8_0.gguf" if root and (root / "models" / "mora-de2-q8_0.gguf").exists() else "mora-v2-q8_0.gguf"
+
+
+LOCAL_AI_DE_MODEL = _de_model()
 # Seconds without a key after which mora and its AI give their memory back.
 IDLE_TRIM_S = 60.0
 DATA_DIR = user_data_dir()
@@ -248,7 +259,10 @@ class Presenter:
         form = self._shown_form.lower()
         return bool(form) and len(typed) < len(form) and form.startswith(typed.lower())
 
-    FIELD_MAX_HEIGHT = 240      # px: a chat line or a small box, not a whole document
+    # How long a found caret bridges empty measurements in the same window.
+    CARET_GAP_S = 1.0
+
+    FIELD_MAX_HEIGHT = 240     # px: a chat line or a small box, not a whole document
 
     def _field_place(self):
         """Where the card goes when the application hides its caret (Chromium and
@@ -341,27 +355,42 @@ class Presenter:
         hwnd = self._hwnd or focus_hwnd()
         model = self.targets.for_window(hwnd)
         field = False
-        if state.rect is None:
+        held = False
+        last = getattr(self, "_last_caret", None)
+        if state.rect is not None:
+            self._last_caret = (hwnd, state.rect, time.monotonic())
+        elif (last is not None and last[0] == hwnd and not jumped
+              and time.monotonic() - last[2] < self.CARET_GAP_S):
+            # The caret was there a moment ago and nothing moved it: one measurement came
+            # back empty (Chrome's accessibility answers only every other time). The card
+            # used to jump to the input field's top left for that frame and back.
+            held = True
+        if state.rect is None and not held:
             rect = self._field_place()
             if rect is None:
+                if self._mark is not None:
+                    self._draw_mark(None, model)
                 self._hide()
                 return
             field = True
         else:
-            rect = state.rect
-        if not field:
+            rect = state.rect if not held else last[1]
+        if not field and not held:
             if jumped:
                 model.forget_position()
             model.caret(rect.x, rect.y, rect.height, rect.source, typed)
             model.background(state.background)
             if verify and self.engine is not None:
                 self._verify_shadow()
-            if self._mark is not None:
-                self._draw_mark(rect, model)
+        if self._mark is not None:
+            # without a caret (field place) only a measured line, never an estimate
+            self._draw_mark(None if field or held else rect, model)
         if suggestion is None or not self.settings.get("overlay") or suggestion is self._stale:
             self._hide()
             return
         steady = bool(self._shown_form) and suggestion.form.lower() == self._shown_form.lower()
+        if held and steady:
+            return      # the card stands where it belongs: leave it there
         if self.HESITATE > 0 and self._calm() and not steady:
             self._hide()   # still typing: the timer asks again after the pause
             return
@@ -401,18 +430,54 @@ class Presenter:
         if self.settings.get("correction_mark") is False:
             return
         with self._lock:
-            self._mark = (word, after)
+            self._mark = (word, after, time.monotonic())
         self.tracker.request()
 
+    # How long the line waits for the corrected word to arrive in the application.
+    MARK_WAIT_S = 0.6
+
     def _draw_mark(self, rect, model) -> None:
-        """The fine line under the corrected word, placed from the caret back over
-        the text after it and the word itself (advance widths of the estimated font).
-        Without a font estimate there is no place to put it: nothing is drawn."""
+        """The fine line under the corrected word.
+
+        Measured where the application exposes its text (Rich Edit / Edit via
+        character positions, otherwise UI Automation): the line then covers exactly
+        the word, on the line the word stands on. Estimated from the caret back used
+        to be the only way - with the font guess the line was a few letters too
+        short or too long, and after a space at a soft wrap the caret is already on
+        the NEXT line: the line jumped there, to its left edge.
+
+        Only without readable text the estimate remains (advance widths of the
+        estimated font); without a font estimate nothing is drawn."""
         with self._lock:
             mark, self._mark = self._mark, None
-        if mark is None or rect is None:
+        if mark is None:
             return
-        word, after = mark
+        word, after, since = mark
+        measure = getattr(self.tracker, "word_rects", None)
+        needle = word + after
+        rects = measure(needle, len(word)) if measure is not None and len(needle) <= 60 else None
+        if rects == []:
+            # The text is readable but the word is not there (yet): the edit is still on
+            # its way into the application. Ask again shortly instead of guessing.
+            if time.monotonic() - since < self.MARK_WAIT_S:
+                with self._lock:
+                    if self._mark is None:
+                        self._mark = mark
+                timer = threading.Timer(0.04, self.tracker.request)
+                timer.daemon = True
+                timer.start()
+            return
+        if rects:
+            x, y, width, height = rects[-1]
+            height = height or (rect.height if rect is not None else 0)
+            if width < 4 or height <= 0:
+                return
+            if rect is not None and height > 2.2 * rect.height:
+                height = rect.height    # a whole paragraph box is no line height
+            self.ui.put(("mark", (x, y + height - max(2, height // 8), width, height)))
+            return
+        if rect is None:
+            return
         est = model.estimate()
         if est.observations <= 0:
             return

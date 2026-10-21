@@ -1870,7 +1870,14 @@ class TypingAssistant:
                     screen = self.engine.ai_screen()
                     at = screen.rfind(new_value)
                     if at >= 0 and "\n" not in screen[at:]:
-                        mark(new_value, screen[at + len(new_value):])
+                        # An edit may replace only part of a word (an ending): the line
+                        # belongs under the whole word, not under the changed letters.
+                        start, end = at, at + len(new_value)
+                        while start > 0 and (screen[start - 1].isalpha() or screen[start - 1] in "'’-"):
+                            start -= 1
+                        while end < len(screen) and (screen[end].isalpha() or screen[end] in "'’-"):
+                            end += 1
+                        mark(screen[start:end], screen[end:])
         except Exception:
             log.exception("correction could not be reported")
 

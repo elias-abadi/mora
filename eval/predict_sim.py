@@ -182,7 +182,10 @@ def main():
     rate = float(args[args.index("--rate") + 1]) if "--rate" in args else 0.0
     model = args[args.index("--model") + 1] if "--model" in args else None
     lang = args[args.index("--lang") + 1] if "--lang" in args else "en"
+    if lang == "de" and model is None:
+        model = "mora-v2-q8_0.gguf"          # the product's German model (main.LOCAL_AI_DE_MODEL)
     ai = LocalAI(BASE / "mora" / "data" / f"dict_{lang}.tsv", Channel(), model=model, threads=4)
+    ai.lang = lang
     ai.start()
     while not ai.ready:
         time.sleep(0.2)

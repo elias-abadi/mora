@@ -57,13 +57,27 @@ def test_the_result_goes_the_typing_pause_path(monkeypatch):
     assert out and out[0][0] == "sentence" and out[0][2] == "This"
 
 
-def test_the_mark_sits_under_the_corrected_word():
+def _presenter(rects=None, calls=None):
+    import time
+
     from mora import main
 
     p = main.Presenter.__new__(main.Presenter)
     p._lock = threading.Lock()
     p.ui = queue.Queue()
-    p._mark = ("desk", " ")
+    p._mark = ("desk", " ", time.monotonic())
+
+    def word_rects(needle, length):
+        if calls is not None:
+            calls.append((needle, length))
+        return rects() if callable(rects) else rects
+
+    p.tracker = SimpleNamespace(word_rects=word_rects, request=lambda: None)
+    return p
+
+
+def test_the_mark_sits_under_the_corrected_word():
+    p = _presenter()                     # no readable text: estimated from the caret
     est = SimpleNamespace(observations=3, family="Segoe UI", font_px=20.0)
     model = SimpleNamespace(estimate=lambda: est)
     rect = SimpleNamespace(x=500, y=100, height=24)
@@ -73,14 +87,37 @@ def test_the_mark_sits_under_the_corrected_word():
 
 
 def test_no_font_estimate_no_mark():
-    from mora import main
-
-    p = main.Presenter.__new__(main.Presenter)
-    p._lock = threading.Lock()
-    p.ui = queue.Queue()
-    p._mark = ("desk", " ")
+    p = _presenter()
     p._draw_mark(SimpleNamespace(x=500, y=100, height=24),
                  SimpleNamespace(estimate=lambda: SimpleNamespace(observations=0)))
+    assert p.ui.empty()
+
+
+def test_a_measured_word_wins_over_the_estimate_and_keeps_its_line():
+    # After a space at a soft wrap the caret is already on the NEXT line (x=12): the
+    # estimate put the line there. The measured word stays on its own line.
+    calls = []
+    p = _presenter(rects=[(410, 60, 46, 0)], calls=calls)
+    est = SimpleNamespace(observations=3, family="Segoe UI", font_px=20.0)
+    p._draw_mark(SimpleNamespace(x=12, y=84, height=24), SimpleNamespace(estimate=lambda: est))
+    cmd, (x, y, w, lh) = p.ui.get_nowait()
+    assert calls == [("desk ", 4)]
+    assert (cmd, x, w, lh) == ("mark", 410, 46, 24) and 60 < y <= 84
+
+
+def test_a_word_not_yet_in_the_application_is_asked_again():
+    p = _presenter(rects=[])
+    p._draw_mark(SimpleNamespace(x=500, y=100, height=24), SimpleNamespace(estimate=lambda: None))
+    assert p.ui.empty() and p._mark is not None and p._mark[0] == "desk"
+
+
+def test_without_a_caret_only_a_measured_line():
+    p = _presenter(rects=[(300, 40, 50, 22)])
+    p._draw_mark(None, SimpleNamespace(estimate=lambda: None))
+    cmd, (x, y, w, lh) = p.ui.get_nowait()
+    assert (cmd, x, w, lh) == ("mark", 300, 50, 22) and 40 < y <= 62
+    p = _presenter()
+    p._draw_mark(None, SimpleNamespace(estimate=lambda: None))
     assert p.ui.empty()
 
 
@@ -103,3 +140,29 @@ def test_without_a_caret_the_card_sits_above_a_small_input_field():
     assert p._field_place() is None
     p.field_tracker = SimpleNamespace(latest=lambda: None)
     assert p._field_place() is None
+
+
+def test_one_empty_caret_measurement_does_not_move_the_card_to_the_field():
+    from mora import main
+    from mora.ui.screens import Rect
+
+    p = main.Presenter.__new__(main.Presenter)
+    p._lock = threading.Lock()
+    p.ui = queue.Queue()
+    p._typed_since, p._jumped, p._edits_to_verify, p._hwnd = "", False, 0, 7
+    p._mark, p._shown_form, p._stale, p._anchor, p.shown, p.engine = None, "", None, None, 0, None
+    p.settings = SimpleNamespace(get=lambda k: {"overlay": True, "overlay_style": "bubble"}.get(k))
+    est = SimpleNamespace(observations=0, background_dark=False)
+    model = SimpleNamespace(caret=lambda *a: None, background=lambda b: None,
+                            estimate=lambda: est, forget_position=lambda: None)
+    p.targets = SimpleNamespace(for_window=lambda h: model)
+    p.field_tracker = SimpleNamespace(latest=lambda: SimpleNamespace(
+        editable=True, bounds=Rect(100, 700, 900, 740)))
+    p._suggestion = SimpleNamespace(form="desk", typed="", replaces=False)
+    caret = SimpleNamespace(x=400, y=300, height=20, source="msaa")
+    p.on_caret_update(SimpleNamespace(rect=caret, background=None))
+    first = p.ui.get_nowait()[1][1]
+    p._suggestion = SimpleNamespace(form="desks", typed="", replaces=False)
+    p.on_caret_update(SimpleNamespace(rect=None, background=None))     # one empty answer
+    second = p.ui.get_nowait()[1][1]
+    assert first[3] == second[3] == 300                                # same line, not y=704
