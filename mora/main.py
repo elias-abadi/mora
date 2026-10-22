@@ -290,6 +290,33 @@ class Presenter:
         self._anchor = (rect.y, typed, x_word)
         return x_word
 
+    def card_parts(self, suggestion) -> tuple[int, int, bool]:
+        """(keep, take, fix) of a card: what it shows is exactly what Tab inserts.
+
+        keep - leading letters that already stand there exactly like this, casing
+               included (shown quiet). "ter" -> "Termin" keeps none: the T changes,
+               so the whole word is bright. The old rule (replaces -> 0, else the
+               typed length) did the same for repairs but is spelled out here.
+        take - how much of the form one Tab inserts. Tab takes a phrase word by word
+               (Engine.accept, MORA_TAB_WORDS); the later words are shown in between
+               quiet and bright, because they only come with the next Tab.
+        fix  - a typo repair ("recieve" -> "received"), not just a capital letter: a
+               small green check in front of the word.
+        """
+        form, typed = suggestion.form, suggestion.typed or ""
+        keep = 0
+        while keep < min(len(form), len(typed)) and form[keep] == typed[keep]:
+            keep += 1
+        fix = bool(typed) and form[:len(typed)].lower() != typed.lower()
+        take = len(form)
+        cut = form.find(" ", len(typed))
+        settings = getattr(self, "settings", None)
+        tab_space = bool(settings.get("tab_space")) if settings is not None else True
+        if (getattr(Engine, "TAB_WORD_BY_WORD", False) and tab_space
+                and cut > 0 and form[cut + 1:].strip()):
+            take = cut
+        return keep, take, fix
+
     def _calm(self) -> bool:
         return time.monotonic() - self._last_typed < self.HESITATE
 
@@ -337,8 +364,13 @@ class Presenter:
                 self._hide()
             elif kind == "accepted":
                 self.ui.put(("accept", None))
+            # A suggestion that arrives after the caret was already measured for every
+            # key so far (the model's answer, ~50 ms behind the key): the caret has not
+            # moved, so the measurement need not wait for the application to draw.
+            quick = kind == "suggest" and not self._typed_since and not self._jumped
         if kind in ("typed", "jump", "suggest"):
-            self.tracker.request()
+            fast = getattr(self.tracker, "request_quick", None) if quick else None
+            (fast or self.tracker.request)()
         if kind == "suggest" and payload is not None and self.HESITATE > 0:
             self._after_pause()
 
@@ -413,9 +445,12 @@ class Presenter:
             x_word = x_word if field else self._anchored(rect, typed, x_word)
             self.shown += 1
             self._shown_form = suggestion.form
-            self.ui.put(("offer", ("bubble", (suggestion.form, 0 if suggestion.replaces else len(typed),
+            keep, take, fix = self.card_parts(suggestion)
+            self.ui.put(("offer", ("bubble", (suggestion.form, keep,
                                     x_word, rect.y, rect.height, est.background_dark,
-                                    suggestion.typed == "" and not suggestion.replaces), suggestion)))
+                                    suggestion.typed == "" and not suggestion.replaces,
+                                    fix, take, tuple(getattr(suggestion, "alternatives", None) or ())[:3]),
+                                   suggestion)))
             return
         if not est.show:
             self.withheld += 1
