@@ -132,9 +132,14 @@ class Completer:
         return list(out.items())
 
     def complete(self, ctx: str, typed: str, first: Optional[list[tuple[str, float]]] = None,
-                 beam: int = BEAM, depth: int = DEPTH) -> tuple[dict[str, float], float]:
+                 beam: int = BEAM, depth: int = DEPTH,
+                 cased: Optional[dict] = None) -> tuple[dict[str, float], float]:
         """{word (lower case): log P(word | ctx)} for words that start with `typed`
         (case-insensitive), and the log mass of what was pruned unexplored.
+
+        `cased`, if given, receives the split the sum hides: {word (lower case):
+        {form as the model wrote it: log P}} - " Essen" against " essen" after "wir
+        gehen heute" (core.Engine.card_spelling).
 
         The word starts come from the first list (the 400 likeliest pieces) and, from
         HEAL_FROM letters on, also from the first tokens of the likeliest lexicon words
@@ -170,9 +175,10 @@ class Completer:
             for (piece, _), lp in zip(seeds, self.ai._pool.map(lambda s: self.piece_logp(base, s[1]), seeds)):
                 if lp is not None:
                     open_[piece] = lp
-        return self._beam(base, p, open_, beam, depth)
+        return self._beam(base, p, open_, beam, depth, cased=cased)
 
-    def _beam(self, base: str, p: str, open_: dict[str, float], beam: int, depth: int, first_n: int = 0):
+    def _beam(self, base: str, p: str, open_: dict[str, float], beam: int, depth: int, first_n: int = 0,
+              cased: Optional[dict] = None):
         first_n = first_n or HEAL_N
         words: dict[str, float] = {}
         pruned = -1e9
@@ -211,6 +217,9 @@ class Completer:
                         open_[nw] = _lse(open_[nw], v) if nw in open_ else v
                 if end > -1e9:
                     words[wl] = _lse(words[wl], lp + end) if wl in words else lp + end
+                    if cased is not None:
+                        forms = cased.setdefault(wl, {})
+                        forms[w] = _lse(forms[w], lp + end) if w in forms else lp + end
             # Stop when no open hypothesis can overturn the best word any more: all its
             # longer words together are no likelier than its own prefix.
             if words and open_ and max(words.values()) - STOP_GAP >= _lse_all(open_.values()):
