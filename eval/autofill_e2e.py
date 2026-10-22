@@ -31,6 +31,9 @@ from mora.engine.core import Engine  # noqa: E402
 from mora.settings import DEFAULTS  # noqa: E402
 
 WHOLE = "--whole" in sys.argv
+# --noaccept: type every word in full (the text stays the same) and log the card before
+# each key (--log X.jsonl) - eval/autofill_replay.py replays display bounds on it
+NOACCEPT = "--noaccept" in sys.argv
 WORD = re.compile(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß']*")
 
 
@@ -54,6 +57,8 @@ def main():
     eng = Engine(BASE / "mora" / "data", language=lang, get_setting=cfg.get, load_personal=False)
     q: "queue.Queue" = queue.Queue()
     model = arg("--model", "")
+    if not model and lang == "de":
+        model = "mora-de2-q8_0.gguf"        # as main._de_model
     kw = {"model": model} if model else {}
     ai = LocalAI(BASE / "mora" / "data" / f"dict_{lang}.tsv", eng.channel, **kw)
     if hasattr(ai, "lang"):
@@ -78,8 +83,16 @@ def main():
 
     keys = chars = words = taken = wrong_cards = phrase_wrong = left_wrong = 0
     latency = []
+    keyms = []          # engine work per key (key + suggestion_actions), what the hook waits for
+    try:
+        import psutil
+        proc = psutil.Process(ai._proc.pid) if getattr(ai, "_proc", None) is not None else None
+        cpu0 = proc.cpu_times() if proc else None
+    except Exception:
+        proc = cpu0 = None
     t_run = time.time()
-    for s in sents:
+    logf = open(sys.argv[sys.argv.index("--log") + 1], "w", encoding="utf-8") if "--log" in sys.argv else None
+    for si, s in enumerate(sents):
         if hasattr(eng, "recent"):
             eng.recent.reset()
         eng.reset(start_certain=True, clean_start=True)
@@ -115,9 +128,11 @@ def main():
                     take(eng.ai_apply(item[1], item[2]))
 
         def key(ch):
+            t0 = time.perf_counter()
             take(eng.key(ch, defer_suggestion=True))
             screen.append(ch)
             take(eng.suggestion_actions(ch))
+            keyms.append(1000 * (time.perf_counter() - t0))
             settle(ch)
 
         tokens = [t for t in re.findall(r"\S+", s)]
@@ -135,7 +150,14 @@ def main():
             step = 1
             while word and not done:
                 cur = sug[0]
-                if cur is not None:
+                if logf is not None and pos < len(word):
+                    last = getattr(eng, "_ai_last", None)
+                    kind = last[1] if last is not None and last[0] is cur else ("mora" if cur is not None else None)
+                    logf.write(json.dumps({"s": si, "w": i, "word": word, "pos": pos, "rest": rest,
+                                           "form": cur.form if cur is not None else None,
+                                           "p": round(float(cur.p), 4) if cur is not None else None,
+                                           "kind": kind, "next": tokens[i + 1:i + 4]}, ensure_ascii=False) + "\n")
+                if cur is not None and not NOACCEPT:
                     shown = cur.form.split() or [""]
                     first = shown[0]
                     # whole: Tab takes the whole card (before 2026-10-19), so all of it must
@@ -180,11 +202,28 @@ def main():
             print("OUT:", out.strip())
             print("GLD:", s)
             print()
+    wall = time.time() - t_run
+    if logf is not None:
+        logf.write(json.dumps({"meta": True, "chars": chars, "lang": lang}) + "\n")
+        logf.close()
+    cpu = None
+    if proc is not None:
+        try:
+            c1 = proc.cpu_times()
+            cpu = round(100 * ((c1.user - cpu0.user) + (c1.system - cpu0.system)) / wall, 1)
+        except Exception:
+            pass
+    keyms.sort()
+    pct = (lambda q: round(keyms[min(len(keyms) - 1, int(q * len(keyms)))], 2)) if keyms else (lambda q: None)
     res = {"lang": lang, "rate": rate, "sentences": len(sents), "words": words,
-           "keys_per_char": round(keys / chars, 4), "taken": taken,
+           "keys_per_char": round(keys / chars, 4),
+           "saved_pct": round(100 * (1 - keys / chars), 1), "taken": taken,
            "wrong_cards_per_100w": round(100 * wrong_cards / max(1, words), 1),
            "phrase_wrong_per_100w": round(100 * phrase_wrong / max(1, words), 1),
-           "left_wrong": left_wrong, "min": round((time.time() - t_run) / 60, 1)}
+           "left_wrong": left_wrong, "key_ms_p50": pct(0.5), "key_ms_p95": pct(0.95),
+           "server_cpu_pct": cpu, "ai": {k: (round(v, 1) if isinstance(v, float) else v)
+                                          for k, v in getattr(ai, "stats", {}).items()},
+           "min": round(wall / 60, 1)}
     print(json.dumps(res))
     ai.stop()
 

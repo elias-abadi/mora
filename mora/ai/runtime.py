@@ -50,6 +50,17 @@ PHRASE_MIN = 0.40 if os.environ.get("MORA_TAB_WORDS") == "0" else 0.20   # Tab t
 PHRASE_WORDS = 4
 # Parallel server slots: the exact scores of one correction are decoded as one batch.
 SLOTS = 4
+# A completion computed for a shorter start answers longer ones at once, normalised over
+# the mass that still fits the typed letters (completion_near). MORA_NEAR_MASS=0: old way.
+NEAR_MASS = os.environ.get("MORA_NEAR_MASS", "1") != "0"
+# The exact completion publishes what it has after every round of its search (the card
+# can come before the search is done). MORA_PARTIAL=0: only the finished answer.
+PARTIAL = os.environ.get("MORA_PARTIAL", "1") != "0"
+# Worker lanes: 2 = corrections/sentence checks/second looks beside the autofill jobs
+# (MORA_AI_LANES=1: one worker for everything, as before).
+LANES = int(os.environ.get("MORA_AI_LANES", "2"))
+# Speculative distribution after a sure card's word (MORA_SPECULATE=0: off).
+SPECULATE = os.environ.get("MORA_SPECULATE", "1") != "0"
 # Context per slot: 600 characters of text are ~160 tokens plus one word. 2048
 # per slot reserved ~330 MB of KV cache for nothing (765 -> ~470 MB working set).
 CTX_PER_SLOT = 512
@@ -62,6 +73,9 @@ END_PIECES = 30
 MODEL_CANDIDATES = os.environ.get("MORA_MODEL_CANDS", "1") == "1"
 DEFAULT_MODEL = "mora-360m-q8_0.gguf"   # own model: SmolLM2-360M trained on typing text (see lokal-ki/FORSCHUNG)
 _BELOW_NORMAL = 0x00004000
+# MORA_AI_PRIORITY=normal: measurements on a busy machine (eval/autofill_e2e.py); the
+# app always runs the model below normal.
+_PRIORITY = 0 if os.environ.get("MORA_AI_PRIORITY") == "normal" else _BELOW_NORMAL
 _NO_WINDOW = 0x08000000
 
 
@@ -106,6 +120,9 @@ class LocalAI:
         self._want_dist: Optional[str] = None
         self._want_sub: Optional[tuple[str, list[str]]] = None   # (ctx, first tokens): the ending in context
         self._want_phrase: Optional[str] = None
+        # Speculative: the distribution after the word the card is sure of, computed
+        # while nothing else waits - at the space the next card is there at once.
+        self._want_spec: Optional[str] = None
         # Exact completion (mora/ai/complete.py): the model spells the word being typed.
         self._want_complete: Optional[tuple[str, str]] = None
         self._completions: "OrderedDict[tuple[str, str], list]" = OrderedDict()
@@ -123,11 +140,32 @@ class LocalAI:
         self._cv = threading.Condition()
         self._stop = False
         self._thread: Optional[threading.Thread] = None
-        self._pool = ThreadPoolExecutor(SLOTS, thread_name_prefix="mora-local-ai-exact")
+        self._pool_front = ThreadPoolExecutor(SLOTS, thread_name_prefix="mora-local-ai-exact")
+        self._pool_back = ThreadPoolExecutor(SLOTS, thread_name_prefix="mora-local-ai-back-exact") if LANES > 1 else None
+        self._back: Optional[threading.Thread] = None
+        self._completer_back = None
+        self._computing: Optional[tuple[str, str]] = None
         self._local = threading.local()
         self.stats = {"corrections": 0, "changed": 0, "dists": 0, "ms_correct": 0.0, "ms_dist": 0.0,
                       "exact_calls": 0}
         self._own: dict[str, float] = {}
+
+    @property
+    def _pool(self) -> ThreadPoolExecutor:
+        """The parallel requests of the lane this thread works for."""
+        if self._pool_back is not None and threading.current_thread() is self._back:
+            return self._pool_back
+        return self._pool_front
+
+    def _lane_completer(self):
+        from mora.ai.complete import Completer
+        if self._pool_back is not None and threading.current_thread() is self._back:
+            if self._completer_back is None:
+                self._completer_back = Completer(self)
+            return self._completer_back
+        if self.completer is None:
+            self.completer = Completer(self)
+        return self.completer
 
     def update_personal(self, words: dict[str, float]) -> None:
         """The user's own words (mora's personal model, learned from typing and the
@@ -172,8 +210,23 @@ class LocalAI:
         err = subprocess.DEVNULL
         if os.environ.get("MORA_AI_SERVER_LOG"):          # diagnosis: the server's own log
             err = open(os.environ["MORA_AI_SERVER_LOG"], "ab")
-        self._proc = subprocess.Popen(args, stdout=err, stderr=err,
-                                      stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _BELOW_NORMAL)
+        backend = os.environ.get("MORA_AI_BACKEND", "")   # "dll" = mora/ai/llama_dll.py, "server" = only the exe
+        env = None
+        if backend == "dll":
+            args, env = self._dll_args(model, port)
+        try:
+            self._proc = subprocess.Popen(args, stdout=err, stderr=err, env=env,
+                                          stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _PRIORITY)
+        except OSError:
+            # Smart App Control blocks llama-server.exe on some machines (WinError 4551)
+            # while llama.dll loads: the same API from a Python child over the DLL.
+            if backend or getattr(__import__("sys"), "frozen", False):
+                raise
+            log.warning("local AI: llama-server could not start, using llama.dll in-process")
+            args, env = self._dll_args(model, port)
+            self._proc = subprocess.Popen(args, stdout=err, stderr=err, env=env,
+                                          stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _PRIORITY)
+        self.backend = "dll" if env is not None else "server"
         from mora.ai.procs import adopt
         adopt(self._proc)
         self._base = f"http://127.0.0.1:{port}"
@@ -181,6 +234,17 @@ class LocalAI:
         while time.monotonic() < deadline and not self._stop:
             if self._proc.poll() is not None:
                 log.warning("local AI: server exited with %s", self._proc.returncode)
+                # the exe may start and then die on its blocked llama-server-impl.dll
+                # (0xC0E90002, Smart App Control): the DLL route once more
+                if env is None and not backend and not getattr(__import__("sys"), "frozen", False):
+                    log.warning("local AI: using llama.dll in-process instead")
+                    args, env = self._dll_args(model, port)
+                    self._proc = subprocess.Popen(args, stdout=err, stderr=err, env=env,
+                                                  stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _PRIORITY)
+                    adopt(self._proc)
+                    self.backend = "dll"
+                    deadline = time.monotonic() + 60
+                    continue
                 return False
             try:
                 with urllib.request.urlopen(self._base + "/health", timeout=1) as r:
@@ -189,6 +253,16 @@ class LocalAI:
             except Exception:
                 time.sleep(0.25)
         return False
+
+    def _dll_args(self, model: Path, port: int) -> tuple[list[str], dict]:
+        import sys
+        root = str(Path(__file__).resolve().parents[2])
+        env = dict(os.environ)
+        env["PYTHONPATH"] = root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        args = [sys.executable, "-m", "mora.ai.llama_dll", "-m", str(model), "--bin", str(self.runtime_dir / "bin"),
+                "--host", "127.0.0.1", "--port", str(port), "-t", str(self.threads), "-np", str(SLOTS * max(1, LANES)),
+                "-c", str(CTX_PER_SLOT * SLOTS)]
+        return args, env
 
     # ------------------------------------------------------------ requests (any thread)
 
@@ -228,11 +302,17 @@ class LocalAI:
             todo = [w[1:] for w in words if w[1:] not in sc.exact]
             # in the usual spelling: "im Büro" -2.7 against "im büro" -11.9 (mora-v2)
             spell = (lambda x: self.lex.case.get(x, x)) if self.lex is not None else (lambda x: x)
-            for w, lp in zip(todo, self._pool.map(lambda x: self.word_logp(ctx, spell(x)), todo)):
-                sc.exact[w] = lp
-            self.stats["exact_words"] = self.stats.get("exact_words", 0) + len(todo)
+            for i in range(0, len(todo), SLOTS):
+                if self._want_dist is not None:
+                    return          # a new word started: its distribution first, this is stale
+                part = todo[i:i + SLOTS]
+                for w, lp in zip(part, self._pool.map(lambda x: self.word_logp(ctx, spell(x)), part)):
+                    sc.exact[w] = lp
+                self.stats["exact_words"] = self.stats.get("exact_words", 0) + len(part)
             firsts = [f for f in firsts if f not in words]
         for item in firsts:
+            if self._want_dist is not None:
+                return
             # (key, as written) - the model must see "Bü", not "bü"
             t, written = item if isinstance(item, tuple) else (item, sc.spelled.get(item, item))
             if t in sc.sub:
@@ -271,17 +351,46 @@ class LocalAI:
                     break
             else:
                 return None, False
-        found, pruned = hit
+        found, pruned = hit[0], hit[1]
+        final = len(hit) < 3 or hit[2]
         if n < len(p):
             found = {w: v for w, v in found.items() if w.startswith(p)}
-        return ranked(found, pruned, typed, n=3), n == len(p)
+            if NEAR_MASS and found:
+                # The pruned mass of the shorter start is mostly words that no longer
+                # fit: P(word | the typed letters) = P(word) / P(text goes on with them),
+                # the denominator from the first pieces (consistent ones counted whole).
+                # Without this a near answer always looked unsure and the card waited
+                # for the exact search, one or two keys late.
+                mass = self._consistent_mass(k, p)
+                if mass is not None:
+                    have = math.log(sum(math.exp(v) for v in found.values()))
+                    rest = math.log(max(math.exp(mass) - math.exp(have), 1e-12)) if mass > have else -30.0
+                    pruned = rest
+        return ranked(found, pruned, typed, n=3), n == len(p) and final
+
+    def _consistent_mass(self, key: str, p: str) -> Optional[float]:
+        """log P(the next word starts with p | ctx) from the first-piece list."""
+        with self._cv:
+            sc = self._cache.get(key)
+        if sc is None or not sc.raw:
+            return None
+        tot = 0.0
+        for t, lp in sc.raw:
+            if not t.startswith(" ") or len(t) < 2:
+                continue
+            w = t[1:].lower()
+            if w.startswith(p) or (p.startswith(w) and w.isalpha()):
+                tot += math.exp(lp)
+        return math.log(tot) if tot > 0 else None
 
     def request_complete(self, ctx: str, typed: str) -> None:
         if not self.ready:
             return
         with self._cv:
-            if (_key(ctx), typed.lower()) in self._completions:
-                return
+            key = (_key(ctx), typed.lower())
+            hit = self._completions.get(key)
+            if (hit is not None and (len(hit) < 3 or hit[2])) or key == self._computing:
+                return              # done, or being computed right now (its partial answer asked again)
             self._want_complete = (ctx, typed)
             self._cv.notify()
 
@@ -291,13 +400,42 @@ class LocalAI:
             self.completer = Completer(self)
         sc = self._dist(ctx)
         t = time.perf_counter()
-        found, pruned = self.completer.complete(ctx, typed, first=sc.raw)
+        key = (_key(ctx), typed.lower())
+
+        def publish(found, pruned):
+            # an intermediate answer: the open hypotheses count as "something else";
+            # dropped as soon as a newer key is waiting (its own answer comes next)
+            with self._cv:
+                if self._want_complete is not None or self._want_dist is not None:
+                    return False
+                if not found:
+                    return True
+                old = self._completions.get(key)
+                if old is not None and (len(old) < 3 or old[2]):
+                    return False
+                self._completions[key] = (dict(found), pruned, False)
+            self._emit(("ready", ctx))
+            return True
+
+        with self._cv:
+            self._computing = key
+        try:
+            found, pruned = self.completer.complete(ctx, typed, first=sc.raw, publish=publish if PARTIAL else None)
+        finally:
+            with self._cv:
+                self._computing = None
+        done = not getattr(self.completer, "aborted", False)
         out = ranked(found, pruned, typed, n=3)
         self.stats["completions"] = self.stats.get("completions", 0) + 1
+        self.stats["aborted"] = self.stats.get("aborted", 0) + (not done)
         self.stats["ms_complete"] = self.stats.get("ms_complete", 0.0) + 1000 * (time.perf_counter() - t)
         with self._cv:
             # kept whole: a longer typed start is answered from it at once (completion_near)
-            self._completions[(_key(ctx), typed.lower())] = (found, pruned)
+            old = self._completions.get(key)
+            if not done and old is not None and (len(old) < 3 or old[2]):
+                return out
+            self._completions[key] = (found, pruned, done)
+            self._completions.move_to_end(key)
             while len(self._completions) > 4 * CACHE:
                 self._completions.popitem(last=False)
         return out
@@ -314,6 +452,18 @@ class LocalAI:
             if _key(ctx) in self._phrases:
                 return
             self._want_phrase = ctx
+            self._cv.notify()
+
+    def request_spec(self, ctx: str, complete: bool = False) -> None:
+        """Compute the distribution for `ctx` when the worker has nothing else to do,
+        and with `complete` the next word spelled out (the exact completion of "")."""
+        if not self.ready or not SPECULATE:
+            return
+        with self._cv:
+            hit = self._completions.get((_key(ctx), ""))
+            if _key(ctx) in self._cache and (not complete or (hit is not None and (len(hit) < 3 or hit[2]))):
+                return
+            self._want_spec = (ctx, complete)
             self._cv.notify()
 
     def request_sentence(self, job: dict) -> None:
@@ -350,11 +500,25 @@ class LocalAI:
             log.exception("local AI could not start")
             self.stop()
             return
+        if LANES > 1:
+            # corrections, sentence checks and second looks in a lane of their own: a
+            # correction (~100-400 ms) no longer holds up the card for the next word's
+            # first letters - both lanes' requests are decoded in the same batches
+            self._back = threading.Thread(target=self._loop, args=("back",), name="mora-local-ai-back", daemon=True)
+            self._back.start()
+            self._loop("front")
+        else:
+            self._loop("all")
+
+    def _loop(self, lane: str) -> None:
+        front, back = lane != "back", lane != "front"
         while True:
             with self._cv:
-                while (not self._stop and not self._corrections and self._want_dist is None
-                       and self._want_sub is None and self._want_complete is None
-                       and self._want_phrase is None and not self._sentences and not self._looks):
+                while not self._stop and not (
+                        (front and (self._want_dist is not None or self._want_sub is not None
+                                    or self._want_complete is not None or self._want_phrase is not None
+                                    or self._want_spec is not None))
+                        or (back and (self._corrections or self._sentences or self._looks))):
                     self._cv.wait()
                 if self._stop:
                     return
@@ -362,24 +526,28 @@ class LocalAI:
                 # eye waits for. Then a finished word's correction: it must land within
                 # AI_TRAIL_MAX letters or it is dropped, and behind the completions of the
                 # next word's first letters it came too late (eval/autofill_e2e.py --rate).
-                want = self._want_dist
-                job = (self._corrections.popleft() if want is None and self._corrections else None)
+                want = self._want_dist if front else None
+                job = (self._corrections.popleft() if back and want is None and self._corrections else None)
                 busy = want is not None or job is not None
-                comp = None if busy else self._want_complete
+                comp = None if busy or not front else self._want_complete
                 if comp is not None:
                     self._want_complete = None
                 busy = busy or comp is not None
-                sub = None if busy else self._want_sub
+                sub = None if busy or not front else self._want_sub
                 if sub is not None:
                     self._want_sub = None
                 busy = busy or sub is not None
                 # One job per round; whatever is not taken now stays queued (a sentence
                 # or phrase taken here while an ending ran used to be dropped).
-                sentence = self._sentences.popleft() if not busy and self._sentences else None
+                sentence = self._sentences.popleft() if back and not busy and self._sentences else None
                 busy = busy or sentence is not None
-                phrase = None if busy else self._want_phrase
+                phrase = None if busy or not front else self._want_phrase
                 busy = busy or phrase is not None
-                look = self._looks.popleft() if not busy and self._looks else None
+                look = self._looks.popleft() if back and not busy and self._looks else None
+                busy = busy or look is not None
+                spec = None if busy or not front else self._want_spec
+                if spec is not None:
+                    self._want_spec = None
                 if want is not None:
                     self._want_dist = None
                 if phrase is not None:
@@ -403,11 +571,23 @@ class LocalAI:
                     self._emit(("ready", phrase))
                 elif look is not None:
                     self._second_look(look)
+                elif spec is not None:
+                    self._dist(spec[0])
+                    self.stats["spec"] = self.stats.get("spec", 0) + 1
+                    with self._cv:
+                        idle = (self._want_dist is None and self._want_complete is None
+                                and self._want_sub is None and self._want_phrase is None)
+                    if spec[1] and idle:
+                        self._complete(spec[0], "")
+                        self.stats["spec_complete"] = self.stats.get("spec_complete", 0) + 1
             except Exception:
                 log.debug("local AI job failed", exc_info=True)
                 if self._proc is not None and self._proc.poll() is not None:
                     log.warning("local AI server died - off until restart")
                     self.ready = False
+                    with self._cv:
+                        self._stop = True
+                        self._cv.notify_all()
                     return
 
     def _emit(self, item: tuple) -> None:
@@ -479,7 +659,9 @@ class LocalAI:
         """Greedy continuation after `ctx`, cut to the whole words whose joint
         probability stays >= PHRASE_MIN. Stops at punctuation and line breaks."""
         r = self._post("/completion", {"prompt": _prompt(ctx), "n_predict": 2 * PHRASE_WORDS,
-                                       "temperature": 0, "cache_prompt": True, "n_probs": 1})
+                                       "temperature": 0, "cache_prompt": True, "n_probs": 1,
+                                       # read by mora/ai/llama_dll.py only: stop where the cut is
+                                       "mora_stop_below": math.log(PHRASE_MIN), "mora_stop_chars": ".,;:!?\n\t()\""})
         text, logp, keep = "", 0.0, ""
         floor = math.log(PHRASE_MIN)
         for step in r.get("completion_probabilities", []):
@@ -580,12 +762,11 @@ class LocalAI:
             # "vorbereiten" are more than two edits from the typed word, beyond the
             # lexicon's reach. Scores are whole-word probabilities (end included).
             from mora.ai.complete import Completer
-            if self.completer is None:
-                self.completer = Completer(self)
+            comp = self._lane_completer()
             for k in (2, 3):
                 if len(word) < k + 2 or not LET.fullmatch(word[:k]):
                     continue
-                found, _ = self.completer.complete(ctx, typed[:k], first=sc.raw)
+                found, _ = comp.complete(ctx, typed[:k], first=sc.raw)
                 best = sorted(((w, v) for w, v in found.items() if w != word and abs(len(w) - len(word)) <= 3
                                and self.lex is not None and self.lex.known(w)), key=lambda x: -x[1])[:6]
                 for w, v in best:
