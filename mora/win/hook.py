@@ -662,6 +662,9 @@ class TypingAssistant:
         self.edits = 0
         self.undos = 0
         self.accepts = 0
+        # Keys a completion saved (inserted characters minus deleted ones minus the
+        # Tab): only a count, for the overview in the app window (ui/usage.py).
+        self.saved_keys = 0
         self.passthrough_events = 0
         self.last_key_at = 0.0
         self.worker_ms: list[float] = []
@@ -1645,6 +1648,7 @@ class TypingAssistant:
                             return
                         ev.delivered = True
                         self.inject(block)
+                        self.saved_keys += max(0, len(text) - back - 1)
                         self._emit("accepted")
                         self._emit("jump")
                         # the rest of a phrase stays on the card for the next Tab
@@ -1983,6 +1987,7 @@ class TypingAssistant:
             "edits": self.edits,
             "undos": self.undos,
             "accepts": self.accepts,
+            "saved_keys": self.saved_keys,
             "caret_repairs": self.caret_repairs,
             "passthrough_events": self.passthrough_events,
             "aborted_edits": self.aborted_edits,

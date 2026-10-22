@@ -45,16 +45,21 @@ DEFAULTS: dict[str, Any] = {
     # None = place at the bottom right on first start.
     "bubble_x": None,
     "bubble_y": None,
+    # Tray flyout + app window (shell.py): theme of the app window, and whether the
+    # one-time move away from the island as the way in has happened.
+    "shell_theme": "system",
+    "shell_v2": False,
 }
 
 _BOOLEAN_KEYS = {
     "uncertain_underline", "snippets_enabled", "calculator_enabled",
     "ai_enabled", "translation_enabled", "bubble_visible", "bubble_follow", "notch_activity",
-    "onboarding_complete",
+    "onboarding_complete", "shell_v2",
 }
 _ENUMS = {
     "theme": {"light", "dark"},
     "access_mode": {"context", "edge", "notch", "keyboard"},
+    "shell_theme": {"system", "light", "dark"},
 }
 _COORDINATES = {"bubble_x", "bubble_y"}
 

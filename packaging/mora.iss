@@ -40,8 +40,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\dist\mora\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\mora"; Filename: "{app}\mora.exe"
-Name: "{autodesktop}\mora"; Filename: "{app}\mora.exe"; Tasks: desktopicon
+; Opening the shortcut shows mora's app window: a fresh start opens it, and
+; when mora already runs in the tray the second start asks that instance to
+; show it (mora/win/app_lifecycle.py). The AppUserModelID matches
+; mora/ui/win11.APP_ID so the window's taskbar button belongs to this entry.
+Name: "{autoprograms}\mora"; Filename: "{app}\mora.exe"; Comment: "Autocorrect and autofill for Windows"; AppUserModelID: "EliasAbadi.mora"
+Name: "{autodesktop}\mora"; Filename: "{app}\mora.exe"; Tasks: desktopicon; AppUserModelID: "EliasAbadi.mora"
 
 [Run]
 Filename: "{app}\mora.exe"; Description: "{cm:LaunchProgram,mora}"; Flags: nowait postinstall skipifsilent

@@ -23,6 +23,7 @@ def _self_test(output: Path) -> None:
     from mora.ui import control_center  # noqa: F401 - verifies tkinter/UI packaging
     from mora import main  # noqa: F401 - verifies Windows hook/overlay packaging
     from mora.ui import tray  # noqa: F401 - verifies Pillow/pystray packaging
+    from mora.ui import shell, flyout, app_window  # noqa: F401 - the tray flyout and the app window
 
     window = tk.Tk()
     window.withdraw()

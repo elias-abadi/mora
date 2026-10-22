@@ -196,9 +196,14 @@ alternative **inline** style draws ghost text in the application's own font
 when the target model is confident enough. Nothing is shown at an unknown
 position.
 
-The tools window (snippets, AI rewrite, translation, calculator) and the
-"island" at the top edge of the screen are plain Tk, styled to match Windows 11
-(`mora/ui/`).
+mora has two ways in: a click on the tray icon opens a Windows 11 style quick
+settings flyout above the taskbar (`flyout.py`), and the Start menu entry, a
+second start or "Settings" in the flyout open an ordinary app window with
+navigation on the left (`app_window.py`); `shell.py` connects both to the
+settings. The selection tools and the optional "island" at the top edge of the
+screen stay as before. Everything is plain Tk on one thread, with rounded
+corners, dark title bars and the system accent from DWM and the registry
+(`win11.py`, `fluent.py`).
 
 ## 7. Threads and budgets
 
@@ -208,7 +213,7 @@ worker thread    owns the engine: decode, decide, inject       (p99 < 10 ms)
 caret thread     caret position, focus changes, verification
 privacy threads  fresh IsPassword checks and focus invalidation
 selection jobs   delayed clipboard capture, serialized per tools window
-ui thread        Tk: bubble, island, tools window
+ui thread        Tk: bubble, island, tools window, tray flyout, app window
 ```
 
 The engine belongs to the worker thread alone; other threads send requests to
@@ -234,7 +239,9 @@ startup measurements.
 | | `quiet_mode`, `app_lifecycle` | Full-screen quiet mode, autostart and single instance |
 | `mora.ui` | `control_center` | Tools window, settings, snippets, AI and translation flows |
 | | `overlay`, `notch_live`, `notch_render` | Suggestion bubble and the top-edge island |
-| | `palette`, `glyphs`, `ui_widgets`, `appearance`, `brand`, `tray` | Search, icons, widgets, colours, tray icon |
+| | `shell`, `flyout`, `app_window`, `tray` | The ways in: tray icon, quick settings flyout, app window |
+| | `win11`, `fluent`, `usage` | Windows 11 integration, Fluent colours and controls, daily counts |
+| | `palette`, `glyphs`, `ui_widgets`, `appearance`, `brand` | Search, icons, widgets, colours |
 | `mora` | `main`, `launcher`, `settings`, `app_paths` | Application wiring, entry point, settings, file locations |
 | | `ai_improver`, `translator`, `snippets`, `calculator` | Optional tools |
 

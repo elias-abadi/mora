@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Interface
+- A click on the tray icon opens a Windows 11 style quick settings flyout:
+  autocorrect, autofill, commas, language, quiet in games, pause, settings and
+  quit. It follows the taskbar's theme and edge and closes on Esc or a click
+  elsewhere.
+- mora has an app window: the Start menu entry (or starting mora again) opens
+  it. Overview with today's numbers, all settings, your words and phrases, and
+  About. Navigation on the left, light and dark following Windows.
+- The island at the top of the screen is no longer the way in; its tab is off
+  by default and can be switched back on under App & shortcuts.
+
 ## [1.0.0] - 2026-10-10
 
 First public release.

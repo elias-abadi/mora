@@ -513,6 +513,10 @@ class ControlCenter(WorkspaceUi):
         if self._live_enabled() and getattr(self, "live", None) is not None:
             self.live.hint("mora is on", self._hotkey_label("ai_hotkey" if FOCUSED else "tools_hotkey"))
             return
+        if callable(getattr(self, "open_window", None)):
+            # The app window (shell.py) is the way in; the tools field is not.
+            self.open_window()
+            return
         self.open()
 
     def close(self, timeout=1.0):
@@ -687,6 +691,10 @@ class ControlCenter(WorkspaceUi):
                          "_hotkey_buttons", "_welcome_window", "calc_display", "calc_value", "_notice_job"):
                 self.__dict__.pop(name, None)
             self.items = []
+            # Widget cycles (the flyout and the app window of shell.py among them)
+            # must be freed on this thread, not by a later collection elsewhere.
+            import gc
+            gc.collect()
 
     # -- scale, size, placement ---------------------------------------
 
@@ -3660,6 +3668,14 @@ class ControlCenter(WorkspaceUi):
                 if cmd == "quit":
                     self.root.destroy()
                     return
+                if isinstance(cmd, tuple) and cmd[0] == "call":
+                    # Work of the tray flyout and the app window (shell.py) that must
+                    # run on this thread.
+                    try:
+                        cmd[1]()
+                    except Exception:
+                        logging.exception("mora UI call failed")
+                    continue
                 if (isinstance(cmd, tuple) and cmd[0] == "toggle"
                         and self.stage in ("panel", "editor") and self.root.focus_displayof()):
                     self._dismiss()

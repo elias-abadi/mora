@@ -1189,6 +1189,8 @@ def main() -> None:
                 tray_icon.stop()
             except Exception:
                 logging.exception("mora tray icon could not be stopped")
+        if state.get("shell") is not None:
+            state["shell"].close()
         if state.get("control_center") is not None:
             state["control_center"].close()
         if state.get("field_tracker") is not None:
@@ -1327,16 +1329,31 @@ def main() -> None:
         logging.exception("own words could not be read")
     assistant.on_correction = words.note_correction
     control_center.local_ai = state.get("local_ai")
+    # The ways in (ui/shell.py): the tray flyout and the app window, both on the
+    # control centre's Tk thread. Start menu and a second start open the window.
+    from mora.ui.shell import Shell
+    shell = Shell(control_center, get_setting=settings.get, set_setting=set_setting,
+                  change_language=change_language, on_quit=shutdown, on_report=report_problem,
+                  get_counters=lambda: {"corrections": assistant.edits, "completions": assistant.accepts,
+                                        "undos": assistant.undos, "keys": assistant.keys_seen,
+                                        "saved_keys": getattr(assistant, "saved_keys", 0)},
+                  data_dir=DATA_DIR)
+    shell.migrate()
+    control_center.open_window = shell.open_window
     control_center.start()
+    control_center.commands.put(("call", shell.install))
     state["control_center"] = control_center
+    state["shell"] = shell
     check_quiet()
     state["tray_icon"] = start_tray(settings.get, set_setting, change_language, status, shutdown,
-                                    on_open=control_center.open, on_report=report_problem)
-    app_requests.listen(control_center.open, shutdown)
+                                    on_open=shell.open_window, on_report=report_problem,
+                                    on_flyout=shell.toggle_flyout)
+    shell.tray_icon = state["tray_icon"]
+    app_requests.listen(shell.open_window, shutdown)
     if not control_center.ui.get("onboarding_complete"):
         control_center.welcome()
     elif "--background" not in sys.argv:
-        control_center.greet()
+        shell.open_window()
 
     overlay = GhostOverlay()
     from mora.ui.uncertainty_ui import UnderlineLayer
