@@ -133,7 +133,7 @@ class Completer:
 
     def complete(self, ctx: str, typed: str, first: Optional[list[tuple[str, float]]] = None,
                  beam: int = BEAM, depth: int = DEPTH,
-                 cased: Optional[dict] = None) -> tuple[dict[str, float], float]:
+                 cased: Optional[dict] = None, publish=None) -> tuple[dict[str, float], float]:
         """{word (lower case): log P(word | ctx)} for words that start with `typed`
         (case-insensitive), and the log mass of what was pruned unexplored.
 
@@ -175,14 +175,23 @@ class Completer:
             for (piece, _), lp in zip(seeds, self.ai._pool.map(lambda s: self.piece_logp(base, s[1]), seeds)):
                 if lp is not None:
                     open_[piece] = lp
-        return self._beam(base, p, open_, beam, depth, cased=cased)
+        return self._beam(base, p, open_, beam, depth, cased=cased, publish=publish)
 
     def _beam(self, base: str, p: str, open_: dict[str, float], beam: int, depth: int, first_n: int = 0,
-              cased: Optional[dict] = None):
+              cased: Optional[dict] = None, publish=None):
+        """publish(words, pruned) after every round that found a word (the open
+        hypotheses counted into `pruned`); False from it stops the search - a newer
+        key waits, and this one's expansions stay cached for it (self.aborted)."""
         first_n = first_n or HEAL_N
         words: dict[str, float] = {}
         pruned = -1e9
+        self.aborted = False
         for step in range(depth + 1):
+            if step and publish is not None:
+                rest = _lse(pruned, _lse_all(open_.values())) if open_ else pruned
+                if not publish(words, rest):
+                    self.aborted = True
+                    break
             if not open_:
                 break
             ranked = sorted(open_.items(), key=lambda x: -x[1])

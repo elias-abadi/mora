@@ -70,6 +70,46 @@ def test_german_negation_survives_a_correction():
     assert ai._keep_negation("kienem", "einem") == "einem"
 
 
+def test_partial_answers_are_published_and_a_newer_key_stops_the_search():
+    seen = []
+
+    def publish(words, pruned):
+        seen.append(dict(words))
+        return len(seen) < 2            # the second round: "a newer key waits"
+
+    c = Completer(FakeAI(TABLE))
+    words, pruned = c.complete(CTX, "", publish=publish)
+    assert len(seen) == 2 and c.aborted
+    # what was found so far is kept
+    assert "werkstatt" in words
+
+
+def _near_ai(found, pruned, raw):
+    import threading
+    from collections import OrderedDict
+    from mora.ai.runtime import LocalAI, _key
+    from mora.ai.scorer import Scorer
+
+    class Lex:
+        known = staticmethod(lambda w: True)
+    ai = LocalAI.__new__(LocalAI)
+    ai._cv = threading.Condition()
+    ai._completions = OrderedDict({(_key(CTX), ""): (found, pruned, True)})
+    ai._cache = OrderedDict({_key(CTX): Scorer.__new__(Scorer)})
+    ai._cache[_key(CTX)].raw = raw
+    return ai
+
+
+def test_near_answer_is_normalised_over_what_still_fits():
+    # "" spelled out: werkstatt 0.5, garage 0.3; the rest (0.2) pruned. After "g" the
+    # pruned mass does not fit any more: garage is all that " G..." can be.
+    found = {"werkstatt": L(0.5), "garage": L(0.3)}
+    raw = [(" Werk", L(0.6)), (" Garage", L(0.3)), (" Stadt", L(0.1))]
+    ai = _near_ai(found, L(0.2), raw)
+    got, exact = ai.completion_near(CTX, "g")
+    assert not exact and got[0][0] == "garage" and got[0][1] > 0.95
+
+
 def test_cache_reuses_model_calls():
     ai = FakeAI(TABLE)
     c = Completer(ai)

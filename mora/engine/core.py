@@ -1464,6 +1464,16 @@ class Engine:
     # both counts than before (41 % / 22.5 against 40 % / 26.6), 0.45 had more wrong cards.
     AI_EXACT_MIN = {"de": 0.45, "en": 0.55}
     PHRASE_ASK_MIN = 0.7
+    # The card before the first letter from the exact completion (whole words) where it
+    # runs. MORA_CARD_EXACT=0: the first-piece estimate (Scorer.words) as before.
+    AI_CARD_EXACT = os.environ.get("MORA_CARD_EXACT", "1") != "0"
+    AI_CARD_MIN_LANG: dict = {}
+    # A card this sure has the distribution after its word computed ahead (LocalAI.request_spec).
+    AI_SPEC_MIN = 0.5
+    # Display bounds from three typed letters on (exact / near answer); MORA_LATE_BOUNDS=0: off.
+    AI_LATE_BOUNDS = os.environ.get("MORA_LATE_BOUNDS", "1") != "0"
+    AI_EXACT_LATE = 0.02
+    AI_NEAR_LATE = 0.3
     # German word corrections from the model too (eval/local_ai_bench.py --lang de).
     AI_CORRECT_DE = os.environ.get("MORA_AI_CORRECT_DE", "1") == "1"
     _AI_WORD = re.compile(r"([A-Za-zÄÖÜäöüß]+)$")
@@ -1699,7 +1709,18 @@ class Engine:
             return cur
         return Suggestion(form, typed, form[len(typed):], False, p)
 
+    # MORA_AI_CALIBRATE=1: every model card is shown, whatever its confidence - for
+    # eval/autofill_e2e.py --noaccept --log, whose log eval/autofill_replay.py replays.
+    AI_CALIBRATE = os.environ.get("MORA_AI_CALIBRATE") == "1"
+
     def _ai_suggestion(self) -> Optional[Suggestion]:
+        """The model's card, and where it came from (self._ai_last: (card, kind))."""
+        self._ai_kind = None
+        sug = self._ai_suggestion_body()
+        self._ai_last = (sug, self._ai_kind) if sug is not None else None
+        return sug
+
+    def _ai_suggestion_body(self) -> Optional[Suggestion]:
         screen = self.ai_screen()
         m = self._AI_WORD.search(screen)
         if m is not None:
@@ -1715,6 +1736,7 @@ class Engine:
             return None
         own = self._own_phrase(screen[:len(screen) - len(typed)] if typed else screen, typed)
         if own is not None:
+            self._ai_kind = "own"
             return own
         sc = self.ai.scorer(ctx)
         if sc is None:
@@ -1760,6 +1782,7 @@ class Engine:
                     form = typed + cur.form[len(typed):]
                     if cur.form[:1].isupper() and form[:1].islower():
                         form = form[:1].upper() + form[1:]      # a noun stays a noun
+                    self._ai_kind = "kept"
                     if form == cur.form and cur.typed == typed:
                         return cur
                     return Suggestion(form, typed, form[len(typed):], form[:len(typed)] != typed, cur.p)
@@ -1767,7 +1790,17 @@ class Engine:
             exact = [(w, p) for w, p in exact if self.ai.lex is None or self.ai.lex.known(w)]
         if exact:
             word, p = exact[0]
-            if p < self.ai_threshold_exact():
+            self._ai_kind = "exact" if is_exact else "near"
+            bound = self.ai_threshold_exact()
+            if (self.AI_LATE_BOUNDS and len(typed) >= 3
+                    and bound == self.AI_EXACT_MIN.get(self.language, 0.5)):
+                # From three letters on the spelled-out top word is right far more often
+                # than its p says (typed word and pruned mass count against it): exact
+                # p < 0.1 was right 94 % of the time (eval/autofill_replay.py, German,
+                # real time). German 27.1 -> 33.2 % keys saved in the replay, wrong
+                # cards 15.2 -> 19.7 per 100 words.
+                bound = self.AI_EXACT_LATE if is_exact else self.AI_NEAR_LATE
+            if p < bound and not self.AI_CALIBRATE:
                 return None
         elif typed and self.AI_TYPO_TOLERANT and getattr(self.ai, "channel", None) is not None:
             # Typo-tolerant: "recie" still offers "receive" (mora/ai/suggest.py).
@@ -1776,21 +1809,37 @@ class Engine:
             # so its own bound applies until real use has tuned one (ai_threshold).
             bound = self.ai_threshold()
             got = suggest.offer(sc, typed, self.ai.channel, self.ai.lex,
-                                bound=suggest.BOUND if bound == self.AI_COMPLETE_MIN else bound)
+                                bound=0.0 if self.AI_CALIBRATE else
+                                suggest.BOUND if bound == self.AI_COMPLETE_MIN else bound)
             # after an exact answer without any word, only a typo repair is left to offer
             if got is None or (exact is not None and not got[2]):
                 return None
             word, p, fixes = got
+            self._ai_kind = "fix" if fixes else "typo"
         elif typed:
             options = sc.complete(typed, n=1)
-            if not options or options[0][1] < self.ai_threshold():
+            if not options or (options[0][1] < self.ai_threshold() and not self.AI_CALIBRATE):
                 return None
             word, p = options[0]
+            self._ai_kind = "lex"
         else:
-            options = sc.words()
-            if not options or math.exp(options[0][1]) < self.AI_CARD_MIN:
+            spelled = None
+            if exact_on and self.AI_CARD_EXACT and hasattr(self.ai, "completion_near"):
+                # the word start spelled out by the model (whole words, their end included):
+                # a first piece alone ("Wer") is no word yet
+                got, _ = self.ai.completion_near(ctx, "")
+                spelled = [(w, q) for w, q in (got or []) if self.ai.lex is None or self.ai.lex.known(w)]
+            if spelled:
+                word, p = spelled[0]
+                self._ai_kind = "card_exact"
+            else:
+                options = sc.words()
+                if not options:
+                    return None
+                word, p = options[0][0], math.exp(options[0][1])
+                self._ai_kind = "card"
+            if p < self.AI_CARD_MIN_LANG.get(self.language, self.AI_CARD_MIN) and not self.AI_CALIBRATE:
                 return None
-            word, p = options[0][0], math.exp(options[0][1])
         # The usual spelling: German nouns are capitalised ("ter" -> "Termin").
         usual = getattr(getattr(self.ai, "lex", None), "case", {}).get(word, word)
         if fixes:
@@ -1814,6 +1863,9 @@ class Engine:
                 self.ai.request_phrase(after)
             elif more:
                 form += more
+            if p >= self.AI_SPEC_MIN and hasattr(self.ai, "request_spec"):
+                # the next word's distribution while this one is still typed (idle time only)
+                self.ai.request_spec(after, complete=exact_on)
         cur = self.decoder.current
         if cur is not None and cur.form == form and cur.typed == typed:
             return cur            # unchanged: same object, nothing to redraw, Tab stays valid
