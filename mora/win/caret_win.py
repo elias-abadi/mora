@@ -679,6 +679,7 @@ class CaretTracker:
         self._state = CaretState()
         self._lock = threading.Lock()
         self._wake = threading.Event()
+        self._settle_due = False        # a request that must wait for the application to draw
         self._running = True
         self._msaa: Optional[MsaaCaret] = None
         self._uia: Optional[UiaCaret] = None
@@ -720,9 +721,13 @@ class CaretTracker:
             if not self._wake.is_set():
                 continue
             self._wake.clear()
-            time.sleep(self.settle)
-            if self._wake.is_set():
-                continue  # already the next key - the measurement would be stale
+            if self._settle_due:
+                self._settle_due = False
+                time.sleep(self.settle)
+                if self._wake.is_set() and self._settle_due:
+                    continue  # already the next key - the measurement would be stale
+                # only a quick request came meanwhile: this measurement answers it too
+                self._wake.clear()
 
             rect = self._measure()
             background = sample_background(rect) if rect else None
@@ -749,6 +754,14 @@ class CaretTracker:
         return rects
 
     def request(self) -> None:
+        self._settle_due = True
+        self._wake.set()
+
+    def request_quick(self) -> None:
+        """Measure without the settle pause: nothing was typed since the last
+        measurement (a suggestion arriving late), so the application has nothing
+        left to draw. A quick request during a pending settle does not restart it -
+        before, every late suggestion pushed the measurement back by another 25 ms."""
         self._wake.set()
 
     def latest(self) -> CaretState:
