@@ -1,0 +1,53 @@
+# context	typed prefix	expected card word	keys after Tab	note   (eval/autofill_case.py)
+	hal	Hallo	zusammen, 	satzanfang
+	vie	Vielen	Dank. 	satzanfang
+	si	Sie	kommt morgen. 	satzanfang
+Das ist gut.	mor	Morgen	kommen wir. 	satzanfang
+Danke!	bis	Bisher	ging alles gut. 	satzanfang
+Wie geht's?	hof	Hoffentlich	gut. 	satzanfang
+Ich bin im	bü	Büro	und arbeite. 	substantiv
+Ich bin im	Bü	Büro	und arbeite. 	substantiv
+Wir brauchen Milch, Eier und	but	Butter	. 	aufzaehlung
+Ich habe einen	ter	Termin	beim Arzt. 	substantiv
+Kannst du mir die	rech	Rechnung	schicken? 	substantiv
+Das war eine gute	ide	Idee	. 	substantiv
+Wir gehen heute	ess	essen	. 	verb
+Wir wollen heute Abend	ess	essen	gehen. 	verb
+Morgen müssen wir	arb	arbeiten	. 	verb
+Ich will hier	leb	leben	. 	verb
+Kannst du mir	hel	helfen	? 	verb
+Wir können später	tel	telefonieren	. 	verb
+Das leckere	ess	Essen	war gut. 	nominalisierung
+Ich freue mich aufs	ess	Essen	. 	nominalisierung
+Beim	ess	Essen	reden wir. 	nominalisierung
+Er ist gerade beim	lauf	Laufen	. 	nominalisierung
+Ich habe ein schönes	leb	Leben	. 	substantiv
+Wir sehen uns am	mon	Montag	. 	wochentag
+Bis	frei	Freitag	! 	wochentag
+Das war im	jan	Januar	. 	monat
+Ich schaue gerne	you	YouTube	. 	marke
+Hast du schon	chat	ChatGPT	probiert? 	marke
+Sehr geehrte Frau Müller, könnten	S	Sie	mir helfen? 	anrede
+Vielen Dank für	Ihr	Ihre	Nachricht. 	anrede
+Ich habe	Ess	Essen	gekocht. 	nutzerwille
+Das ist ein	sch	schönes	Haus. 	adjektiv
+Wir treffen uns	mor	morgen	. 	adverb
+Ich komme	viel	vielleicht	später. 	adverb
+Das	mach	machen	wir morgen. 	nicht-gross
+Wir können das	mach	machen	. 	nicht-gross
+Ich habe	fra	Fragen	dazu. 	substantiv-mittelfeld
+Ich habe	hun	Hunger	. 	substantiv-mittelfeld
+Ich habe keine	lus	Lust	. 	substantiv
+Das tut mir	lei	leid	. 	praedikativ
+Ich bin gleich	fer	fertig	. 	adjektiv
+Ich gehe jetzt	schla	schlafen	. 	verb
+Hast du heute Abend	zei	Zeit	? 	substantiv-mittelfeld
+Ich wünsche dir viel	spa	Spaß	! 	substantiv
+Wie war dein	ta	Tag	? 	substantiv
+Kannst du	kom	kommen	? 	verb
+Wir können z.B.	mor	morgen	kommen. 	abkuerzung
+Hallo Anna,\n	vie	vielen	Dank. 	briefanrede
+Gestern war	mon	Montag	. 	wochentag
+Können	S	Sie	mir helfen? 	anrede
+Wir sehen uns	mor	morgen	. 	adverb
+Ich muss noch	einkau	einkaufen	. 	verb

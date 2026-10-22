@@ -1819,13 +1819,118 @@ class Engine:
             return cur            # unchanged: same object, nothing to redraw, Tab stays valid
         return Suggestion(form, typed, form[len(typed):], form[:len(typed)] != typed, p)
 
+    # ------------------------------------------------- the card's spelling
+
+    # The model's casing counts from this margin on (log: e^0.5 = 1.6 times likelier).
+    # mora-de2 on 45 German contexts (2026-10-22): every split above 1.0 was right
+    # ("wir gehen heute essen", "wir treffen uns morgen", "ich habe Fragen"); between
+    # 0.5 and 1.0 two of three ("z.B. morgen" -0.85 and "zuhause" -0.9 right, "bis
+    # Morgen" +0.74 wrong - which the lexicon's "Morgen" says as well). Below 0.5 the
+    # model hesitates and the lexicon decides ("die Info" +0.4, "er hat recht" -0.1).
+    CARD_MODEL_CASE = 0.5
+
+    def card_spelling(self, before: str, typed: str, word: str,
+                      model_case: Optional[float] = None) -> str:
+        """The final spelling of a suggested word - the one the autocorrection would
+        not touch afterwards.
+
+        The card used to take the lexicon's most frequent casing ("Essen" after "wir
+        gehen heute", "laufen" after "beim") and the typed letters as they were
+        ("vielen" at the start of a message). After Tab the word is fixed
+        (`accept` -> `o_fixed`), so nothing repaired it any more. The same rules as
+        the correction, in its order:
+
+        1. a spelling, not a choice: names with an inner capital, abbreviations,
+           weekdays and months, the English "I" (`decoder._mandatory_form`);
+        2. a sentence start (`is_sentence_end`, the certain start of a field);
+        3. a capital the user typed is their will ("Ess" -> "Essen" mid-sentence);
+        4. German: grammar where it is clear (`grammar.factor`, the factor four of
+           `decoder._case_by_grammar`) - a verb form after a modal stays lowercase,
+           a noun after an unambiguous article word is capitalised. An infinitive
+           only becomes a noun after an article word that cannot be anything else
+           ("beim Laufen", not "das machen": the correction waits for the next word
+           there, the card cannot);
+        5. German: the model's own casing in this context (`model_case`, from the
+           exact completion), when it is clear;
+        6. otherwise the word as it came (lexicon frequency, the lattice's choice).
+
+        Only the first letter changes; the letters inside the word are the lexicon's
+        or the user's.
+        """
+        if not word or not word[:1].isalpha():
+            return word
+        dec = self.decoder
+        low = word[:1].lower() + word[1:]
+        up = word[:1].upper() + word[1:]
+        # 1. spelling
+        if self._english_in_play() and word.lower() in self._PRONOUN_I:
+            return "I" + word[1:]
+        mandatory = dec._mandatory_form(low) if dec.grammar is not None else None
+        if mandatory is not None and mandatory.lower() == word.lower():
+            return mandatory
+        # 2. sentence start
+        if (before.strip() and self.is_sentence_end(before)) or (not before.strip() and dec.start_certain):
+            return up
+        # 3. the user's capital
+        if typed[:1].isupper():
+            return up
+        if self.language != "de" or dec.grammar is None or not word.isalpha():
+            return word
+        # 4. grammar
+        g = dec.grammar
+        context = before if before.endswith(" ") else before + " "
+        both = {f for f, _ in self.lexicon.forms_of(word.lower())}
+        if low in both and up in both:
+            f_low, f_up = g.factor(context, low), g.factor(context, up)
+            if f_low >= 4.0 * f_up and low.lower() in g.forms:
+                return low
+            if f_up >= 4.0 * f_low and g.may_capitalise(context, low):
+                after_article = getattr(g, "_after_article", None)
+                if low.lower() not in g.lemmas or (after_article is not None and after_article(context)):
+                    return up
+        # 5. the model
+        if model_case is not None:
+            if model_case >= self.CARD_MODEL_CASE:
+                return up
+            if model_case <= -self.CARD_MODEL_CASE and low in both:
+                return low
+        return word
+
+    def _spelled(self, sug, previous):
+        """`sug` with the first word in its final spelling (`card_spelling`); the
+        card already on screen if that is the same."""
+        if sug is None:
+            return None
+        m = _WORD.match(sug.form)
+        if m is None:
+            return sug
+        word = m.group()
+        typed = sug.typed
+        screen = self.ai_screen()
+        before = screen[:len(screen) - len(typed)] if typed else screen
+        model_case = None
+        case_of = getattr(self.ai, "case_of", None) if self.ai is not None else None
+        # Without any text before it the model reads a field start into it ("Vielen"
+        # after "Hallo Anna," + Enter): there the certain start decides, not the model.
+        if case_of is not None and self.language == "de" and before.strip():
+            model_case = case_of(before.rstrip(), word)
+        final = self.card_spelling(before, typed, word, model_case)
+        if final == word:
+            return sug
+        form = final + sug.form[len(word):]
+        if previous is not None and previous.form == form and previous.typed == typed:
+            return previous
+        return Suggestion(form, typed, form[len(typed):], form[:len(typed)] != typed, sug.p)
+
     def suggestion_actions(self, ch: str) -> list[tuple]:
         """Compute optional UI work after the physical key has been delivered."""
         dec = self.decoder
         actions = []
+        previous = dec.current
         ai_on = bool(self._get("autofill")) and self._ai_on() and (is_word_char(ch) or ch == " ")
         self._ai_pending = False
-        ai_sug = self._ai_suggestion() if ai_on else None
+        # Every card in its final spelling, whatever its source (`card_spelling`).
+        ai_sug = self._spelled(self._ai_suggestion(), previous) if ai_on else None
         if ai_on and ai_sug is None and self._ai_pending:
             # The model's answer for this context is a few ms away: show nothing yet
             # instead of mora's own guess, which then flipped to the model's (flicker).
@@ -1852,6 +1957,8 @@ class Engine:
                     sug = from_lattice
                 elif sug is not None:
                     dec.current = sug
+            sug = self._spelled(sug, previous)
+            dec.current = sug
             if sug is not None:
                 self.stats["offers"] += 1
                 if self._word_offer is None and sug.typed:
@@ -1877,6 +1984,7 @@ class Engine:
             if sug is not None and sug.typed == "" and not sug.replaces:
                 if sug.p < CARD_WITHOUT_PREFIX:
                     sug = None
+            sug = self._spelled(sug, previous)
             dec.current = sug
             if sug is not None:
                 self.stats["offers"] += 1

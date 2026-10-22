@@ -1,0 +1,23 @@
+# context	typed prefix	expected card word	keys after Tab	note   (eval/autofill_case.py)
+	hel	Hello	there. 	sentence-start
+	tha	Thanks	a lot. 	sentence-start
+That was great.	tha	Thanks	again. 	sentence-start
+See you soon!	hav	Have	fun. 	sentence-start
+That was great.		Thanks	again. 	sentence-start-card
+Yesterday		I	went home. 	pronoun-card
+See you on	mon	Monday	. 	weekday
+We met in	jan	January	. 	month
+I flew to	lon	London	last week. 	name
+I watched it on	you	YouTube	. 	brand
+I asked	chat	ChatGPT	about it. 	brand
+I would like to	rec	receive	it. 	lower
+Can you	hel	help	me? 	lower
+I bought some	App	Apples	. 	user-capital
+She lives in	ger	Germany	now. 	name
+We speak	eng	English	at home. 	language
+Hi Tom,\n	tha	Thanks	for that. 	line-start
+I really like	pyt	Python	. 	name
+We host it on	git	GitHub	. 	brand
+Thank you so	muc	much	. 	lower
+See you next	wee	week	. 	lower
+It was a nice	sur	surprise	. 	lower

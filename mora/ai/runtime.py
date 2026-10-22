@@ -110,6 +110,8 @@ class LocalAI:
         self._want_complete: Optional[tuple[str, str]] = None
         self._completions: "OrderedDict[tuple[str, str], list]" = OrderedDict()
         self.completer = None
+        # The model's casing of completed words: (ctx key, word) -> (log P upper, log P lower)
+        self._cases: "OrderedDict[tuple[str, str], tuple]" = OrderedDict()
         # Sentence check (mora/ai/sentence.py): the repair model, loaded on the first
         # finished sentence. Set by main.py; None = no sentence check.
         self.editor = None
@@ -291,7 +293,9 @@ class LocalAI:
             self.completer = Completer(self)
         sc = self._dist(ctx)
         t = time.perf_counter()
-        found, pruned = self.completer.complete(ctx, typed, first=sc.raw)
+        cased: dict = {}
+        found, pruned = self.completer.complete(ctx, typed, first=sc.raw, cased=cased)
+        self._note_cases(ctx, cased)
         out = ranked(found, pruned, typed, n=3)
         self.stats["completions"] = self.stats.get("completions", 0) + 1
         self.stats["ms_complete"] = self.stats.get("ms_complete", 0.0) + 1000 * (time.perf_counter() - t)
@@ -301,6 +305,35 @@ class LocalAI:
             while len(self._completions) > 4 * CACHE:
                 self._completions.popitem(last=False)
         return out
+
+    def _note_cases(self, ctx: str, cased: dict) -> None:
+        """Keep the model's casing split of each completed word (Completer.complete)."""
+        k = _key(ctx)
+        with self._cv:
+            for wl, forms in cased.items():
+                up = [v for f, v in forms.items() if f[:1].isupper() and f[1:] == wl[1:]]
+                low = [v for f, v in forms.items() if f == wl]
+                if not up and not low:
+                    continue
+                lse = lambda xs: (max(xs) + math.log(sum(math.exp(x - max(xs)) for x in xs))) if xs else None
+                self._cases[(k, wl)] = (lse(up), lse(low))
+                self._cases.move_to_end((k, wl))
+            while len(self._cases) > 8 * CACHE:
+                self._cases.popitem(last=False)
+
+    def case_of(self, ctx: str, word: str) -> Optional[float]:
+        """How much likelier the model writes `word` capitalised after `ctx`: log P(Word)
+        - log P(word), +-inf if it only wrote one of them, None if not computed."""
+        with self._cv:
+            got = self._cases.get((_key(ctx), word.lower()))
+        if got is None:
+            return None
+        up, low = got
+        if up is None:
+            return -math.inf
+        if low is None:
+            return math.inf
+        return up - low
 
     def phrase_for(self, ctx: str) -> Optional[str]:
         """The cached continuation after `ctx` ("" = none worth showing), or None."""
