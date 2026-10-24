@@ -884,6 +884,21 @@ def main() -> None:
     tune_interpreter()
     configure_logging()
     logging.info("mora %s startet (PID %s)", APP_VERSION, os.getpid())
+    try:
+        # A hard crash (a fatal Python error, an access violation in a native call) ends
+        # the process without a word in mora.log - 24 October the revision card's window
+        # procedure did that. faulthandler leaves the stack of every thread here.
+        import faulthandler
+        path = DATA_DIR / "crash.log"
+        # on Windows it also notes some exceptions that COM handles itself: kept small
+        big = path.exists() and path.stat().st_size > 256_000
+        crash = open(path, "w" if big else "a", encoding="utf-8")
+        crash.write(f"--- mora {APP_VERSION}, PID {os.getpid()}, {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+        crash.flush()
+        faulthandler.enable(file=crash, all_threads=True)
+        _keep_alive_crash_log = crash        # noqa: F841 - the file must stay open
+    except OSError:
+        pass
     if not acquire_single_instance():
         from mora.win.app_lifecycle import request
         if "--background" not in sys.argv and not request("open"):
