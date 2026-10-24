@@ -66,8 +66,22 @@ def test_engine_offers_and_tab_writes_the_repaired_word():
     assert screen.text == "Did you receive "
 
 
-def test_tab_takes_a_phrase_word_by_word():
+def test_tab_takes_the_whole_phrase():
+    # 24 October: every suggested word with one Tab
     from mora.engine.decoder import Suggestion
+    values = dict(DEFAULTS, language="en", tab_space=True)
+    eng = Engine(BASE_DIR, language="en", get_setting=values.get, load_personal=False)
+    eng.reset(start_certain=True, clean_start=True)
+    screen = Screen(eng)
+    screen.type("I look forw")
+    eng.decoder.current = Suggestion("forward to hearing", "forw", "ard to hearing", False, 0.8)
+    screen.apply(eng.accept())
+    assert screen.text == "I look forward to hearing "
+
+
+def test_tab_takes_a_phrase_word_by_word(monkeypatch):
+    from mora.engine.decoder import Suggestion
+    monkeypatch.setattr(Engine, "TAB_WORD_BY_WORD", True)
     values = dict(DEFAULTS, language="en", tab_space=True)
     eng = Engine(BASE_DIR, language="en", get_setting=values.get, load_personal=False)
     eng.reset(start_certain=True, clean_start=True)

@@ -57,10 +57,14 @@ def test_the_card_shows_exactly_what_tab_inserts():
     s = lambda form, typed: SimpleNamespace(form=form, typed=typed)
     assert p.card_parts(s("received", "rec")) == (3, 8, False)
     assert p.card_parts(s("Termin", "ter")) == (0, 6, False)       # the T changes: all bright
-    assert p.card_parts(s("receive", "recie")) == (3, 7, True)     # a repair: check mark
-    assert p.card_parts(s("forward to hearing", "for")) == (3, 7, False)   # Tab takes one word
+    assert p.card_parts(s("receive", "recie")) == (3, 7, True)     # a repair
+    assert p.card_parts(s("forward to hearing", "for")) == (3, 18, False)  # Tab takes the phrase
     assert p.card_parts(s("help", "")) == (0, 4, False)
     assert _presenter(False).card_parts(s("forward to hearing", "for"))[1] == 18
+    from mora.engine.core import Engine
+    import unittest.mock
+    with unittest.mock.patch.object(Engine, "TAB_WORD_BY_WORD", True):
+        assert p.card_parts(s("forward to hearing", "for")) == (3, 7, False)  # word by word
 
 
 def test_phrase_and_repair_render_and_keep_their_width_on_every_key():
@@ -68,9 +72,8 @@ def test_phrase_and_repair_render_and_keep_their_width_on_every_key():
     assert len(widths) == 1
     plain, x0 = overlay.render_card("receive", 3, 16, False)
     fixed, x1 = overlay.render_card("receive", 3, 16, False, fix=True)
-    assert x1 > x0 and fixed.width > plain.width                    # check in front, word flush
-    r, g, _ = fixed.crop((0, 0, x1, fixed.height)).convert("RGB").split()
-    assert ImageChops.subtract(g, r).getextrema()[1] > 60            # the check is green
+    # no check mark on a repair (user, 24 October): the same card
+    assert (x1, fixed.size) == (x0, plain.size)
 
 
 def test_alternatives_widen_the_card_quietly():

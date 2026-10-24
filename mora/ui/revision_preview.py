@@ -4,7 +4,7 @@ It looks like the suggestion card (overlay.py, the capsule): a dark layered
 window drawn with Pillow that never takes the focus. The revision runs for a
 few seconds on the CPU, so a small capsule appears the moment the shortcut is
 pressed, right behind the last character of the selection - "Thinking" with a
-pulsing sparkle and the seconds. When the model is done it becomes the revised
+pulsing sparkle. When the model is done it becomes the revised
 text above the line: the new text white, the old words dark grey and struck
 through where they changed (user, 24 October), and a round button at the
 bottom right that replaces - as Enter does; Esc keeps the original.
@@ -160,13 +160,30 @@ def _sparkle(size: int, rgb, strength: float) -> Image.Image:
     return Image.merge("RGBA", tuple(Image.new("L", mask.size, v) for v in rgb) + (mask,))
 
 
+def _return_arrow(size: int, rgb) -> Image.Image:
+    """The return key's arrow, centred in a `size` square (4x supersampled)."""
+    s = 4
+    big = Image.new("L", (size * s, size * s), 0)
+    d = ImageDraw.Draw(big)
+    u = size * s
+    w = max(1, round(u * 0.075))
+    right, top, low, left = 0.68 * u, 0.30 * u, 0.60 * u, 0.30 * u
+    d.line([(right, top), (right, low), (left, low)], fill=255, width=w, joint="curve")
+    head = 0.13 * u
+    d.line([(left + head, low - head), (left, low), (left + head, low + head)], fill=255, width=w, joint="curve")
+    for x, y in ((right, top), (left + head, low - head), (left + head, low + head)):
+        d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=255)
+    mask = big.resize((size, size), Image.LANCZOS)
+    return Image.merge("RGBA", tuple(Image.new("L", mask.size, v) for v in rgb) + (mask,))
+
+
 def render_revision(state: str, *, font_px: int, background_dark: Optional[bool] = None,
                     title: str = "", detail: str = "", runs=(), seconds: int = 0,
                     phase: float = 0.0, scale: float = 1.0):
     """(picture, x of the text start in it, the round button's box in it or None)
     for `state` ("working", "result" or "message").
 
-    working: one capsule line "✦ Thinking… 3 s  esc", the sparkle pulsing with
+    working: one capsule line "✦ Thinking…  esc", the sparkle pulsing with
     `phase` (0..1). result: the revised text with the changes marked, wrapped, and
     the round replace button at the bottom right. message: one capsule line."""
     from mora.ui.notch_render import base_line
@@ -187,7 +204,8 @@ def render_revision(state: str, *, font_px: int, background_dark: Optional[bool]
         dots = "." * (int(phase * 4) % 4) if state == "working" else ""
         base = title or THINKING
         label_w = bold.getlength(base + ("..." if state == "working" else ""))   # no jitter with the dots
-        note = f"{seconds} s" if state == "working" and seconds else (detail if state == "message" else "")
+        # no seconds (user, 24 October): the pulse and the dots say it works
+        note = detail if state == "message" else ""
         note_w = regular.getlength(note) + gap if note else 0
         cap_w = _cap_size("esc", small)[0] if state == "working" else 0
         w = int(pad_x + star + gap + label_w + note_w + (gap + cap_w - inset if cap_w else 0) + pad_x)
@@ -244,9 +262,8 @@ def render_revision(state: str, *, font_px: int, background_dark: Optional[bool]
     ImageDraw.Draw(big).ellipse((0, 0, button * 4 - 1, button * 4 - 1), fill=255)
     disc = big.resize((button, button), Image.LANCZOS)
     canvas.paste(Image.new("RGBA", (button, button), C["add"] + (255,)), box[:2], disc)
-    mark = max(8, round(button * 0.5))
-    canvas.alpha_composite(overlay._check_mark(mark, C["surface"]),
-                           (box[0] + (button - mark) // 2, box[1] + (button - mark) // 2 + 1))
+    # the return key's arrow, not a check mark (user, 24 October: no checks anywhere)
+    canvas.alpha_composite(_return_arrow(button, C["surface"]), box[:2])
     _cap(d, box[0] - gap - cap_w, (box[1] + box[3]) / 2, "enter", small, C)
     return canvas, int(x0), box
 

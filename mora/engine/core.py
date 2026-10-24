@@ -1458,8 +1458,9 @@ class Engine:
     # Next-word card from the model: 0.5 instead of 0.6 saves 0.4 points more on clean
     # text for one more wrong card per 100 words (eval/predict_sim.py, with word-by-word Tab).
     AI_CARD_MIN = 0.5
-    # Tab takes a phrase word by word (MORA_TAB_WORDS=0: the whole card at once).
-    TAB_WORD_BY_WORD = os.environ.get("MORA_TAB_WORDS", "1") != "0"
+    # Tab takes the whole card, every word of a phrase at once (user, 24 October);
+    # MORA_TAB_WORDS=1: word by word, as from 19 October.
+    TAB_WORD_BY_WORD = os.environ.get("MORA_TAB_WORDS", "0") == "1"
     # Typo-tolerant autofill (mora/ai/suggest.py); MORA_TYPO_TOLERANT=0 = exact prefix only.
     AI_TYPO_TOLERANT = os.environ.get("MORA_TYPO_TOLERANT", "1") != "0"
     # Exact completion: the model spells the word being typed (mora/ai/complete.py);

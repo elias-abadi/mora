@@ -19,8 +19,8 @@ The card (decided 2026-10-19 in the feel lab, variant A "capsule"):
   below the line only when there is no room above on that monitor; never
   outside the monitor's work area;
 * the word exactly as Tab inserts it, casing included; already typed letters
-  quiet, what Tab adds bright, a phrase's later words (Tab takes one word at a
-  time) in between; a typo repair carries a small green check;
+  quiet, what Tab adds bright, a phrase's later words in between (no check mark
+  on a typo repair any more - user, 24 October: no checks);
 * the "tab" key cap on the right says how to take it; ignoring it is just
   typing on - nothing to dismiss;
 * a new suggestion for the same word replaces the card in place; if its width
@@ -297,7 +297,7 @@ class _Layout:
     """Geometry of one card, computed once per content (cached)."""
     __slots__ = ("font", "small", "badge_font", "pieces", "alts", "text_h", "height", "pad_x",
                  "radius", "lead", "content_w", "badge_w", "badge_h", "badge_gap", "natural",
-                 "alt_gap", "alt_ws", "word_w", "check_w")
+                 "alt_gap", "alt_ws", "word_w")
 
 
 @lru_cache(maxsize=512)
@@ -326,10 +326,6 @@ def _layout(word: str, keep: int, take: int, fix: bool, next_word: bool,
     L.radius = L.height // 2
     L.pad_x = max(9, L.height // 2)                       # capsule: padding equal to the radius
     lead = 0
-    L.check_w = 0
-    if fix:
-        L.check_w = max(8, round(font_px * 0.62))
-        lead += L.check_w + max(4, round(font_px * 0.3))
     if next_word:
         lead += max(2, round(font_px * .16)) + max(5, round(font_px * .35))
     L.lead = lead
@@ -347,23 +343,6 @@ def _layout(word: str, keep: int, take: int, fix: bool, next_word: bool,
     inset = max(2, L.pad_x // 3)
     L.natural = int(round(L.content_w)) + 2 * L.pad_x + L.badge_gap + L.badge_w - inset
     return L
-
-
-def _check_mark(size: int, rgb: tuple[int, int, int]) -> Image.Image:
-    """A small check mark, drawn as a stroke (4x supersampled): Segoe UI Variable has
-    no check glyph, and a fallback font would sit on a different baseline."""
-    s = 4
-    big = Image.new("L", (size * s, size * s), 0)
-    w = max(1, round(size * 0.16 * s))
-    pts = [(0.12 * size * s, 0.55 * size * s), (0.40 * size * s, 0.80 * size * s),
-           (0.90 * size * s, 0.22 * size * s)]
-    d = ImageDraw.Draw(big)
-    d.line(pts, fill=255, width=w, joint="curve")
-    for x, y in (pts[0], pts[-1]):
-        d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=255)
-    mask = big.resize((size, size), Image.LANCZOS)
-    return Image.merge("RGBA", (Image.new("L", mask.size, rgb[0]), Image.new("L", mask.size, rgb[1]),
-                                Image.new("L", mask.size, rgb[2]), mask))
 
 
 @lru_cache(maxsize=64)
@@ -404,10 +383,6 @@ def _card_image(word: str, keep: int, take: int, fix: bool, next_word: bool, alt
     text = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(text)
     x = pad + L.pad_x
-    if L.check_w:
-        mark = _check_mark(L.check_w, FIX_RGB)
-        text.alpha_composite(mark, (int(x), int(round(middle - L.check_w / 2))))
-        x += L.check_w + max(4, round(font_px * 0.3))
     if next_word:
         marker_w = max(2, round(font_px * .16))
         marker_h = max(8, round(L.text_h * .62))
