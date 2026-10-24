@@ -70,16 +70,17 @@ class AiSelectionSafetyTests(unittest.TestCase):
             text_before="vorher feler", selection="feler", source="uia_text",
             uia_range=text_range)
         with patch.object(self.bridge, "_restore_focus", return_value=True), \
-             patch("mora.win.tool_bridge.send_input_replace_selection", return_value=True) as send:
+             patch.object(self.bridge, "_insert", return_value=True) as send:
             self.assertEqual(self.bridge.replace_selection("Fehler", self.target), "sent")
         text_range.Select.assert_called_once_with()
-        send.assert_called_once_with("Fehler")
+        # through the clipboard: Unicode SendInput left "eeeeee....." (24 October)
+        send.assert_called_once_with("Fehler", 102)
         self.assistant.request_reset.assert_called_once_with(False, False)
 
     def test_held_shortcut_modifiers_never_reach_the_text_field(self):
         with patch.object(self.bridge, "_modifiers_released", return_value=False), \
              patch.object(self.bridge, "_restore_focus") as restore, \
-             patch("mora.win.tool_bridge.send_input_replace_selection") as send:
+             patch.object(self.bridge, "_insert") as send:
             self.assertEqual(self.bridge.replace_selection("Fehler", self.target), "busy")
         restore.assert_not_called()
         send.assert_not_called()

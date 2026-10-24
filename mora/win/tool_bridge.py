@@ -11,7 +11,7 @@ from mora.win.llhook import VK_CONTROL, VK_MENU, VK_SHIFT, modifier_held
 from mora.win import clipboard_win
 _log = logging.getLogger(__name__)
 from mora.win.text_win import (_EM_REPLACESEL, _EM_SETSEL, send_input_copy,
-                      send_input_delete_and_paste, send_input_replace_selection, send_msg)
+                      send_input_delete_and_paste, send_msg)
 
 
 @dataclass(frozen=True)
@@ -240,6 +240,7 @@ class ToolBridge:
         if not hwnd or not expected:
             return "unverified"
         if getattr(target, "copied", False):
+            _log.info("replacing a copied selection (%d chars, paste)", len(text))
             return self._replace_copy(text, target)
         # A toolbar click reaches this path with no keys held. A shortcut can
         # finish quickly enough that Ctrl/Shift/Alt are still physically down;
@@ -258,6 +259,7 @@ class ToolBridge:
         if text == expected:
             return "unchanged"
         try:
+            _log.info("replacing a confirmed selection (%s, %d chars)", context.source, len(text))
             if (context.source == "win32_edit" and context.hwnd
                     and context.selection_start >= 0 and context.selection_end >= 0):
                 send_msg(context.hwnd, _EM_SETSEL, context.selection_start, context.selection_end)
@@ -273,10 +275,10 @@ class ToolBridge:
                     context.uia_range.Select()
                 except Exception:
                     pass
-                if "\n" in text or "\r" in text:
-                    sent = self._insert(text, focus)
-                else:
-                    sent = send_input_replace_selection(text)
+                # Through the clipboard, single lines too: a sentence typed as Unicode
+                # SendInput came out as "Schauen eeeeeeee......" (24 October) - the same
+                # repeat spam the typing path left behind on 5 September.
+                sent = self._insert(text, focus)
             else:
                 return "unverified"
         except Exception:
