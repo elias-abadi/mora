@@ -559,6 +559,60 @@ def _ease_out(p: float) -> float:
     return 1 - (1 - p) ** 3
 
 
+def blit(hwnd, img: Image.Image, x: int, y: int, alpha: float, surfaces: dict) -> None:
+    """Put a premultiplied RGBA image on a layered window at (x, y).
+
+    The same picture at the same place again: nothing is sent, or - if only the
+    alpha changed (fades) - only the new constant alpha, without a new surface."""
+    alpha = max(0, min(255, int(alpha)))
+    last = surfaces.get(hwnd)
+    if last is not None and last[0] is img and last[1] == x and last[2] == y:
+        if last[3] == alpha:
+            return
+        blend = BLENDFUNCTION(AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA)
+        if user32.UpdateLayeredWindow(hwnd, None, None, None, None, None, 0,
+                                      ctypes.byref(blend), ULW_ALPHA):
+            surfaces[hwnd] = (img, x, y, alpha)
+            return
+    w, h = img.size
+    data = premultiplied_bgra(img)
+    screen = user32.GetDC(None)
+    mem = gdi32.CreateCompatibleDC(screen)
+    bmi = BITMAPINFO()
+    bmi.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+    bmi.bmiHeader.biWidth = w
+    bmi.bmiHeader.biHeight = -h
+    bmi.bmiHeader.biPlanes = 1
+    bmi.bmiHeader.biBitCount = 32
+    bits = ctypes.c_void_p()
+    hbm = gdi32.CreateDIBSection(screen, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
+    try:
+        if not hbm or not bits:
+            return
+        ctypes.memmove(bits, data, len(data))
+        old = gdi32.SelectObject(mem, hbm)
+        blend = BLENDFUNCTION(AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA)
+        dst = wintypes.POINT(int(x), int(y))
+        size = wintypes.SIZE(w, h)
+        src = wintypes.POINT(0, 0)
+        if user32.UpdateLayeredWindow(hwnd, None, ctypes.byref(dst), ctypes.byref(size), mem,
+                                      ctypes.byref(src), 0, ctypes.byref(blend), ULW_ALPHA):
+            surfaces[hwnd] = (img, x, y, alpha)
+            if last is None:
+                # once per appearance, after the picture is in: shown, and above other
+                # topmost windows that came since
+                user32.SetWindowPos(hwnd, ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0,
+                                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)
+        else:
+            log.debug("UpdateLayeredWindow: %d", ctypes.get_last_error())
+        gdi32.SelectObject(mem, old)
+    finally:
+        if hbm:
+            gdi32.DeleteObject(hbm)
+        gdi32.DeleteDC(mem)
+        user32.ReleaseDC(None, screen)
+
+
 class GhostOverlay:
     def __init__(self) -> None:
         self.offer_guard = lambda s: True
@@ -656,57 +710,7 @@ class GhostOverlay:
         self._visible = True
 
     def _blit(self, hwnd, img: Image.Image, x: int, y: int, alpha: float = 255) -> None:
-        """Put a premultiplied RGBA image on a layered window at (x, y).
-
-        The same picture at the same place again: nothing is sent, or - if only the
-        alpha changed (fades) - only the new constant alpha, without a new surface."""
-        alpha = max(0, min(255, int(alpha)))
-        last = self._surfaces.get(hwnd)
-        if last is not None and last[0] is img and last[1] == x and last[2] == y:
-            if last[3] == alpha:
-                return
-            blend = BLENDFUNCTION(AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA)
-            if user32.UpdateLayeredWindow(hwnd, None, None, None, None, None, 0,
-                                          ctypes.byref(blend), ULW_ALPHA):
-                self._surfaces[hwnd] = (img, x, y, alpha)
-                return
-        w, h = img.size
-        data = premultiplied_bgra(img)
-        screen = user32.GetDC(None)
-        mem = gdi32.CreateCompatibleDC(screen)
-        bmi = BITMAPINFO()
-        bmi.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
-        bmi.bmiHeader.biWidth = w
-        bmi.bmiHeader.biHeight = -h
-        bmi.bmiHeader.biPlanes = 1
-        bmi.bmiHeader.biBitCount = 32
-        bits = ctypes.c_void_p()
-        hbm = gdi32.CreateDIBSection(screen, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
-        try:
-            if not hbm or not bits:
-                return
-            ctypes.memmove(bits, data, len(data))
-            old = gdi32.SelectObject(mem, hbm)
-            blend = BLENDFUNCTION(AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA)
-            dst = wintypes.POINT(int(x), int(y))
-            size = wintypes.SIZE(w, h)
-            src = wintypes.POINT(0, 0)
-            if user32.UpdateLayeredWindow(hwnd, None, ctypes.byref(dst), ctypes.byref(size), mem,
-                                          ctypes.byref(src), 0, ctypes.byref(blend), ULW_ALPHA):
-                self._surfaces[hwnd] = (img, x, y, alpha)
-                if last is None:
-                    # once per appearance, after the picture is in: shown, and above other
-                    # topmost windows that came since
-                    user32.SetWindowPos(hwnd, ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0,
-                                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)
-            else:
-                log.debug("UpdateLayeredWindow: %d", ctypes.get_last_error())
-            gdi32.SelectObject(mem, old)
-        finally:
-            if hbm:
-                gdi32.DeleteObject(hbm)
-            gdi32.DeleteDC(mem)
-            user32.ReleaseDC(None, screen)
+        blit(hwnd, img, x, y, alpha, self._surfaces)
 
     def _withdraw(self, hwnd) -> None:
         user32.ShowWindow(hwnd, SW_HIDE)

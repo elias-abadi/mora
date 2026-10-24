@@ -229,3 +229,40 @@ class LanguageModeTests(unittest.TestCase):
         from mora.ai_improver import _no_new_dashes
         self.assertEqual(_no_new_dashes("die alte, ich bin", "die alte – ich bin"), "die alte, ich bin")
         self.assertEqual(_no_new_dashes("Seite 10-12", "Seite 10–12"), "Seite 10–12")
+
+
+class RevisionCardTests(unittest.TestCase):
+    """24 October: the card looks and sits like the suggestion card, and a click on it
+    is no input that would invalidate the copied selection."""
+
+    def test_states_render_as_capsules(self):
+        from mora.ui import overlay
+        from mora.ui.revision_preview import render_revision
+        fp = overlay.card_font_px(20, 1.0)
+        bubble = overlay.render_card("word", 2, fp, None)[0]
+        working = render_revision("working", font_px=fp, seconds=3, phase=0.3)[0]
+        self.assertEqual(working.size[1], bubble.size[1])          # one card line high
+        self.assertLess(working.size[0], 260)
+        result = render_revision("result", font_px=fp, runs=diff_runs("a b c " * 30, "A b c " * 30))[0]
+        self.assertLessEqual(result.size[0], 440 + 80)
+
+    def test_dots_do_not_change_the_width(self):
+        from mora.ui.revision_preview import render_revision
+        widths = {render_revision("working", font_px=14, seconds=2, phase=p)[0].size[0] for p in (0, .3, .6, .9)}
+        self.assertEqual(len(widths), 1)
+
+    def test_a_click_on_the_card_is_no_input(self):
+        from mora.win.hook import TypingAssistant
+        from mora.win.llhook import MouseEvent
+        h = TypingAssistant.__new__(TypingAssistant)
+        h.mouse_exempt, h.privacy, h._visible_offer = None, None, None
+        h._cursor_epoch = h._input_epoch = 0
+        import queue
+        h.queue = queue.Queue()
+        key = lambda what: None
+        key.area = lambda: (100, 100, 300, 140)
+        h.modal_keys = key
+        h.on_hook_mouse(MouseEvent(0, 150, 120))
+        self.assertEqual(h._input_epoch, 0)
+        h.on_hook_mouse(MouseEvent(0, 50, 120))          # beside the card: input
+        self.assertEqual(h._input_epoch, 1)

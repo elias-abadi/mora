@@ -2585,6 +2585,8 @@ class ControlCenter(WorkspaceUi):
 
         def key(what):          # hook thread -> UI thread
             self.commands.put(("call", lambda: preview.key(what)))
+        # the card's screen rectangle: a click there is no input to the application
+        key.area = lambda: getattr(preview, "rect", None)
         try:
             self.on_modal_keys(key if visible else None)
         except Exception:
