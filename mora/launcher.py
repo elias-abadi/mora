@@ -55,6 +55,11 @@ def _self_test(output: Path) -> None:
 
 def run() -> None:
     """Entry point for ``python -m mora``, the ``mora`` command and the build."""
+    if sys.argv[1:2] == ["--llama-dll"]:
+        # the packaged app as the local AI's child process (mora/ai/llama_dll.child_command)
+        from mora.ai import llama_dll
+        llama_dll.main(sys.argv[2:])
+        return
     try:
         if "--self-test" in sys.argv:
             index = sys.argv.index("--self-test")

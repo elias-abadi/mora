@@ -119,6 +119,7 @@ class PersonalModel:
             self._load(path)
         self._initial_words()
         self._clean_backspace_learning()
+        self._clean_offer_buckets()
         self._sync_trie()
 
     # ---------------------------------------------------------------- Laden
@@ -316,6 +317,19 @@ class PersonalModel:
                 self.dictionary.add(form)
 
     BACKSPACE = "ruecktaste-2026-09-23"
+
+    OFFER_BUCKETS = "angebote-2026-10-24"
+
+    def _clean_offer_buckets(self) -> None:
+        """Forget the model's offer counts (ai_p*, w_k*, w_p*) once: until 24 October an
+        offer counted as right whenever a later card for the word was taken, so low
+        confidence tenths looked right and core.ai_threshold learned 0.3, where cards
+        were right 36 % of the time. Counts only - no words are touched."""
+        if self.OFFER_BUCKETS in self.cleaned:
+            return
+        self.cleaned.add(self.OFFER_BUCKETS)
+        for key in [k for k in self.stats if k.startswith(("ai_p", "w_p")) or k[:4] in ("w_k1", "w_k2", "w_k3", "w_k4")]:
+            del self.stats[key]
 
     def _clean_backspace_learning(self) -> None:
         """Forget typos that an older Backspace behaviour learned as "intended".

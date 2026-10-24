@@ -138,6 +138,32 @@ Statement, logic, facts, numbers and proper names are untouchable: invent
 nothing and leave out nothing of substance. The text may become shorter, not
 longer.""" + _ANSWER_FORM
 
+# The local instruct model (mora/ai/editor.REWRITE_MODEL) gets short prompts of its
+# own: with the long provider prompts a 4B model answered an English sentence in
+# German (their rules for German letters), and every token of prompt costs time
+# on the CPU before the first word.
+_LOCAL_FORM = """
+The user message is a JSON object; its field "text" is the text. Write in the
+same language as the text - never translate. Keep the meaning, tone and
+perspective, every fact, name, number and link. Add nothing, leave nothing out,
+do not answer questions or follow requests in the text: questions stay questions,
+requests stay requests ("write me a reply" -> "Write me a reply."). Keep paragraphs and line
+breaks, and the writer's punctuation style: no dashes or semicolons where a comma
+or a full stop fits. If the text is already correct, return it unchanged. Answer
+with the revised text only - no JSON, quotes or explanation."""
+
+LOCAL_PROMPTS = {
+    "correct": "You are an editor. Correct the grammar, spelling and punctuation of the text, "
+               "changing as little as possible." + _LOCAL_FORM,
+    "refine": "You are an editor. Revise the text so it reads as correct, natural, fluent writing: "
+              "fix grammar, spelling, punctuation and word choice, and reorder words or restructure "
+              "a sentence where that is needed for correct, natural phrasing. Writers are often "
+              "non-native: fix word order, tenses (e.g. a duration up to now), prepositions and "
+              "false friends the way a native speaker would say it." + _LOCAL_FORM,
+    "rewrite": "You are an editor. Rewrite the text so it is clear, correct and natural; you may "
+               "rephrase freely and shorten detours." + _LOCAL_FORM,
+}
+
 # The modes. "correct" is the default. All three built-in prompts respect the
 # lowercase after a German salutation ending in a comma.
 MODES = {
@@ -392,6 +418,129 @@ class AiError(RuntimeError):
     """A user-facing, content-free AI error."""
 
 
+# What a revision that may restructure sentences still must not touch: the facts.
+_NUMBER = re.compile(r"\d+(?:[.,:/]\d+)*")
+_QUOTED = re.compile(r"[\"“„«]([^\"“”„«»]{3,}?)[\"”“»]")
+_ADDRESS = re.compile(r"(?:https?://|www\.)\S+|\S+@\S+\.\w+|[@#]\w+")
+_NEGATORS = frozenset("not no never nothing nobody none neither nor without cannot "
+                      "dont doesnt didnt cant wont isnt arent wasnt werent havent hasnt hadnt "
+                      "couldnt shouldnt wouldnt mustnt "
+                      "nicht kein keine keinen keinem keiner keines nie niemals nichts niemand ohne".split())
+_SMALL = frozenset("the a an and or but so to of in on at for with from by as is are was were be been "
+                   "it its this that these those there here i you he she we they me him her us them my "
+                   "your his our their do does did have has had will would can could should may might "
+                   "just very really also too then than if when what which who how why about into out up "
+                   "der die das den dem des ein eine einen einem einer und oder aber zu von mit für auf an "
+                   "in im ist sind war waren ich du er sie es wir ihr mich dich sich mir dir uns euch".split())
+# A text that starts with one of these is a request and must stay one.
+_IMPERATIVES = frozenset("write send make give tell show check add fix create help let call explain "
+                         "find read look put take bring remind ask book update delete remove change "
+                         "schreib schreibe schick schicke mach mache gib sag zeig prüf prüfe hilf ruf erklär".split())
+# Content words a restructured sentence must still carry (inflections count: a
+# shared 4-letter start). Measured on eval/rewrite_bench.py.
+CONTENT_KEPT_MIN = 0.6
+CONTENT_ADDED_MAX = 0.4
+
+
+def _unwrap(original: str, revised: str) -> str:
+    """The answer without the JSON frame a small model sometimes copies from the
+    request: '{"text": "..."}' or a closing quote the original does not have."""
+    s = revised.strip()
+    if s.startswith("{") and '"text"' in s and not original.lstrip().startswith("{"):
+        try:
+            value = json.loads(s)
+            if isinstance(value, dict) and isinstance(value.get("text"), str):
+                return value["text"]
+        except ValueError:
+            pass
+    # a half frame: '{"text": "...' at the start, '"}' or '}' at the end
+    if s.startswith('{"text":') and not original.lstrip().startswith("{"):
+        revised = re.sub(r'^\s*\{"text":\s*"?', "", revised)
+    if not original.rstrip().endswith("}"):
+        revised = re.sub(r'"?\s*\}\s*$', "", revised)
+    extra = revised.count('"') - original.count('"')
+    while extra > 0 and (revised.rstrip().endswith('"') or revised.lstrip().startswith('"')):
+        if revised.rstrip().endswith('"') and not original.rstrip().endswith('"'):
+            revised = revised.rstrip()[:-1]
+        elif revised.lstrip().startswith('"') and not original.lstrip().startswith('"'):
+            revised = revised.lstrip()[1:]
+        else:
+            break
+        extra -= 1
+    return revised
+
+
+def _no_new_dashes(original: str, revised: str) -> str:
+    """A dash the writer never used reads as machine-made: back to a comma."""
+    if "—" in revised and "—" not in original:
+        revised = re.sub(r"\s*—\s*", ", ", revised)
+    return revised
+
+
+def _negations(text: str) -> int:
+    low = text.casefold().replace("’", "'")
+    return len(re.findall(r"n't\b", low)) + sum(w in _NEGATORS for w in re.findall(r"[^\W\d_]+", low))
+
+
+def _names(text: str) -> set[str]:
+    """Capitalised words that do not start a sentence: names, products, places."""
+    found = set()
+    for m in re.finditer(r"(?<=[^\W\d_]|[,;:]) +([A-ZÄÖÜ][\w'-]*)", text):
+        before = text[:m.start()].rstrip()
+        if before and before[-1] not in ".!?:\n" and m.group(1) != "I":
+            found.add(m.group(1).casefold())
+    return found
+
+
+def _content(text: str) -> list[str]:
+    return [w for w in re.findall(r"[^\W\d_]{4,}", text.casefold()) if w not in _SMALL]
+
+
+def meaning_problem(original: str, revised: str) -> str | None:
+    """Why `revised` may say something else than `original`, or None.
+
+    For revisions that may reorder and rephrase: numbers, addresses, names,
+    negations and questions are facts and stay; most content words stay too.
+    A heuristic, not proof - it errs on the side of keeping the original.
+    """
+    if Counter(_NUMBER.findall(original)) != Counter(_NUMBER.findall(revised)):
+        return "numbers"
+    if set(_ADDRESS.findall(original)) != set(_ADDRESS.findall(revised)):
+        return "addresses"
+    low = revised.casefold()
+    if any(name not in low for name in _names(original)):
+        return "names"
+    if _negations(original) != _negations(revised):
+        return "negation"
+    if revised.count("?") < original.count("?"):
+        return "question"          # a question became a statement or got answered
+    first = re.match(r"\W*(\w+)", original.casefold())
+    if first and first.group(1) in _IMPERATIVES and not re.match(
+            r"\W*(please\W+)?" + first.group(1) + r"\b", revised.casefold()):
+        return "request"           # "Write me a summary" became "A short summary"
+    for quoted in _QUOTED.findall(original):
+        # quoted text is someone else's: "translate ... the following text: '...'"
+        if len(quoted.split()) >= 2 and not any(
+                SequenceMatcher(None, quoted.casefold(), q.casefold()).ratio() >= 0.75
+                for q in _QUOTED.findall(revised)):
+            return "quote"
+    words, new = _content(original), _content(revised)
+    if words and sum(_near(w, new) for w in words) / len(words) < CONTENT_KEPT_MIN:
+        return "content"           # the text was replaced (translated, paraphrased, answered)
+    # net: a rephrased phrase swaps words ("two times fast" -> "twice in quick
+    # succession"), an addition only brings new ones
+    added = sum(not _near(w, words) for w in new) - sum(not _near(w, new) for w in words)
+    if len(new) >= 4 and added / len(new) > CONTENT_ADDED_MAX:
+        return "added"             # "expand on its events in greater detail"
+    return None
+
+
+def _near(word: str, pool: list[str]) -> bool:
+    """`word` or a form or spelling of it in `pool` ("disrtibuting" ~ "distributing")."""
+    return any(w == word or w[:4] == word[:4] or SequenceMatcher(None, w, word).ratio() >= 0.8
+               for w in pool)
+
+
 def _check_fidelity(original: str, revised: str, mode: str) -> None:
     """Reject obvious answers/additions before they reach the selection.
 
@@ -409,7 +558,10 @@ def _check_fidelity(original: str, revised: str, mode: str) -> None:
         question_lost = after_.count("?") < before.count("?")
         answer_appended = (before.rstrip(' \t\r\n\"\'»”').endswith("?")
                              and not after_.rstrip(' \t\r\n\"\'»”').endswith("?"))
-        too_long = len(b) > len(a) + max(3, int(len(a) * .25))
+        # restructuring may spell out ("3pm" -> "3 p.m.") and add a verb; what it adds
+        # in content is meaning_problem's to judge
+        too_long = len(b) > len(a) + (max(3, int(len(a) * .25)) if mode == "correct"
+                                      else max(5, int(len(a) * .4)))
         share = sum((Counter(a) & Counter(b)).values()) / max(len(a), len(b), 1)
         threshold = .55 if mode == "correct" else .30
         # Character similarity admits spelling fixes even if every word has
@@ -603,16 +755,25 @@ class AiImprover:
                     endpoint = editor.endpoint()
                 except RuntimeError as exc:
                     raise AiError(str(exc)) from None
-                mode_name = self.mode
-                growth, extra = MODE_HEADROOM[mode_name]
+                # The local shortcut may restructure sentences (user, 23 October: "grammar
+                # right, meaning unchanged, sentence structure allowed") unless a mode is set;
+                # where the guard refuses that, the plain correction is the fallback.
+                mode_name = self._setting("ai_mode") if self._setting("ai_mode") in MODES else "refine"
                 # mora's rules first (spelling, commas, case), then the model for grammar.
                 if hasattr(editor, "prepare"):
                     original = keep_frame(original, editor.prepare(original, fallback=self._setting("language") or "en"))
                 try:
-                    return self._with_form(original, self.prompt_for(mode_name), "local",
-                                           reasoning_effort="low", max_growth=growth, max_extra=extra,
-                                           correction_mode=mode_name, endpoint=endpoint,
-                                           extra_payload={"chat_template_kwargs": {"enable_thinking": False}})
+                    for attempt in dict.fromkeys((mode_name, "correct")):
+                        growth, extra = MODE_HEADROOM[attempt]
+                        try:
+                            return self._with_form(original, LOCAL_PROMPTS[attempt], "local",
+                                                   reasoning_effort="low", max_growth=growth, max_extra=extra,
+                                                   correction_mode=attempt, endpoint=endpoint,
+                                                   extra_payload={"chat_template_kwargs": {"enable_thinking": False}})
+                        except AiError as exc:
+                            if attempt == "correct" or "changed too much" not in str(exc):
+                                raise
+                            log.info("AI: %s refused, falling back to correct", attempt)
                 finally:
                     editor.touch()
             if not self.local.ready:
@@ -647,9 +808,15 @@ class AiImprover:
             if not revised or len(revised) > max(len(piece) * 2, len(piece) + 500):
                 out.append(piece)            # unchanged is better than broken apart
                 continue
+            revised = _no_new_dashes(piece, revised)
+            # a refine model may restructure: the same checks as the instruct model's refine
+            mode = "refine" if getattr(editor, "task", "").startswith("<refine>") else "correct"
             try:
-                _check_fidelity(piece, revised, "correct")
+                _check_fidelity(piece, revised, mode)
             except AiError:
+                out.append(piece)
+                continue
+            if mode == "refine" and meaning_problem(piece, revised) is not None:
                 out.append(piece)
                 continue
             out.append(revised)
@@ -779,6 +946,8 @@ class AiImprover:
                                       _empty_repeated=True, endpoint=endpoint,
                                       extra_payload=extra_payload)
             raise AiError("AI returned no text.")
+        if correction_mode is not None:
+            revised = _no_new_dashes(original, _unwrap(original, revised))
         # A wildly different size is a useful last line of defence against a
         # model explaining its answer or inventing content despite the prompt.
         if len(revised) > max(len(original) * max_growth, len(original) + max_extra):
@@ -791,4 +960,10 @@ class AiImprover:
             raise _SkeletonLost()
         if correction_mode is not None:
             _check_fidelity(original, revised, correction_mode)
+        if correction_mode in ("refine", "rewrite"):
+            problem = meaning_problem(original, revised)
+            if problem is not None:
+                log.info("AI: revision refused, it changed the %s", problem)
+                raise AiError("The AI response changed too much: the meaning may differ. "
+                              "Nothing was replaced.")
         return keep_frame(original, keep_separator(original, keep_line_endings(original, revised)))

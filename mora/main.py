@@ -1245,8 +1245,9 @@ def main() -> None:
                 if phrases is not None and phrases._dirty:
                     phrases.save()
                 state[key].stop()
-        if state.get("local_editor") is not None:
-            state["local_editor"].stop()
+        for key in ("local_editor", "local_rewriter"):
+            if state.get(key) is not None:
+                state[key].stop()
         with assistant._lock:
             engine.flush()
         for cached in list(engine_cache.values()):
@@ -1345,6 +1346,16 @@ def main() -> None:
             state["local_editor"] = editor
     except Exception:
         logging.exception("local editor not available")
+    # The shortcut revision (Ctrl+Shift+F9): an instruct model that may restructure
+    # sentences, guarded by ai_improver.meaning_problem and shown as a preview first.
+    try:
+        from mora.ai.editor import REWRITE_MODEL, LocalEditor
+        rewriter = LocalEditor(model=REWRITE_MODEL, threads=max(2, (os.cpu_count() or 4) // 2))
+        if rewriter.available() and state.get("local_ai") is not None:
+            ai.editor = rewriter
+            state["local_rewriter"] = rewriter
+    except Exception:
+        logging.exception("local rewriter not available")
     translator = Translator(ai=ai)
     control_center = ControlCenter(settings.get, set_setting, change_language, on_quit=shutdown,
                                    capture_target=bridge.capture, on_insert=bridge.insert,
@@ -1354,6 +1365,7 @@ def main() -> None:
                                    live=live, on_undo=assistant.request_undo,
                                    on_type=assistant.request_typing,
                                    on_snippet_hotkeys=lambda b: setattr(assistant, "snippet_bindings", b),
+                                   on_modal_keys=lambda cb: setattr(assistant, "modal_keys", cb),
                                    on_notch_area=lambda area: setattr(assistant, "mouse_exempt", area))
     # The "Words" page and the recent corrections in the workspace.
     words = control_center.uncertainty

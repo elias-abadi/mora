@@ -755,7 +755,7 @@ class TestAiSettings(UiCase):
             ui._open_mode("settings", "What the AI may change")
             self.assertTrue(ui.items, "the row must be reachable through search")
             ui.selected = 0
-            self.assertEqual(ui._value("ai_mode"), "correct")
+            self.assertEqual(ui._value("ai_mode"), "refine")
             seen = [ui.items[0].subtitle]
             for _ in range(3):
                 ui._activate_selected()
@@ -763,7 +763,7 @@ class TestAiSettings(UiCase):
             # Cycle all three modes and return to the start.
             self.assertEqual(seen[0], seen[3])
             self.assertEqual(len(set(seen)), 3)
-            self.assertEqual(ui._value("ai_mode"), "correct")
+            self.assertEqual(ui._value("ai_mode"), "refine")
 
         self.drive(body)
 
@@ -801,12 +801,14 @@ class TestAiSettings(UiCase):
         self.drive(body)
 
     def test_new_prompt_field_starts_with_standard_prompt(self):
-        from mora.ai_improver import STANDARD_PROMPT, TRANSLATION_PROMPTS
+        from mora.ai_improver import MODES as AI_MODES, TRANSLATION_PROMPTS
+        from mora.settings import DEFAULTS
 
         def body(ui):
             ai_window = ui._edit_text_setting("ai_prompt")
             ai_field = self._field(ai_window, "Text")
-            self.assertEqual(ai_field.get("1.0", "end-1c"), STANDARD_PROMPT)
+            # the built-in instruction of the default mode ("refine" since 23 October)
+            self.assertEqual(ai_field.get("1.0", "end-1c"), AI_MODES[DEFAULTS["ai_mode"]])
             ai_window.destroy()
 
             translation_window = ui._edit_text_setting("translation_prompt")

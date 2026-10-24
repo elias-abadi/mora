@@ -34,6 +34,7 @@ FORBIDDEN_NAMES = {
 
 HIDDEN_IMPORTS = (
     "mora.engine.german", "mora.engine.english",
+    "mora.ai.llama_dll",
     "pystray._win32",
     "PIL._tkinter_finder",
     "comtypes.client",

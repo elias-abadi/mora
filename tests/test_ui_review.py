@@ -61,7 +61,7 @@ class UiReview(UiCase):
             summaries = {item.title: item.subtitle for item in ui.items}
             self.assertEqual(summaries["Writing"], "Active · English · Auto-detect")
             self.assertEqual(summaries["Tools"], "4 of 4 tools enabled")
-            self.assertEqual(summaries["AI & translation"], "Correct · Translate to English")
+            self.assertEqual(summaries["AI & translation"], "Refine · Translate to English")
             self.assertEqual(summaries["App & shortcuts"], "Notch · Light")
             self.assertEqual(summaries["Words"], "0 saved words · none to review")
         self.drive(body, access_mode="notch")

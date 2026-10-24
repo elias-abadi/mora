@@ -234,9 +234,20 @@ class TestSelfTuningThreshold(unittest.TestCase):
             self.eng.stats[f"ai_p{j}_ok"] = 36
         self.assertEqual(self.eng.ai_threshold(), 0.3)
 
+    def test_a_later_card_taken_does_not_make_the_first_right(self):
+        # 24 October: "accepted" counted the first (wrong, p 0.3) offer as right
+        # whenever a later card was taken, and the bound sank to 0.3
+        self.eng._word_offer, self.eng._word_offer_ai, self.eng._word_taken = ("Italian", 1, 0.35), True, True
+        self.eng._score_offer("If")
+        self.assertEqual(self.eng.stats.get("ai_p3"), 1)
+        self.assertEqual(self.eng.stats.get("ai_p3_ok", 0), 0)
+        self.eng._word_offer, self.eng._word_offer_ai = ("files are still", 2, 0.85), True
+        self.eng._score_offer("files")
+        self.assertEqual(self.eng.stats.get("ai_p8_ok"), 1)
+
     def test_rises_when_mid_confidence_offers_miss(self):
         for j in range(3, 10):
-            self.eng.stats[f"ai_p{j}"] = 40
+            self.eng.stats[f"ai_p{j}"] = 40 if j >= 7 else 80
             self.eng.stats[f"ai_p{j}_ok"] = 38 if j >= 7 else 5
         self.assertEqual(self.eng.ai_threshold(), 0.7)
 
@@ -349,3 +360,27 @@ class TestHookAppliesModelResult(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class TestOfferBucketCleanup(unittest.TestCase):
+    """24 October: the offer counts of older profiles are forgotten once."""
+
+    def test_buckets_go_once_and_the_card_stays(self):
+        import json
+        import tempfile
+        from unittest.mock import Mock
+        from mora.engine.personal import PersonalModel
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "personal_en.json"
+            path.write_text(json.dumps({"stats": {"ai_p3": 60, "ai_p3_ok": 40, "w_k1": 9, "w_k1_ok": 7,
+                                                  "w_p4": 3, "w_karte": 5, "w_karte_ok": 2, "keys": 100}}),
+                            encoding="utf-8")
+            lex = Mock()
+            lex.base_forms.return_value = ()
+            lex.is_known.return_value = False
+            p = PersonalModel(lex, path)
+            self.assertFalse([k for k in p.stats if k.startswith(("ai_p", "w_k1", "w_p"))])
+            self.assertEqual((p.stats["w_karte"], p.stats["keys"]), (5, 100))
+            p.stats["ai_p5"] = 4
+            p.save()
+            self.assertEqual(PersonalModel(lex, path).stats["ai_p5"], 4)

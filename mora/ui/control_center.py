@@ -295,7 +295,7 @@ class ControlCenter(WorkspaceUi):
                  base_dir=None, animate=False, get_field=None, ai=None,
                  translator=None, selection_text=None, on_replace_selection=None,
                  uncertainty=None, live=None, on_undo=None, on_notch_area=None,
-                 on_type=None, on_snippet_hotkeys=None):
+                 on_type=None, on_snippet_hotkeys=None, on_modal_keys=None):
         from mora.ui.uncertainty_ui import UncertaintyUi
         from mora.ui.notch_live import Live
         self.uncertainty = uncertainty or UncertaintyUi()
@@ -304,6 +304,10 @@ class ControlCenter(WorkspaceUi):
         # hook where a click must not discard the input context.
         self.live = live or Live()
         self.on_undo = on_undo
+        # `on_modal_keys(callback or None)`: Enter/Esc go to the revision preview
+        # through the hook while it is open (revision_preview.py).
+        self.on_modal_keys = on_modal_keys
+        self._revision_preview = None
         self.on_notch_area = on_notch_area
         # Snippet via its own shortcut: `on_type(text, target)` inserts at the caret
         # (hook.request_typing), `on_snippet_hotkeys` receives {Shortcut: snippet id}
@@ -2491,7 +2495,12 @@ class ControlCenter(WorkspaceUi):
             if not self._configure_ai():
                 return
         target = self._target
-        if self._live_enabled():
+        preview = self._preview_for_ai(selected)
+        if preview is not None:
+            # The card appears at once next to the text and fills in when the model is
+            # done; Enter replaces, Esc keeps the original (revision_preview.py).
+            self._ai_busy = True
+        elif self._live_enabled():
             # No window that takes the focus from the editor: progress shows in the
             # island, and so does the result.
             self._ai_busy = True
@@ -2504,11 +2513,65 @@ class ControlCenter(WorkspaceUi):
         try:
             self._ai_job = self.ai.submit(selected)
         except Exception as exc:
+            if preview is not None:
+                preview.message("Didn't work", str(exc))
+                self._ai_busy = False
+                return
             self.live.ai_cancel()
             self._show_ai_status(str(exc))
             return
         future = self._ai_job
         self.root.after(50, lambda: self._await_ai(future, selected, target))
+
+    # -- the revision preview ------------------------------------------------------
+
+    def _preview_for_ai(self, original):
+        """The preview card in its working state, or None (setting ai_preview off)."""
+        if getattr(self, "preview", False) or not self.get("ai_preview"):
+            return None
+        if getattr(self, "root", None) is None:
+            return None
+        try:
+            if getattr(self, "_revision_preview", None) is None:
+                from mora.ui.revision_preview import RevisionPreview
+                self._revision_preview = RevisionPreview(self.root, self.tk)
+                self._revision_preview.on_visible = self._preview_visible
+            anchor, below = self._preview_anchor()
+            self._revision_preview.working(original, anchor, below, on_cancel=self._cancel_ai)
+            return self._revision_preview
+        except Exception:
+            logging.exception("revision preview could not be shown")
+            return None
+
+    def _preview_anchor(self):
+        """Where the text is: the caret's line, else the mouse."""
+        try:
+            state = self.get_caret() if callable(self.get_caret) else None
+            rect = getattr(state, "rect", None)
+            if rect is not None:
+                return (int(rect.x), int(rect.y)), int(rect.height)
+        except Exception:
+            logging.debug("caret for the preview unavailable", exc_info=True)
+        from mora.ui import win11
+        return win11.cursor_pos(), 20
+
+    def _preview_visible(self, visible):
+        """While the card is open, Enter/Esc (and any other key) reach it through the hook."""
+        if not callable(self.on_modal_keys):
+            return
+        preview = self._revision_preview
+
+        def key(what):          # hook thread -> UI thread
+            self.commands.put(("call", lambda: preview.key(what)))
+        try:
+            self.on_modal_keys(key if visible else None)
+        except Exception:
+            logging.exception("modal keys could not be set")
+
+    def _cancel_ai(self):
+        """Esc (or another key) while the model works or the card shows: keep the original."""
+        self._ai_job = None
+        self._ai_busy = False
 
     def _await_ai(self, future, original, target):
         if future is not getattr(self, "_ai_job", future):
@@ -2520,6 +2583,23 @@ class ControlCenter(WorkspaceUi):
         if not future.done():
             self.root.after(50, lambda: self._await_ai(future, original, target))
             return
+        preview = getattr(self, "_revision_preview", None)
+        if preview is not None and preview.state == "working":
+            self._ai_busy = False
+            try:
+                revised = future.result()
+            except Exception as exc:
+                logging.info("AI revision failed: %s", exc)
+                short = next((k for part, k in self._SHORT if part in str(exc).lower()), "Didn't work")
+                preview.message(short, "Nothing was changed.")
+                return
+            if revised.split() == original.split() and revised.strip() == original.strip():
+                preview.message("Looks good", "No changes needed.")
+                return
+            preview.result(original, revised, changed=_changed(original, revised),
+                           on_accept=lambda: self._replace_ai(original, revised, target, preview),
+                           on_cancel=self._cancel_ai)
+            return
         try:
             revised = future.result()
         except Exception as exc:
@@ -2530,6 +2610,9 @@ class ControlCenter(WorkspaceUi):
             self.live.ai_cancel()
             self._show_ai_status(str(exc))
             return
+        self._replace_ai(original, revised, target)
+
+    def _replace_ai(self, original, revised, target, preview=None):
         try:
             outcome = (self.on_replace_selection(revised, target)
                        if callable(self.on_replace_selection) else "unverified")
@@ -2539,6 +2622,12 @@ class ControlCenter(WorkspaceUi):
         good, message = AI_REPLACE_OUTCOMES.get(outcome, (False, "Unexpected replacement response"))
         logging.info("AI replacement outcome: %s", outcome)
         self.notice = message
+        if preview is not None:
+            # accepted in the card: only a failure needs words (success is in the text)
+            self._ai_busy = False
+            if not good:
+                preview.message(message, "Nothing was changed.")
+            return
         if good and self._live_enabled():
             self._ai_busy = False
             if outcome == "unchanged":

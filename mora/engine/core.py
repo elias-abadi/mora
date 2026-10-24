@@ -91,6 +91,10 @@ class UnsureWord:
 
 
 _FINAL_WORD = re.compile(r"[^\W\d_]+$")
+# A date's period is no sentence end: "until 15.11. the numbers" (became "The"),
+# German also an ordinal: "am 3. mai" (with a year, "15.11.2026." still ends one).
+_DATE_END = re.compile(r"(?<![\d.])\d{1,2}\.\d{1,2}\.$")
+_ORDINAL_END = re.compile(r"(?<![\d.])\d{1,2}\.$")
 # First word of an edit, directly followed by a period ("mind.").
 _ABBREVIATION_FRONT = re.compile(r"\s*([^\W\d_]+)\.")
 # A whole word in the text, including apostrophes inside.
@@ -1333,7 +1337,11 @@ class Engine:
             # (ai_threshold below learns its display bound from them).
             bucket = f"ai_p{min(9, int(max(0.0, offer[2]) * 10))}"
             self.stats[bucket] = self.stats.get(bucket, 0.0) + 1
-            if accepted or offer[0].lower() == word.lower():
+            # Right only if THIS offer was the word: a later card that was taken says
+            # nothing about the first one. Counting `accepted` here made a wrong 0.3
+            # card look right whenever a later card was taken - the bound sank to 0.3,
+            # where cards were right 36 % of the time (eval/autofill_e2e.py, 24 October).
+            if (offer[0].split() or [""])[0].lower() == word.lower():
                 self.stats[bucket + "_ok"] = self.stats.get(bucket + "_ok", 0.0) + 1
         # The card applies to this word and is scored BEFORE the length bound: it
         # offers whole words, short ones too.
@@ -1346,7 +1354,8 @@ class Engine:
             return
         form, prefix, p = offer
         st["w_shown"] = st.get("w_shown", 0.0) + 1
-        correct = accepted or form.lower() == word.lower()
+        # the FIRST offer is scored (as for ai_p above): a later card taken is not its merit
+        correct = (form.split() or [""])[0].lower() == word.lower()
         if accepted:
             st["w_taken"] = st.get("w_taken", 0.0) + 1
         elif correct:
@@ -1425,6 +1434,8 @@ class Engine:
             return not stripped.rstrip(" \t\r\n").endswith(",")
         if stripped[-1] != ".":
             return True
+        if _DATE_END.search(stripped) or (self.language == "de" and _ORDINAL_END.search(stripped)):
+            return False
         m = _FINAL_WORD.search(stripped[:-1])
         if m is None:
             return True
@@ -1516,7 +1527,11 @@ class Engine:
     # A model correction is applied only while at most this many characters follow
     # the word (the separator plus two keys): beyond that it would reach back.
     AI_TRAIL_MAX = 3
-    AI_TARGET = 0.75
+    # 0.65 since the honest count (24 October, eval/autofill_e2e.py, 40 sentences, keys
+    # saved / wrong cards per 100 words): English 33.3 / 39.8 (0.75: 31.7 / 29.0), with 5 %
+    # typos 28.4 / 38.2 (0.75: 25.0 / 22.5, the bound climbed to 0.8), German 23.9 / 27.2.
+    # The user would rather see more cards, some wrong, than too few.
+    AI_TARGET = 0.65
     AI_EVIDENCE = 25
 
     def ai_threshold(self) -> float:
@@ -1810,7 +1825,7 @@ class Engine:
             bound = self.ai_threshold()
             got = suggest.offer(sc, typed, self.ai.channel, self.ai.lex,
                                 bound=0.0 if self.AI_CALIBRATE else
-                                suggest.BOUND if bound == self.AI_COMPLETE_MIN else bound)
+                                None if bound == self.AI_COMPLETE_MIN else bound)
             # after an exact answer without any word, only a typo repair is left to offer
             if got is None or (exact is not None and not got[2]):
                 return None
@@ -2658,10 +2673,8 @@ class Engine:
             start = m.start(2)
             if start < dec.o_fixed or len(word) < 2 or not word[:1].islower():
                 continue
-            before_ = _FINAL_WORD.search(text[:m.start(1)])
-            if m.group(1) == "." and before_ and (len(before_.group()) == 1
-                                              or self._is_abbreviation(before_.group())):
-                continue
+            if m.group(1) == "." and not self.is_sentence_end(text[:m.end(1)]):
+                continue          # an abbreviation, an initial or a date
             return Edit(start, start + len(word), word[:1].upper() + word[1:], 1.0)
         return None
 

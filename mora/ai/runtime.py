@@ -80,12 +80,15 @@ _NO_WINDOW = 0x08000000
 
 
 def default_runtime_dir() -> Optional[Path]:
-    """Where llama-server.exe and the model live: MORA_LOCAL_AI_DIR, the folder
+    """Where llama-server.exe (or llama.dll) and the model live: MORA_LOCAL_AI_DIR, the folder
     `local_ai` next to the package, or the research setup."""
+    import sys
     for cand in (os.environ.get("MORA_LOCAL_AI_DIR"),
                  str(Path(__file__).resolve().parents[2] / "local_ai"),
+                 # packaged app: next to mora.exe, not inside _internal
+                 str(Path(sys.executable).resolve().parent / "local_ai") if getattr(sys, "frozen", False) else None,
                  "C:/idee/lokal-ki"):
-        if cand and (Path(cand) / "bin" / "llama-server.exe").exists():
+        if cand and any((Path(cand) / "bin" / exe).exists() for exe in ("llama-server.exe", "llama.dll")):
             return Path(cand)
     return None
 
@@ -222,7 +225,7 @@ class LocalAI:
         except OSError:
             # Smart App Control blocks llama-server.exe on some machines (WinError 4551)
             # while llama.dll loads: the same API from a Python child over the DLL.
-            if backend or getattr(__import__("sys"), "frozen", False):
+            if backend:
                 raise
             log.warning("local AI: llama-server could not start, using llama.dll in-process")
             args, env = self._dll_args(model, port)
@@ -238,7 +241,7 @@ class LocalAI:
                 log.warning("local AI: server exited with %s", self._proc.returncode)
                 # the exe may start and then die on its blocked llama-server-impl.dll
                 # (0xC0E90002, Smart App Control): the DLL route once more
-                if env is None and not backend and not getattr(__import__("sys"), "frozen", False):
+                if env is None and not backend:
                     log.warning("local AI: using llama.dll in-process instead")
                     args, env = self._dll_args(model, port)
                     self._proc = subprocess.Popen(args, stdout=err, stderr=err, env=env,
@@ -257,13 +260,11 @@ class LocalAI:
         return False
 
     def _dll_args(self, model: Path, port: int) -> tuple[list[str], dict]:
-        import sys
-        root = str(Path(__file__).resolve().parents[2])
-        env = dict(os.environ)
-        env["PYTHONPATH"] = root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        args = [sys.executable, "-m", "mora.ai.llama_dll", "-m", str(model), "--bin", str(self.runtime_dir / "bin"),
-                "--host", "127.0.0.1", "--port", str(port), "-t", str(self.threads), "-np", str(SLOTS * max(1, LANES)),
-                "-c", str(CTX_PER_SLOT * SLOTS)]
+        from mora.ai.llama_dll import child_command
+        cmd, env = child_command()
+        args = cmd + ["-m", str(model), "--bin", str(self.runtime_dir / "bin"),
+                      "--host", "127.0.0.1", "--port", str(port), "-t", str(self.threads),
+                      "-np", str(SLOTS * max(1, LANES)), "-c", str(CTX_PER_SLOT * SLOTS)]
         return args, env
 
     # ------------------------------------------------------------ requests (any thread)

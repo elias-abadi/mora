@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import bisect
 import math
+import os
 from typing import Optional
 
 # Display rule (eval/typing_sim.py, en_dev tuned, sentences_en tested)
@@ -29,6 +30,10 @@ BOUND = 0.45         # confidence for a completion (0.5: 1.2 points less saved o
 FIX_BOUND = 0.7      # a card that also repairs a typo must be surer
 FIX_MIN_TYPED = 3    # and needs three letters typed
 MIN_GAIN = 1         # letters a completion must save at least (2 cost 3 points of saving)
+# After one or two letters a card below 0.5 was right 43 % of the time (eval/autofill_replay.py,
+# English, real time, 24 October): 0.5 there = 22 % fewer wrong cards for 1.1 points of saving.
+EARLY_BOUND = float(os.environ.get("MORA_EARLY_BOUND", "0.5"))   # 0.45 = as before
+EARLY_TYPED = 2
 # Every candidate whose prefix needs more typos than this (log scale) is dropped.
 ALIGN_SPAN = 14.0
 # The second look changes a word only if the new reading is this much likelier.
@@ -153,7 +158,8 @@ def offer(sc, typed: str, channel, lex, bound: Optional[float] = None) -> Option
     if fixes:
         if len(typed) < FIX_MIN_TYPED or p < FIX_BOUND:
             return None
-    elif len(w) - len(low) < MIN_GAIN or p < (BOUND if bound is None else bound):
+    elif len(w) - len(low) < MIN_GAIN or p < (bound if bound is not None else
+                                                EARLY_BOUND if len(typed) <= EARLY_TYPED else BOUND):
         return None
     return w, p, fixes
 

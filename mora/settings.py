@@ -70,9 +70,11 @@ DEFAULTS: dict[str, Any] = {
     # autocorrection; no second model is loaded.
     "sentence_check": False,
     # --- AI for the deliberate selection (ai_improver.py) --------------------
+    # Show the revision as a preview first: Enter replaces, Esc keeps the original.
+    "ai_preview": True,
     # How far it may intervene: "correct" (errors only), "refine" (also smooth the
     # wording) or "rewrite" (may rephrase freely).
-    "ai_mode": "correct",
+    "ai_mode": "refine",
     # Standard uses the maintained built-in instruction. With "custom" the user's
     # own prompt is used; the stored text is kept when switching back to standard.
     "ai_prompt_mode": "standard",

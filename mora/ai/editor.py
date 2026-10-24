@@ -30,10 +30,14 @@ log = logging.getLogger(__name__)
 # 1526 - already close to Qwen3.5-4B (en 13 vs 11, de 24 vs 23 errors left) at a
 # quarter of the size and ~5x faster (eval/local_editor_bench.py).
 DEFAULT_EDITOR = "mora-v3-q8_0.gguf"   # mora-v2 + real typed English (teacher pairs): repairs only
+# The shortcut revision: an instruct model that may also restructure sentences
+# (Qwen3-4B-Instruct-2507, Apache-2.0, Q4_K_M 2.5 GB; loaded on first use only).
+REWRITE_MODEL = os.environ.get("MORA_REWRITE_MODEL") or "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
 IDLE_S = 300.0
 # mora's own model was trained on "<fix> corrupted <to> clean": no chat template,
 # and the answer mostly copies the input - drafted by n-gram lookup (fast on CPU).
 FIX, TO = "<fix> ", " <to> "
+REFINE = "<refine> "
 
 
 def _free_port() -> int:
@@ -92,6 +96,9 @@ class LocalEditor:
         self._lock = threading.Lock()
         self._watch: Optional[threading.Thread] = None
         self.raw = self.model.startswith("mora-")
+        # mora-r* (the shortcut revision, distilled from the refine teacher) was trained
+        # with the task word "<refine> "; the repair models with "<fix> "
+        self.task = REFINE if self.model.startswith("mora-r") else FIX
         # mora's own rule engines for the selection, per language, loaded on the first
         # revision in that language and freed with the model (see `prepare`).
         self._engines: dict = {}
@@ -100,7 +107,25 @@ class LocalEditor:
     def available(self) -> bool:
         return (self.runtime_dir is not None
                 and (self.runtime_dir / "models" / self.model).exists()
-                and (self.runtime_dir / "bin" / "llama-server.exe").exists())
+                and ((self.runtime_dir / "bin" / "llama-server.exe").exists()
+                     or (self.runtime_dir / "bin" / "llama.dll").exists()))
+
+    def _dll_args(self, port: int) -> tuple[list[str], dict]:
+        """The same API from a Python child over llama.dll (mora/ai/llama_dll.py): Smart
+        App Control blocks llama-server on some machines (runtime.LocalAI._dll_args)."""
+        from mora.ai.llama_dll import child_command
+        cmd, env = child_command()
+        args = cmd + ["-m", str(self.runtime_dir / "models" / self.model),
+                      "--bin", str(self.runtime_dir / "bin"), "--host", "127.0.0.1", "--port", str(port),
+                      "-t", str(self.threads), "-np", "1", "-c", "8192"]
+        return args, env
+
+    def _spawn(self, args: list[str], env: Optional[dict] = None) -> subprocess.Popen:
+        proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
+                                stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _BELOW_NORMAL)
+        from mora.ai.procs import adopt
+        adopt(proc)
+        return proc
 
     def endpoint(self, timeout: float = 90.0) -> str:
         """The chat endpoint; starts the server if needed (blocking, a few seconds)."""
@@ -120,14 +145,24 @@ class LocalEditor:
                          "--spec-ngram-simple-size-m", "16"]
             else:
                 args += ["--jinja"]
-            self._proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                          stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _BELOW_NORMAL)
-            from mora.ai.procs import adopt
-            adopt(self._proc)
+            backend = os.environ.get("MORA_AI_BACKEND", "")
+            dll = backend == "dll" or not (self.runtime_dir / "bin" / "llama-server.exe").exists()
+            try:
+                self._proc = self._spawn(*self._dll_args(port)) if dll else self._spawn(args)
+            except OSError:
+                if backend:
+                    raise RuntimeError("The local editing model could not start.") from None
+                log.warning("local editor: llama-server could not start, using llama.dll")
+                self._proc, dll = self._spawn(*self._dll_args(port)), True
             base = f"http://127.0.0.1:{port}"
             deadline = time.monotonic() + timeout
             while time.monotonic() < deadline:
                 if self._proc.poll() is not None:
+                    # the exe may start and then die on its blocked llama-server-impl.dll
+                    if not dll and not backend:
+                        log.warning("local editor: server exited, using llama.dll instead")
+                        self._proc, dll = self._spawn(*self._dll_args(port)), True
+                        continue
                     raise RuntimeError("The local editing model could not start.")
                 try:
                     with urllib.request.urlopen(base + "/health", timeout=1) as r:
@@ -148,8 +183,9 @@ class LocalEditor:
     def revise(self, text: str) -> str:
         """Own model only: the repaired text (blocking). Checks happen in ai_improver."""
         url = self.endpoint()
-        body = {"prompt": FIX + text + TO, "n_predict": int(len(text) / 2) + 64, "temperature": 0,
-                "cache_prompt": False, "stop": ["<fix>"]}
+        body = {"prompt": self.task + text + TO, "n_predict": int(len(text) / 2) + 64, "temperature": 0,
+                "cache_prompt": False, "stop": ["<fix>", "<refine>"],
+                "mora_draft": True}      # llama_dll: drafts looked up in the text itself
         req = urllib.request.Request(url, data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
         try:

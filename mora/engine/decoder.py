@@ -136,8 +136,20 @@ class Hyp:
         return self.parent.lm_prev() if self.parent is not None else BOS
 
     def is_sentence_start(self) -> bool:
+        if self.token == "." and self._after_date():
+            return False            # "until 15.11. the numbers" (core._DATE_END)
         return self.token is None or (len(self.token) == 1
                                       and self.token in SENTENCE_END + LINE_BREAK)
+
+    def _after_date(self) -> bool:
+        """This period closes a date "15.11." (day and month of one or two digits)."""
+        tokens, h = [], self.parent
+        while h is not None and h.token is not None and len(tokens) < 4:
+            tokens.append(h.token)
+            h = h.parent
+        return (len(tokens) >= 3 and tokens[0].isdigit() and len(tokens[0]) <= 2 and tokens[1] == "."
+                and tokens[2].isdigit() and len(tokens[2]) <= 2
+                and not (len(tokens) > 3 and (tokens[3] == "." or tokens[3].isdigit())))
 
     def chain(self, o_from: int) -> list["Hyp"]:
         """Tokens with o_start >= o_from, in text order."""

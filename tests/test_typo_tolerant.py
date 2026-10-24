@@ -34,6 +34,17 @@ def test_plain_completion_is_no_repair():
     assert got is not None and got[0] == "receive" and got[2] is False
 
 
+def test_early_cards_need_more_confidence():
+    # 24 October: after one or two letters a card below EARLY_BOUND was mostly wrong
+    sc = _sc({"receive": 0.5, "reply": 0.1, "rest": 0.1})
+    p = suggest.rank(sc, "re", CH, lex(), n=1)[0][1]
+    assert suggest.BOUND <= p < suggest.EARLY_BOUND
+    assert suggest.offer(sc, "re", CH, lex()) is None
+    assert suggest.offer(sc, "rec", CH, lex()) is not None
+    # a bound learned from the user's own use replaces both
+    assert suggest.offer(sc, "re", CH, lex(), bound=0.3) is not None
+
+
 def test_too_few_letters_never_repair():
     sc = _sc({"receive": 0.4, "send": 0.3})
     got = suggest.offer(sc, "rx", CH, lex())

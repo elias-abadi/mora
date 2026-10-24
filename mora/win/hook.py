@@ -37,6 +37,7 @@ from mora.win.llhook import (MARKER, VK_BACK, VK_CONTROL, VK_END, VK_LEFT, VK_ME
                     is_altgr, modifier_held, scan_of, translate)
 
 VK_Z = 0x5A
+VK_ESCAPE = 0x1B
 VK_V = 0x56
 
 log = logging.getLogger(__name__)
@@ -691,6 +692,12 @@ class TypingAssistant:
         # replaces the whole dictionary when snippets change (a swap, not an in-place
         # change).
         self.snippet_bindings: dict = {}
+        # While the revision preview is open (ui/revision_preview.py): called in the hook
+        # thread with "accept" (Enter), "cancel" (Esc) or "other" (any other key, which
+        # still goes on to the application). The card never takes the focus, so the
+        # selection stays intact and Enter can never land in the text by mistake.
+        self.modal_keys: Optional[Callable[[str], None]] = None
+        self._modal_down: set[int] = set()
         self.privacy = None
         self._target = 0
         self._offer_target = 0
@@ -725,8 +732,10 @@ class TypingAssistant:
         # mora does two things: writing help while typing and the AI revision of a
         # selection. Tool menu, translation, calculator and snippet shortcuts are
         # archived (ARCHIVE.md) - their keys belong to the application again.
-        # The shortcut revision is archived too (ARCHIVE.md): its key belongs to the
-        # application again. Finished sentences are checked while typing instead.
+        # The shortcut revision is back (23 October): grammar and sentence structure of
+        # a selection, shown as a preview first (ui/revision_preview.py).
+        if self._configured_hotkey(ev, "ai", "ai_hotkey", "ai_open"):
+            return True
         if self._configured_hotkey(ev, "toggle", "toggle_hotkey", "toggle_assistance"):
             return True
         pid = wintypes.DWORD()
@@ -737,7 +746,11 @@ class TypingAssistant:
             self._navigation_delivered(ev)
             self.queue.put(("observe", ev))
             return False
-        if pid.value == os.getpid() or self._quiet:
+        if pid.value == os.getpid():
+            return self._pass_through(ev)
+        if self._modal_key(ev):
+            return True
+        if self._quiet:
             return self._pass_through(ev)
         if self.queue.qsize() > QUEUE_PANIC:
             # Do not let a new physical key overtake already swallowed keys.
@@ -750,6 +763,26 @@ class TypingAssistant:
             return self._pass_through(ev)
         self._queued += 1
         self.queue.put(("key", ev))
+        return True
+
+    def _modal_key(self, ev: KeyEvent) -> bool:
+        """In the hook thread: Enter/Esc for the open revision preview (swallowed, with
+        their release); any other key closes the card and goes on as usual."""
+        if not ev.down and ev.vk in self._modal_down:
+            self._modal_down.discard(ev.vk)
+            return True
+        callback = self.modal_keys
+        if callback is None or not ev.down or ev.is_modifier:
+            return False
+        plain = not (ev.ctrl or ev.alt or ev.shift or ev.win)
+        what = ("accept" if ev.vk == VK_RETURN else "cancel") if plain and ev.vk in (VK_RETURN, VK_ESCAPE) else "other"
+        try:
+            callback(what)
+        except Exception:
+            log.exception("revision preview key failed")
+        if what == "other":
+            return False
+        self._modal_down.add(ev.vk)
         return True
 
     @property

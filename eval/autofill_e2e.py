@@ -224,6 +224,9 @@ def main():
            "server_cpu_pct": cpu, "ai": {k: (round(v, 1) if isinstance(v, float) else v)
                                           for k, v in getattr(ai, "stats", {}).items()},
            "min": round(wall / 60, 1)}
+    if hasattr(eng, "ai_threshold"):      # the display bound the engine learned during the run
+        res["threshold"] = eng.ai_threshold()
+        res["buckets"] = {k: v for k, v in sorted(eng.stats.items()) if k.startswith("ai_p")}
     print(json.dumps(res))
     ai.stop()
 

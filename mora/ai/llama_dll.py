@@ -92,7 +92,16 @@ def _load(bin_dir: str):
     lib.llama_decode.restype = C.c_int32
     lib.llama_get_logits_ith.argtypes = [C.c_void_p, C.c_int32]
     lib.llama_get_logits_ith.restype = C.POINTER(C.c_float)
+    lib.llama_model_chat_template.argtypes = [C.c_void_p, C.c_char_p]
+    lib.llama_model_chat_template.restype = C.c_char_p
+    lib.llama_chat_apply_template.argtypes = [C.c_char_p, C.POINTER(_ChatMessage), C.c_size_t, C.c_bool,
+                                              C.c_char_p, C.c_int32]
+    lib.llama_chat_apply_template.restype = C.c_int32
     return lib
+
+
+class _ChatMessage(C.Structure):
+    _fields_ = [("role", C.c_char_p), ("content", C.c_char_p)]
 
 
 class _NoRoom(RuntimeError):
@@ -100,11 +109,14 @@ class _NoRoom(RuntimeError):
 
 
 class _Job:
-    __slots__ = ("slot", "target", "logits", "done", "error")
+    __slots__ = ("slot", "target", "logits", "done", "error", "tail", "rows")
 
-    def __init__(self, slot: int, target: list[int]) -> None:
+    def __init__(self, slot: int, target: list[int], tail: int = 1) -> None:
         self.slot, self.target = slot, target
         self.logits = None
+        # logits after each of the last `tail` tokens (draft verification), in order
+        self.tail = tail
+        self.rows: list = []
         self.error: Optional[BaseException] = None
         self.done = threading.Event()
 
@@ -194,16 +206,17 @@ class Model:
             self._active -= 1
             self._lock.notify_all()
 
-    def logits(self, slot: int, target: list[int]):
-        """Make the slot hold `target` and return the logits after its last token."""
-        job = _Job(slot, list(target))
+    def logits(self, slot: int, target: list[int], tail: int = 1):
+        """Make the slot hold `target` and return the logits after its last token
+        (with `tail` > 1: a list, the logits after each of the last `tail` tokens)."""
+        job = _Job(slot, list(target), max(1, min(tail, len(target))))
         with self._lock:
             self._jobs.append(job)
             self._lock.notify_all()
         job.done.wait()
         if job.error is not None:
             raise job.error
-        return job.logits
+        return job.rows if tail > 1 else job.logits
 
     def _batcher(self) -> None:
         while True:
@@ -236,6 +249,7 @@ class Model:
         targets = {j.slot for j in jobs}
         plan = []
         for j in jobs:
+            j.rows = []
             kv = self.kv[j.slot]
             n = _common(kv, j.target)
             # a longer prefix in a slot nobody writes now: share its cells
@@ -246,7 +260,7 @@ class Model:
                 m = _common(self.kv[s], j.target)
                 if m > src_n:
                     src, src_n = s, m
-            n = min(src_n if src >= 0 else n, len(j.target) - 1)    # the last token is evaluated again
+            n = min(src_n if src >= 0 else n, len(j.target) - j.tail)    # the last tokens are evaluated again
             plan.append((j, src, n))
         for j, src, n in plan:
             if src >= 0:
@@ -293,9 +307,9 @@ class Model:
                 nseq[k] = 1
                 seq_arr[k] = j.slot
                 seq[k] = C.cast(C.byref(seq_arr, 4 * k), C.POINTER(C.c_int32))
-                out[k] = 1 if (last and i == len(toks) - 1) else 0
+                out[k] = 1 if start + i >= len(j.target) - j.tail else 0
                 if out[k]:
-                    rows.append((j, k))
+                    rows.append((j, k, last and i == len(toks) - 1))
                 k += 1
         b = _Batch(n, tok, None, pos, nseq, seq, out)
         t0 = time.perf_counter()
@@ -311,13 +325,16 @@ class Model:
         self.stats["ms"] += 1000 * (time.perf_counter() - t0)
         for j, toks, start, last in chunk:
             self.kv[j.slot] = self.kv[j.slot][:start] + list(toks)
-        for j, k in rows:
+        for j, k, final in rows:
             ptr = lib.llama_get_logits_ith(self.ctx, k)
             if np is not None:
                 j.logits = np.ctypeslib.as_array(ptr, shape=(self.n_vocab,)).copy()
             else:
                 j.logits = ptr[:self.n_vocab]
-            j.done.set()
+            if j.tail > 1:
+                j.rows.append(j.logits)
+            if final:
+                j.done.set()
 
     # ------------------------------------------------------------ the API
 
@@ -329,6 +346,14 @@ class Model:
         bias = {int(a): float(v) for a, v in (body.get("logit_bias") or [])}
         if not tokens:
             tokens = self.tokenize("\n", False)
+        if body.get("mora_draft") and not n_probs and not bias:
+            # a revision of the prompt's own text (editor.revise): drafts from the prompt
+            gen, _ended = self.generate(tokens, n_predict, tokens)
+            text = self.detokenize([t for t in gen if t not in self.eog])
+            for stop in body.get("stop") or []:
+                if stop:
+                    text = text.split(stop)[0]
+            return {"content": text, "completion_probabilities": [], "tokens_evaluated": len(tokens), "stop": True}
         # mora's own early stops (the server ignores them): a phrase is cut where its
         # joint probability falls below the floor or at punctuation anyway - the tokens
         # after that were computed for nothing (~55 ms each)
@@ -365,6 +390,84 @@ class Model:
         if body.get("return_tokens"):
             out["tokens"] = gen
         return out
+
+    def chat_prompt(self, messages: list[dict]) -> str:
+        """`messages` in the model's own chat template, ready for the assistant's turn."""
+        tmpl = self.lib.llama_model_chat_template(self.model, None)
+        if not tmpl:
+            raise RuntimeError("the model has no chat template")
+        keep = [(str(m.get("role", "user")).encode(), str(m.get("content", "")).encode()) for m in messages]
+        arr = (_ChatMessage * len(keep))(*[_ChatMessage(r, c) for r, c in keep])
+        cap = 2 * sum(len(r) + len(c) for r, c in keep) + 256
+        buf = C.create_string_buffer(cap)
+        n = self.lib.llama_chat_apply_template(tmpl, arr, len(keep), True, buf, cap)
+        if n > cap:
+            buf = C.create_string_buffer(n)
+            n = self.lib.llama_chat_apply_template(tmpl, arr, len(keep), True, buf, n)
+        if n < 0:
+            raise RuntimeError("the chat template is not supported")
+        return buf.raw[:n].decode("utf-8", errors="replace")
+
+    def chat(self, body: dict) -> dict:
+        """The OpenAI chat API, as far as mora's revision uses it: greedy, one choice."""
+        messages = body.get("messages") or []
+        tokens = self.tokenize(self.chat_prompt(messages), True)
+        limit = max(1, int(body.get("max_tokens") or 512))
+        # the text to revise: where the answer's drafts come from
+        source = self.tokenize(str(messages[-1].get("content", "")) if messages else "", False)
+        gen, ended = self.generate(tokens, limit, source)
+        return {"choices": [{"index": 0, "message": {"role": "assistant",
+                                                     "content": self.detokenize([t for t in gen if t not in self.eog])},
+                             "finish_reason": "stop" if ended else "length"}],
+                "usage": {"prompt_tokens": len(tokens), "completion_tokens": len(gen)}}
+
+    DRAFT_MAX = 12
+
+    def generate(self, tokens: list[int], limit: int, source: list[int]) -> tuple[list[int], bool]:
+        """Greedy generation with drafts looked up in `source` (prompt lookup decoding).
+
+        A revision copies most of its input: after the last tokens generated, the
+        tokens that followed them in the input are a good guess for what comes
+        next. Up to DRAFT_MAX of them are checked in one decode and kept as far as
+        the model would have chosen them itself - the output is exactly the greedy
+        one, only fewer decodes are needed (each costs as much as one token on a
+        CPU that waits for memory)."""
+        slot = self.acquire(tokens)
+        gen: list[int] = []
+        near = 0
+        try:
+            while len(gen) < limit:
+                seq = tokens + gen
+                draft, at = _lookup(seq, source, min(self.DRAFT_MAX, limit - len(gen) - 1), near) if gen else ([], 0)
+                rows = self.logits(slot, seq + draft, tail=len(draft) + 1) if draft else [self.logits(slot, seq)]
+                for i, lg in enumerate(rows):
+                    best = int(np.argmax(lg)) if np is not None else max(range(len(lg)), key=lg.__getitem__)
+                    gen.append(best)
+                    self.stats["drafted"] = self.stats.get("drafted", 0) + (i < len(draft))
+                    if best in self.eog:
+                        return gen, True
+                    if i >= len(draft) or best != draft[i] or len(gen) >= limit:
+                        break
+                    self.stats["accepted"] = self.stats.get("accepted", 0) + 1
+                    near = at + i + 1
+        finally:
+            self.release(slot)
+        return gen, False
+
+
+def _lookup(seq: list[int], source: list[int], most: int, near: int = 0, longest: int = 3) -> tuple[list[int], int]:
+    """The tokens that followed the end of `seq` in `source` (longest match first,
+    the nearest one at or after `near` first - a revision walks through its input),
+    and where they start."""
+    if most <= 0 or not source:
+        return [], near
+    order = list(range(near, len(source))) + list(range(0, near))
+    for n in range(min(longest, len(seq)), 0, -1):
+        tail = seq[-n:]
+        for i in order:
+            if source[i:i + n] == tail and i + n < len(source):
+                return source[i + n:i + n + most], i + n
+    return [], near
 
 
 def _common(a: list[int], b: list[int]) -> int:
@@ -435,6 +538,8 @@ def serve(model: Model, host: str, port: int) -> None:
                 body = json.loads(self.rfile.read(n) or b"{}")
                 if self.path == "/completion":
                     self._send(200, model.completion(body))
+                elif self.path == "/v1/chat/completions":
+                    self._send(200, model.chat(body))
                 elif self.path == "/tokenize":
                     ids = model.tokenize(body.get("content", ""), bool(body.get("add_special", False)))
                     if body.get("with_pieces"):
@@ -451,6 +556,22 @@ def serve(model: Model, host: str, port: int) -> None:
     ThreadingHTTPServer.daemon_threads = True
     srv = ThreadingHTTPServer((host, port), Handler)
     srv.serve_forever()
+
+
+FROZEN_FLAG = "--llama-dll"
+
+
+def child_command() -> tuple[list[str], dict]:
+    """How to start this module as a child process, and its environment. From a
+    source checkout `python -m mora.ai.llama_dll` with the package on PYTHONPATH;
+    in the packaged app sys.executable is mora.exe, which has no -m - the
+    launcher hands FROZEN_FLAG to main() instead."""
+    env = dict(os.environ)
+    if getattr(sys, "frozen", False):
+        return [sys.executable, FROZEN_FLAG], env
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    env["PYTHONPATH"] = root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    return [sys.executable, "-m", "mora.ai.llama_dll"], env
 
 
 def main(argv: list[str]) -> None:
