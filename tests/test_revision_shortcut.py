@@ -122,6 +122,30 @@ class PreviewKeyTests(unittest.TestCase):
         self.assertTrue(h._modal_key(_Ev(0x1B, down=False)))
         self.assertFalse(h._modal_key(_Ev(0x0D)))
 
+    def test_enter_for_the_card_is_no_input(self):
+        # 24 October: Enter moved the input epoch, and replacing a copied selection
+        # always ended "selection_changed"
+        h = self.hook
+        h._input_epoch = h._cursor_epoch = 5
+        h._visible_offer, h._offer_target = None, 0
+        h.input_allowed = lambda: True
+        from unittest import mock
+        with mock.patch("mora.win.hook.foreground_target", return_value=1):
+            for vk in (0x0D, 0x1B):
+                ev = _Ev(vk)
+                ev.epoch = -1
+                h._capture_input(ev)
+            self.assertEqual(h._input_epoch, 5)
+            ev = _Ev(0x41)
+            ev.epoch = -1
+            h._capture_input(ev)            # a letter is input, card or not
+            self.assertEqual(h._input_epoch, 6)
+            h.modal_keys = None
+            ev = _Ev(0x0D)
+            ev.epoch = -1
+            h._capture_input(ev)            # no card: Enter goes to the application
+            self.assertEqual(h._input_epoch, 7)
+
     def test_other_keys_close_the_card_and_pass(self):
         self.assertFalse(self.hook._modal_key(_Ev(0x41)))
         self.assertFalse(self.hook._modal_key(_Ev(0x0D, ctrl=True)))

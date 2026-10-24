@@ -2466,7 +2466,16 @@ class ControlCenter(WorkspaceUi):
         if self._ai_job is not None and not self._ai_job.done():
             self._show_ai_status("Already working on this selection…", busy=True)
             return
+        # The card first, the moment the shortcut is pressed: reading a copied selection
+        # and starting the model take seconds, and nothing on screen looked like a
+        # shortcut that did nothing (user, 24 October).
+        resumed, self._ai_reading = getattr(self, "_ai_reading", False), False
+        card = getattr(self, "_revision_preview", None)
+        if resumed and self.get("ai_preview") and (card is None or card.state != "working"):
+            return              # Esc while the selection was read: the card is gone, so is the job
+        early = self._preview_for_ai("")
         if self._defer_selection(self._start_ai):
+            self._ai_reading = True
             return
         selected = None
         if callable(self.selection_text):
@@ -2480,6 +2489,10 @@ class ControlCenter(WorkspaceUi):
                          bool(getattr(self._target, "hwnd", 0)),
                          getattr(self._target, "reason", ""),
                          getattr(self._target, "copied", False))
+            if early is not None:
+                early.message("Nothing selected",
+                              f"Select text first, then press {self._hotkey_label('ai_hotkey')}.")
+                return
             if self._live_enabled():
                 # A hint, not a task: in the island, without focus.
                 self.live.hint(self._selection_hint(), self._hotkey_label("ai_hotkey"))
@@ -2488,6 +2501,9 @@ class ControlCenter(WorkspaceUi):
                 f"Select text first, then press {self._hotkey_label('ai_hotkey')}.")
             return
         if self.ai is None:
+            if early is not None:
+                early.message("AI is unavailable", "Nothing was changed.")
+                return
             self._show_ai_status("AI is unavailable.")
             return
         if not self.ai.configured():
@@ -2532,6 +2548,12 @@ class ControlCenter(WorkspaceUi):
         if getattr(self, "root", None) is None:
             return None
         try:
+            current = getattr(self, "_revision_preview", None)
+            if current is not None and current.state == "working":
+                # already open since the shortcut was pressed: the selection fills it in
+                if original:
+                    current.reading(original)
+                return current
             if getattr(self, "_revision_preview", None) is None:
                 from mora.ui.revision_preview import RevisionPreview
                 self._revision_preview = RevisionPreview(self.root, self.tk)

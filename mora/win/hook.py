@@ -765,6 +765,14 @@ class TypingAssistant:
         self.queue.put(("key", ev))
         return True
 
+    def _for_preview(self, ev: KeyEvent) -> bool:
+        """Enter/Esc that the open revision preview takes (_modal_key): they never reach
+        the application, so they are no input there. Counted as input, Enter moved the
+        epoch, and replacing a copied selection always ended "selection_changed"
+        (tool_bridge._replace_copy, log of 24 October)."""
+        return (self.modal_keys is not None and ev.vk in (VK_RETURN, VK_ESCAPE)
+                and not (ev.ctrl or ev.alt or ev.shift or ev.win))
+
     def _modal_key(self, ev: KeyEvent) -> bool:
         """In the hook thread: Enter/Esc for the open revision preview (swallowed, with
         their release); any other key closes the card and goes on as usual."""
@@ -1554,7 +1562,7 @@ class TypingAssistant:
                         or ((ev.ctrl or ev.win or ev.alt) and not is_altgr(ev))):
             self._cursor_epoch += 1
         ev.cursor_epoch = self._cursor_epoch
-        if ev.down and not ev.is_modifier:
+        if ev.down and not ev.is_modifier and not self._for_preview(ev):
             ev.offer = (self._visible_offer if ev.vk == VK_TAB and ev.target == self._offer_target else None)
             self._input_epoch += 1
             self._visible_offer = None
