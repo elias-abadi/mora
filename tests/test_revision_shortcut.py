@@ -169,3 +169,39 @@ class PreviewSettingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LanguageModeTests(unittest.TestCase):
+    """24 October: German is corrected, English may be restructured."""
+
+    def _prompt_for(self, text):
+        import tempfile
+        from unittest import mock
+        from mora.ai.editor import LocalEditor
+        from mora.ai_improver import AiImprover, LOCAL_PROMPTS
+        settings = {"ai_backend": "local", "language": "de"}
+        ai = AiImprover(Path(tempfile.mkdtemp()), get_setting=settings.get)
+        editor = LocalEditor.__new__(LocalEditor)
+        editor.raw = False
+        ai.local, ai.editor = mock.Mock(ready=True), editor
+        seen = []
+        with mock.patch.object(LocalEditor, "available", return_value=True), \
+                mock.patch.object(LocalEditor, "endpoint", return_value="http://x"), \
+                mock.patch.object(LocalEditor, "prepare", side_effect=lambda t, fallback: t), \
+                mock.patch.object(LocalEditor, "touch", create=True), \
+                mock.patch.object(AiImprover, "_with_form",
+                                  side_effect=lambda o, prompt, *a, **k: seen.append(prompt) or o):
+            ai.improve(text)
+        return [name for name, p in LOCAL_PROMPTS.items() if p == seen[0]][0]
+
+    def test_german_is_only_corrected(self):
+        self.assertEqual(self._prompt_for("Ich denke dass wir das nochmal besprechen sollten, weil ich sehe das anders."),
+                         "correct")
+
+    def test_english_may_be_restructured(self):
+        self.assertEqual(self._prompt_for("I have yesterday talked with him about the project."), "refine")
+
+    def test_spaced_en_dash_becomes_a_comma(self):
+        from mora.ai_improver import _no_new_dashes
+        self.assertEqual(_no_new_dashes("die alte, ich bin", "die alte – ich bin"), "die alte, ich bin")
+        self.assertEqual(_no_new_dashes("Seite 10-12", "Seite 10–12"), "Seite 10–12")

@@ -164,6 +164,9 @@ LOCAL_PROMPTS = {
                "rephrase freely and shorten detours." + _LOCAL_FORM,
 }
 
+# Languages the local shortcut may restructure in; the others are only corrected.
+REFINE_LANGS = {"en"}
+
 # The modes. "correct" is the default. All three built-in prompts respect the
 # lowercase after a German salutation ending in a comma.
 MODES = {
@@ -474,6 +477,10 @@ def _no_new_dashes(original: str, revised: str) -> str:
     """A dash the writer never used reads as machine-made: back to a comma."""
     if "—" in revised and "—" not in original:
         revised = re.sub(r"\s*—\s*", ", ", revised)
+    # the spaced en dash is the German form of the same ("die alte – ich bin"); a range
+    # ("10–12") has no spaces and stays
+    if " – " in revised and " – " not in original:
+        revised = revised.replace(" – ", ", ")
     return revised
 
 
@@ -759,6 +766,14 @@ class AiImprover:
                 # right, meaning unchanged, sentence structure allowed") unless a mode is set;
                 # where the guard refuses that, the plain correction is the fallback.
                 mode_name = self._setting("ai_mode") if self._setting("ai_mode") in MODES else "refine"
+                # Restructuring only where the writer needs it: German revised by Qwen swapped
+                # correct words ("schon" -> "bereits", "vom" -> "aus dem") and once made a sentence
+                # worse (24 October, 10 sentences) - the user writes German well. Other
+                # languages get the correction.
+                if (mode_name == "refine" and hasattr(editor, "language_of")
+                        and editor.language_of(original, fallback=self._setting("language") or "en")
+                        not in REFINE_LANGS):
+                    mode_name = "correct"
                 # mora's rules first (spelling, commas, case), then the model for grammar.
                 if hasattr(editor, "prepare"):
                     original = keep_frame(original, editor.prepare(original, fallback=self._setting("language") or "en"))
