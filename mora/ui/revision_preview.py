@@ -1,18 +1,22 @@
 """The preview of the shortcut revision: before -> after, Enter replaces, Esc keeps.
 
-It looks and sits like the suggestion card (overlay.py, the capsule): a dark
-layered window above the line of text, drawn with Pillow, that never takes the
-focus. The revision runs for a few seconds on the CPU, so a small capsule
-appears the moment the shortcut is pressed - "Thinking" with a pulsing sparkle
-and the seconds - and becomes the revised text when the model is done, the
-changes marked in place (new words green, removed ones struck through), with
-the key caps that take it: enter replaces, esc keeps the original.
+It looks like the suggestion card (overlay.py, the capsule): a dark layered
+window drawn with Pillow that never takes the focus. The revision runs for a
+few seconds on the CPU, so a small capsule appears the moment the shortcut is
+pressed, right behind the last character of the selection - "Thinking" with a
+pulsing sparkle and the seconds. When the model is done it becomes the revised
+text above the line: the new text white, the old words dark grey and struck
+through where they changed (user, 24 October), and a round button at the
+bottom right that replaces - as Enter does; Esc keeps the original.
 
 Enter/Esc reach it through the keyboard hook while it is open
 (hook.TypingAssistant.modal_keys); any other key closes it and goes on to the
-application. A click on the card replaces too: the window does not activate
-(WM_MOUSEACTIVATE), and the hook does not count a click inside it as input
-(the copied selection stays valid - tool_bridge._replace_copy).
+application. The window lives in a thread of its own (a ctypes window procedure
+dispatched from Tk's event loop crashed the interpreter, GIL released) and
+never activates on a click (WM_MOUSEACTIVATE). The keyboard
+hook's mouse hook sees the click instead: on the round button it replaces, and
+no click on the card counts as input (the copied selection stays valid -
+tool_bridge._replace_copy).
 """
 from __future__ import annotations
 
@@ -21,7 +25,9 @@ import difflib
 import logging
 import math
 import re
+import threading
 import time
+from ctypes import wintypes
 from typing import Callable, Optional
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -34,8 +40,7 @@ MAX_TEXT_W = 440          # px at 100 %: the text column of the result card
 MAX_LINES = 8
 THINKING = "Thinking"
 _TOKEN = re.compile(r"\s+|[^\W_]+(?:['’][^\W_]+)*|[^\w\s]|_")
-NEW_RGB = overlay.FIX_RGB                 # the island's green
-GONE_RGB = (255, 105, 97)                 # a soft red, struck through
+SPARKLE_RGB = overlay.FIX_RGB             # the island's green, the AI's sign
 CLASS_NAME = "MoraRevision"
 
 
@@ -157,14 +162,13 @@ def _sparkle(size: int, rgb, strength: float) -> Image.Image:
 
 def render_revision(state: str, *, font_px: int, background_dark: Optional[bool] = None,
                     title: str = "", detail: str = "", runs=(), seconds: int = 0,
-                    phase: float = 0.0, scale: float = 1.0) -> tuple[Image.Image, int]:
-    """The card for `state` ("working", "result" or "message") and the x of its text
-    start in the picture (placement flushes it with the selection, as the suggestion
-    card flushes its word with the word typed below it).
+                    phase: float = 0.0, scale: float = 1.0):
+    """(picture, x of the text start in it, the round button's box in it or None)
+    for `state` ("working", "result" or "message").
 
     working: one capsule line "✦ Thinking… 3 s  esc", the sparkle pulsing with
     `phase` (0..1). result: the revised text with the changes marked, wrapped, and
-    the key caps "enter" and "esc" below it. message: one capsule line."""
+    the round replace button at the bottom right. message: one capsule line."""
     from mora.ui.notch_render import base_line
     regular, bold = overlay._bubble_fonts(font_px)
     small = overlay._bubble_fonts(max(9, font_px - 4))[0]
@@ -192,7 +196,7 @@ def render_revision(state: str, *, font_px: int, background_dark: Optional[bool]
         middle = pad + line_h / 2
         x = pad + pad_x
         pulse = 0.45 + 0.55 * (0.5 + 0.5 * math.cos(2 * math.pi * phase)) if state == "working" else 1.0
-        canvas.alpha_composite(_sparkle(star, NEW_RGB, pulse), (int(x), int(round(middle - star / 2))))
+        canvas.alpha_composite(_sparkle(star, SPARKLE_RGB, pulse), (int(x), int(round(middle - star / 2))))
         x += star + gap
         text_x = x
         line_ = base_line(pad, line_h, bold)
@@ -201,21 +205,20 @@ def render_revision(state: str, *, font_px: int, background_dark: Optional[bool]
             d.text((x + label_w + gap, line_), note, font=regular, fill=C["alt"] + (255,), anchor="ls")
         if cap_w:
             _cap(d, pad + w - pad_x + inset - cap_w, middle, "esc", small, C)
-        return canvas, int(round(text_x))
+        return canvas, int(round(text_x)), None
 
-    # result: the revised text, the changes marked
+    # result: the revised text; where it changed, the old words dark grey and struck
+    # through right before the new ones, all new text white
     lines = _layout_runs(list(runs), regular, round(MAX_TEXT_W * scale))[:MAX_LINES]
     used = max((x + regular.getlength(t.rstrip()) for line in lines for t, _k, x in line), default=0)
     leading = max(2, round(font_px * 0.3))
-    caps = ("enter", "esc")
-    cap_ws = [_cap_size(c, small)[0] for c in caps]
-    caps_w = sum(cap_ws) + gap * (len(caps) - 1)
-    hint = "replace"
-    hint_w = small.getlength(hint)
-    body_w = max(int(used), int(star + gap + hint_w + 2 * gap + caps_w - inset))
+    cap_w, cap_h = _cap_size("enter", small)
+    button = max(cap_h + 6, round(line_h * 0.92))           # the round replace button
+    body_w = max(int(used), int(cap_w + gap + button))
     pad_top = max(6, round(font_px * 0.5))
     rows_h = len(lines) * (text_h + leading) - leading
-    h = pad_top + rows_h + max(2, round(font_px * 0.2)) + line_h
+    foot = button + max(4, round(font_px * 0.3))
+    h = pad_top + rows_h + max(4, round(font_px * 0.35)) + foot
     w = int(pad_x + body_w + pad_x)
     radius = min(line_h // 2, max(10, round(font_px * 0.9)))
     canvas = _frame(w, h, radius, C)
@@ -226,37 +229,69 @@ def render_revision(state: str, *, font_px: int, background_dark: Optional[bool]
         for text, kind, x in line:
             if kind == "gone":
                 shown = text.rstrip()
-                d.text((x0 + x, base), shown, font=regular, fill=GONE_RGB + (210,), anchor="ls")
-                sy = base - ascent * 0.32
-                d.line((x0 + x, sy, x0 + x + regular.getlength(shown), sy), fill=GONE_RGB + (210,),
+                d.text((x0 + x, base), shown, font=regular, fill=C["typed"] + (255,), anchor="ls")
+                sy = round(base - ascent * 0.32)
+                d.line((x0 + x, sy, x0 + x + regular.getlength(shown), sy), fill=C["typed"] + (255,),
                        width=max(1, font_px // 12))
             else:
-                d.text((x0 + x, base), text, font=regular,
-                       fill=(NEW_RGB if kind == "new" else C["add"]) + (255,), anchor="ls")
+                d.text((x0 + x, base), text, font=regular, fill=C["add"] + (255,), anchor="ls")
         y += text_h + leading
-    # footer: the sparkle and "replace" left, the key caps right
-    middle = pad + h - line_h / 2
-    canvas.alpha_composite(_sparkle(star, NEW_RGB, 1.0), (int(x0), int(round(middle - star / 2))))
-    d.text((x0 + star + gap, base_line(int(middle - line_h / 2), line_h, small)), hint, font=small,
-           fill=C["alt"] + (255,), anchor="ls")
-    cx = pad + w - pad_x + inset - caps_w
-    for label, cw in zip(caps, cap_ws):
-        _cap(d, cx, middle, label, small, C)
-        cx += cw + gap
-    return canvas, int(x0)
+    # the round button at the bottom right, the "enter" cap beside it
+    margin = max(6, round(pad_x * 0.55))
+    bx1, by1 = pad + w - margin, pad + h - margin
+    box = (bx1 - button, by1 - button, bx1, by1)
+    big = Image.new("L", (button * 4, button * 4), 0)
+    ImageDraw.Draw(big).ellipse((0, 0, button * 4 - 1, button * 4 - 1), fill=255)
+    disc = big.resize((button, button), Image.LANCZOS)
+    canvas.paste(Image.new("RGBA", (button, button), C["add"] + (255,)), box[:2], disc)
+    mark = max(8, round(button * 0.5))
+    canvas.alpha_composite(overlay._check_mark(mark, C["surface"]),
+                           (box[0] + (button - mark) // 2, box[1] + (button - mark) // 2 + 1))
+    _cap(d, box[0] - gap - cap_w, (box[1] + box[3]) / 2, "enter", small, C)
+    return canvas, int(x0), box
+
+
+# ---------------------------------------------------------------- placement
+
+def place_inline(x: int, y: int, line: int, size: tuple[int, int],
+                 area: tuple[int, int, int, int]) -> tuple[int, int]:
+    """The working capsule right behind the last character: its left edge a small gap
+    after the caret at `x`, centred on the line that starts at `y`; pushed back into
+    the work area at its edges."""
+    w, h = size
+    pad = overlay.SHADOW_PAD
+    left = x + max(4, line // 4) - pad
+    top = y + line // 2 - h // 2
+    left = max(area[0] - pad, min(left, area[2] - w + pad))
+    top = max(area[1] - pad, min(top, area[3] - h + pad))
+    return int(left), int(top)
+
+
+def place_result(x: int, y: int, line: int, size: tuple[int, int],
+                 area: tuple[int, int, int, int]) -> tuple[int, int]:
+    """The result card above the line, its right edge at the end of the selection
+    (the caret at `x`); below the line when there is no room above."""
+    w, h = size
+    pad = overlay.SHADOW_PAD
+    gap = max(3, line // 5)
+    top = y - h - gap + pad
+    if top + pad < area[1]:
+        top = y + line + gap - pad
+    left = x + max(4, line // 4) + pad - w
+    left = max(area[0] - pad, min(left, area[2] - w + pad))
+    return int(left), int(top)
 
 
 # ---------------------------------------------------------------- window
 
-WM_MOUSEACTIVATE = 0x0021
-WM_LBUTTONUP = 0x0202
-MA_NOACTIVATE = 3
 IDC_HAND = 32649
+WM_MOUSEACTIVATE = 0x0021
+MA_NOACTIVATE = 3
 
 
 class RevisionPreview:
-    """The card's states for control_center, on a layered window that the Tk thread
-    owns (its message loop runs the window procedure)."""
+    """The card's states for control_center (Tk thread), on a layered window owned by
+    a thread of its own."""
 
     TICK_MS = 40            # animation frame while working
     PULSE_MS = 1400         # one breath of the sparkle
@@ -277,45 +312,63 @@ class RevisionPreview:
         self._proc = None
         self._msg = ("", "")
         self._runs: list = []
+        self._button: Optional[tuple[int, int, int, int]] = None     # in the picture
+        self._origin: Optional[tuple[int, int]] = None                # the picture on screen
 
     # -- the window ----------------------------------------------------------------
 
     def _window(self):
+        """The layered window, made once in its own thread with its own message loop
+        (as the suggestion card's): its window procedure is a ctypes callback, and
+        dispatched from Tk's event loop that crashed the interpreter (GIL released).
+        Painting from the Tk thread is fine - UpdateLayeredWindow works across
+        threads, and this thread answers the messages it sends."""
         if self.hwnd:
             return self.hwnd
-        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
-        user32.LoadCursorW.restype = ctypes.c_void_p
-        user32.LoadCursorW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
-        self._proc = overlay.WNDPROC(self._wndproc)
-        hinst = kernel32.GetModuleHandleW(None)
-        wc = overlay.WNDCLASSEXW()
-        wc.cbSize = ctypes.sizeof(overlay.WNDCLASSEXW)
-        wc.lpfnWndProc = self._proc
-        wc.hInstance = hinst
-        wc.lpszClassName = CLASS_NAME
-        wc.hCursor = user32.LoadCursorW(None, ctypes.c_void_p(IDC_HAND))     # it is clickable
-        user32.RegisterClassExW(ctypes.byref(wc))
-        self.hwnd = user32.CreateWindowExW(
-            overlay.WS_EX_LAYERED | overlay.WS_EX_TOOLWINDOW | overlay.WS_EX_NOACTIVATE | overlay.WS_EX_TOPMOST,
-            CLASS_NAME, "mora revision", overlay.WS_POPUP, 0, 0, 1, 1, None, None, hinst, None)
+        ready = threading.Event()
+        threading.Thread(target=self._loop, args=(ready,), name="mora-revision-card", daemon=True).start()
+        ready.wait(2.0)
         return self.hwnd
 
-    def _wndproc(self, hwnd, msg, wparam, lparam):
-        if msg == WM_MOUSEACTIVATE:
-            return MA_NOACTIVATE            # a click never takes the focus from the editor
-        if msg == WM_LBUTTONUP:
-            try:
-                self.root.after_idle(self._clicked)
-            except Exception:
-                pass
-            return 0
-        return ctypes.windll.user32.DefWindowProcW(ctypes.c_void_p(hwnd), msg, wparam, lparam)
+    def _loop(self, ready) -> None:
+        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+        try:
+            user32.LoadCursorW.restype = ctypes.c_void_p
+            user32.LoadCursorW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            self._proc = overlay.WNDPROC(self._wndproc)
+            hinst = kernel32.GetModuleHandleW(None)
+            wc = overlay.WNDCLASSEXW()
+            wc.cbSize = ctypes.sizeof(overlay.WNDCLASSEXW)
+            wc.lpfnWndProc = self._proc
+            wc.hInstance = hinst
+            wc.lpszClassName = CLASS_NAME
+            wc.hCursor = user32.LoadCursorW(None, ctypes.c_void_p(IDC_HAND))     # it is clickable
+            user32.RegisterClassExW(ctypes.byref(wc))
+            self.hwnd = user32.CreateWindowExW(
+                overlay.WS_EX_LAYERED | overlay.WS_EX_TOOLWINDOW | overlay.WS_EX_NOACTIVATE | overlay.WS_EX_TOPMOST,
+                CLASS_NAME, "mora revision", overlay.WS_POPUP, 0, 0, 1, 1, None, None, hinst, None)
+        finally:
+            ready.set()
+        msg = wintypes.MSG()
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            user32.TranslateMessage(ctypes.byref(msg))
+            user32.DispatchMessageW(ctypes.byref(msg))
 
-    def _clicked(self) -> None:
-        if self.state == "result":
-            self.accept()
-        elif self.state == "message":
-            self.hide()
+    @staticmethod
+    def _wndproc(hwnd, msg, wparam, lparam):
+        if msg == WM_MOUSEACTIVATE:
+            return MA_NOACTIVATE        # a click never takes the focus from the editor
+        return ctypes.windll.user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+    def on_button(self, x: int, y: int) -> bool:
+        """Whether the screen point (x, y) is on the round button (read in the hook
+        thread: plain attributes only)."""
+        box, origin = self._button, self._origin
+        if self.state != "result" or box is None or origin is None:
+            return False
+        slack = 4               # a little room around the small target
+        bx, by = x - origin[0], y - origin[1]
+        return box[0] - slack <= bx <= box[2] + slack and box[1] - slack <= by <= box[3] + slack
 
     def picture(self) -> tuple[Image.Image, int, int]:
         """The current card and where it goes: (image, left, top)."""
@@ -325,14 +378,15 @@ class RevisionPreview:
         font_px = overlay.card_font_px(line, scale)
         elapsed = time.monotonic() - self._started
         if self.state == "result":
-            img, text_x = render_revision("result", font_px=font_px, runs=self._runs, scale=scale)
-        elif self.state == "message":
-            img, text_x = render_revision("message", font_px=font_px, title=self._msg[0], detail=self._msg[1])
+            img, _text_x, self._button = render_revision("result", font_px=font_px, runs=self._runs, scale=scale)
+            return (img,) + place_result(x, y, line, img.size, area)
+        self._button = None
+        if self.state == "message":
+            img, _text_x, _ = render_revision("message", font_px=font_px, title=self._msg[0], detail=self._msg[1])
         else:
-            img, text_x = render_revision("working", font_px=font_px, seconds=int(elapsed),
-                                          phase=(elapsed * 1000 % self.PULSE_MS) / self.PULSE_MS)
-        left, top, _below = overlay.place_card(x, y, line, img.size, text_x, area)
-        return img, left, top
+            img, _text_x, _ = render_revision("working", font_px=font_px, seconds=int(elapsed),
+                                              phase=(elapsed * 1000 % self.PULSE_MS) / self.PULSE_MS)
+        return (img,) + place_inline(x, y, line, img.size, area)
 
     def _paint(self) -> None:
         img, left, top = self.picture()
@@ -340,6 +394,7 @@ class RevisionPreview:
         if not hwnd:
             return
         overlay.blit(hwnd, img, left, top, 255, self._surfaces)
+        self._origin = (left, top)
         pad = overlay.SHADOW_PAD
         self.rect = (left + pad, top + pad, left + img.size[0] - pad, top + img.size[1] - pad)
         if not self.visible:
@@ -417,6 +472,7 @@ class RevisionPreview:
         self._accept = self._cancel = None
         self.state = "hidden"
         self.rect = None
+        self._origin = None
         if self.hwnd:
             ctypes.windll.user32.ShowWindow(ctypes.c_void_p(self.hwnd), overlay.SW_HIDE)
             self._surfaces.pop(self.hwnd, None)

@@ -246,6 +246,24 @@ class RevisionCardTests(unittest.TestCase):
         result = render_revision("result", font_px=fp, runs=diff_runs("a b c " * 30, "A b c " * 30))[0]
         self.assertLessEqual(result.size[0], 440 + 80)
 
+    def test_thinking_sits_behind_the_last_character(self):
+        from mora.ui import overlay
+        from mora.ui.revision_preview import place_inline
+        left, top = place_inline(500, 200, 26, (150, 40), (0, 0, 1920, 1080))
+        self.assertGreater(left + overlay.SHADOW_PAD, 500)            # after the caret
+        self.assertLess(left + overlay.SHADOW_PAD, 500 + 12)          # right behind it
+        self.assertAlmostEqual(top + 20, 213, delta=1)                # centred on the line
+
+    def test_only_the_round_button_replaces(self):
+        from mora.ui.revision_preview import RevisionPreview, render_revision
+        card = RevisionPreview(root=None)
+        _img, _x, box = render_revision("result", font_px=14, runs=diff_runs("we has went", "We went."))
+        card.state, card._button, card._origin = "result", box, (1000, 500)
+        self.assertFalse(card.on_button(1005, 505))               # on the text: nothing
+        self.assertTrue(card.on_button(1000 + (box[0] + box[2]) // 2, 500 + (box[1] + box[3]) // 2))
+        card.state = "working"
+        self.assertFalse(card.on_button(1000 + (box[0] + box[2]) // 2, 500 + (box[1] + box[3]) // 2))
+
     def test_dots_do_not_change_the_width(self):
         from mora.ui.revision_preview import render_revision
         widths = {render_revision("working", font_px=14, seconds=2, phase=p)[0].size[0] for p in (0, .3, .6, .9)}
@@ -266,3 +284,12 @@ class RevisionCardTests(unittest.TestCase):
         self.assertEqual(h._input_epoch, 0)
         h.on_hook_mouse(MouseEvent(0, 50, 120))          # beside the card: input
         self.assertEqual(h._input_epoch, 1)
+        seen = []
+        def key(what, seen=seen):
+            seen.append(what)
+        key.area = lambda: (100, 100, 300, 140)
+        key.on_button = lambda x, y: x > 280
+        h.modal_keys = key
+        h.on_hook_mouse(MouseEvent(0, 150, 120))         # the text: nothing
+        h.on_hook_mouse(MouseEvent(0, 290, 130))         # the round button: as Enter
+        self.assertEqual((seen, h._input_epoch), (["accept"], 1))

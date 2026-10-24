@@ -2458,23 +2458,29 @@ class ControlCenter(WorkspaceUi):
         self.root.after(25, poll)
         return True
 
-    def _start_ai(self):
+    def _start_ai(self, resumed=False):
         """Submit the captured selection without blocking the Tk thread."""
         if not self._tool_enabled("ai"):
             self._open_mode("ai")
             return
+        card = getattr(self, "_revision_preview", None)
+        working = card is not None and card.state == "working"
         if self._ai_job is not None and not self._ai_job.done():
-            self._show_ai_status("Already working on this selection…", busy=True)
+            if not working:     # the card already says so: no status window over the text
+                self._show_ai_status("Already working on this selection…", busy=True)
             return
+        if not resumed and working and getattr(self, "_ai_reading", False):
+            # the shortcut again while the selection is read (it arrived twice within
+            # 0.25 s, 24 October, and the second opened the "working" status window)
+            return
+        self._ai_reading = False
+        if resumed and self.get("ai_preview") and not working:
+            return              # Esc while the selection was read: the card is gone, so is the job
         # The card first, the moment the shortcut is pressed: reading a copied selection
         # and starting the model take seconds, and nothing on screen looked like a
         # shortcut that did nothing (user, 24 October).
-        resumed, self._ai_reading = getattr(self, "_ai_reading", False), False
-        card = getattr(self, "_revision_preview", None)
-        if resumed and self.get("ai_preview") and (card is None or card.state != "working"):
-            return              # Esc while the selection was read: the card is gone, so is the job
         early = self._preview_for_ai("")
-        if self._defer_selection(self._start_ai):
+        if self._defer_selection(lambda: self._start_ai(resumed=True)):
             self._ai_reading = True
             return
         selected = None
@@ -2587,6 +2593,7 @@ class ControlCenter(WorkspaceUi):
             self.commands.put(("call", lambda: preview.key(what)))
         # the card's screen rectangle: a click there is no input to the application
         key.area = lambda: getattr(preview, "rect", None)
+        key.on_button = getattr(preview, "on_button", None)     # its round button replaces
         try:
             self.on_modal_keys(key if visible else None)
         except Exception:

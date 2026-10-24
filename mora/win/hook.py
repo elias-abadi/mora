@@ -943,9 +943,13 @@ class TypingAssistant:
             return
         # A click on the open revision card replaces: it must not make the copied
         # selection look changed (24 October: every click ended "selection_changed").
-        card = getattr(self.modal_keys, "area", None)
+        callback = self.modal_keys
+        card = getattr(callback, "area", None)
         card = card() if callable(card) else None
         if card is not None and card[0] <= ev.x < card[2] and card[1] <= ev.y < card[3]:
+            button = getattr(callback, "on_button", None)
+            if callable(button) and button(ev.x, ev.y):
+                callback("accept")          # the round button: as Enter
             return
         if self.privacy is not None:
             self.privacy.invalidate()
