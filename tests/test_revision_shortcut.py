@@ -264,6 +264,24 @@ class RevisionCardTests(unittest.TestCase):
         card.state = "working"
         self.assertFalse(card.on_button(1000 + (box[0] + box[2]) // 2, 500 + (box[1] + box[3]) // 2))
 
+    def test_the_result_grows_out_of_the_capsule(self):
+        from mora.ui import overlay
+        from mora.ui.revision_preview import grow_frame, place_from_capsule, render_revision
+        pad = overlay.SHADOW_PAD
+        capsule = (500, 400, 650, 428)
+        final, _, _ = render_revision("result", font_px=14, runs=diff_runs("we has went", "We went."))
+        left, top = place_from_capsule(capsule, final.size, (0, 0, 1920, 1080))
+        self.assertEqual(left + pad, 500)                         # the capsule's left edge
+        self.assertLess(top + final.height - pad, 400)            # above the line: it stays readable
+        left2, top2 = place_from_capsule((500, 10, 650, 38), final.size, (0, 0, 1920, 1080))
+        self.assertGreater(top2 + pad, 38)                        # no room above: below
+        box = (left + pad, top + pad, left + final.width - pad, top + final.height - pad)
+        colors = overlay._card_colors(None)
+        start, x, y = grow_frame(final, box, capsule, 0.0, colors, 14, 10)
+        self.assertEqual((x + pad, y + pad, start.width - 2 * pad), (500, 400, 150))
+        end, x, y = grow_frame(final, box, capsule, 1.0, colors, 14, 10)
+        self.assertEqual((x, y, end.size), (left, top, final.size))
+
     def test_dots_do_not_change_the_width(self):
         from mora.ui.revision_preview import render_revision
         widths = {render_revision("working", font_px=14, seconds=2, phase=p)[0].size[0] for p in (0, .3, .6, .9)}

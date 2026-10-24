@@ -4,8 +4,9 @@ It looks like the suggestion card (overlay.py, the capsule): a dark layered
 window drawn with Pillow that never takes the focus. The revision runs for a
 few seconds on the CPU, so a small capsule appears the moment the shortcut is
 pressed, right behind the last character of the selection - "Thinking" with a
-pulsing sparkle. When the model is done it becomes the revised
-text above the line: the new text white, the old words dark grey and struck
+pulsing sparkle. When the model is done the capsule grows out of its place
+upwards into the revised text, which stands just above the line - the selected
+sentence stays readable (below the line when there is no room above): the new text white, the old words dark grey and struck
 through where they changed (user, 24 October), and a round button at the
 bottom right that replaces - as Enter does; Esc keeps the original.
 
@@ -30,7 +31,7 @@ import time
 from ctypes import wintypes
 from typing import Callable, Optional
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from mora.ui import overlay
 
@@ -299,6 +300,67 @@ def place_result(x: int, y: int, line: int, size: tuple[int, int],
     return int(left), int(top)
 
 
+def place_from_capsule(capsule: tuple[int, int, int, int], size: tuple[int, int],
+                       area: tuple[int, int, int, int]) -> tuple[int, int]:
+    """The result card grown out of the working capsule (`capsule` = its card on
+    screen, without the shadow): its left edge where the capsule's is, its bottom
+    just above the capsule - the line with the selection stays readable; just below
+    it when there is no room above. Pushed back into the work area sideways."""
+    w, h = size
+    pad = overlay.SHADOW_PAD
+    gap = max(3, (capsule[3] - capsule[1]) // 6)
+    left = capsule[0] - pad
+    top = capsule[1] - gap - (h - pad)
+    if top + pad < area[1]:
+        top = capsule[3] + gap - pad
+    left = max(area[0] - pad, min(left, area[2] - w + pad))
+    return int(left), int(top)
+
+
+def grow_frame(final: Image.Image, final_box: tuple[int, int, int, int],
+               start_box: tuple[int, int, int, int], e: float, colors,
+               r0: int, r1: int, capsule: Optional[Image.Image] = None) -> tuple[Image.Image, int, int]:
+    """One frame of the capsule growing into the result card, `e` = 0..1 (eased).
+
+    The card's edges move from `start_box` to `final_box` (screen, without the
+    shadow); the result's content stays where it will be and the growing card
+    uncovers it, fading in over the last third; the capsule's own content fades
+    out over the first third. Returns (picture, left, top) of the window."""
+    pad = overlay.SHADOW_PAD
+    box = tuple(round(a + (b - a) * e) for a, b in zip(start_box, final_box))
+    w, h = max(2, box[2] - box[0]), max(2, box[3] - box[1])
+    radius = max(1, min(h // 2, round(r0 + (r1 - r0) * e)))
+    canvas = _frame(w, h, radius, colors)
+    mask = overlay._rounded_mask((w, h), radius)
+    inner = final.crop((pad, pad, final.width - pad, final.height - pad))
+    piece = inner.crop((box[0] - final_box[0], box[1] - final_box[1],
+                        box[0] - final_box[0] + w, box[1] - final_box[1] + h))
+    fade = max(0.0, min(1.0, (e - 0.65) / 0.35))
+    if fade > 0:
+        # laid over the surface, not pasted: where the growing card still reaches
+        # beyond the result, the crop is empty and the surface must stay
+        piece.putalpha(ImageChops.multiply(piece.getchannel("A"), mask.point(lambda v: int(v * fade))))
+        layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+        layer.paste(piece, (pad, pad))
+        canvas.alpha_composite(layer)
+    out = max(0.0, 1.0 - e * 3.0)
+    if capsule is not None and out > 0:
+        cap = capsule.crop((pad, pad, capsule.width - pad, capsule.height - pad))
+        layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+        layer.paste(cap, (pad + start_box[0] - box[0], pad + start_box[1] - box[1]))
+        a = layer.getchannel("A").point(lambda v: int(v * out))
+        layer.putalpha(ImageChops.multiply(a, _inside(canvas.size, pad, w, h, radius)))
+        canvas.alpha_composite(layer)
+    return canvas, box[0] - pad, box[1] - pad
+
+
+def _inside(size, pad, w, h, radius) -> Image.Image:
+    """The card's own area in a picture of `size` (the shadow margin excluded)."""
+    m = Image.new("L", size, 0)
+    m.paste(overlay._rounded_mask((w, h), radius), (pad, pad))
+    return m
+
+
 # ---------------------------------------------------------------- window
 
 IDC_HAND = 32649
@@ -329,6 +391,9 @@ class RevisionPreview:
         self._proc = None
         self._msg = ("", "")
         self._runs: list = []
+        self._from: Optional[tuple[int, int, int, int]] = None
+        self._grow: Optional[tuple] = None                             # the opening motion
+        self._capsule: Optional[Image.Image] = None                    # its last picture
         self._button: Optional[tuple[int, int, int, int]] = None     # in the picture
         self._origin: Optional[tuple[int, int]] = None                # the picture on screen
 
@@ -396,6 +461,8 @@ class RevisionPreview:
         elapsed = time.monotonic() - self._started
         if self.state == "result":
             img, _text_x, self._button = render_revision("result", font_px=font_px, runs=self._runs, scale=scale)
+            if self._from is not None:
+                return (img,) + place_from_capsule(self._from, img.size, area)
             return (img,) + place_result(x, y, line, img.size, area)
         self._button = None
         if self.state == "message":
@@ -405,8 +472,12 @@ class RevisionPreview:
                                               phase=(elapsed * 1000 % self.PULSE_MS) / self.PULSE_MS)
         return (img,) + place_inline(x, y, line, img.size, area)
 
+    GROW_MS = 260           # the capsule opening into the result
+
     def _paint(self) -> None:
         img, left, top = self.picture()
+        if self.state == "working":
+            self._capsule = img
         hwnd = self._window()
         if not hwnd:
             return
@@ -450,9 +521,36 @@ class RevisionPreview:
         if self.state == "hidden":
             return
         self._accept, self._cancel = on_accept, on_cancel
+        self._from = self.rect if self.state == "working" else None
         self.state = "result"
         self._runs = diff_runs(original, revised)
-        self._paint()
+        if self._from is None or self.hwnd is None:
+            self._paint()
+            return
+        final, left, top = self.picture()
+        pad = overlay.SHADOW_PAD
+        final_box = (left + pad, top + pad, left + final.width - pad, top + final.height - pad)
+        start = time.monotonic()
+        colors = overlay._card_colors(None)
+        r0 = (self._from[3] - self._from[1]) // 2
+        r1 = min(r0, max(10, round(overlay.card_font_px(max(12, int(self.below)),
+                                                       overlay.monitor_area(*self.anchor)[1]) * 0.9)))
+        capsule = self._capsule
+
+        def frame():
+            if self.state != "result":
+                return
+            p = min(1.0, (time.monotonic() - start) * 1000.0 / self.GROW_MS)
+            if p >= 1.0:
+                self._paint()           # the final card: its button and rectangle count now
+                return
+            e = 1 - (1 - p) ** 3       # ease out
+            img, x, y = grow_frame(final, final_box, self._from, e, colors, r0, r1, capsule)
+            overlay.blit(self.hwnd, img, x, y, 255, self._surfaces)
+            self.rect = (x + pad, y + pad, x + img.width - pad, y + img.height - pad)
+            self.root.after(12, frame)
+        self._origin = None             # no button until the card stands
+        frame()
 
     def message(self, title: str, detail: str = "") -> None:
         """Nothing to replace (no change needed, refused, failed): shown briefly."""
