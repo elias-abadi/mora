@@ -527,6 +527,7 @@ ACCEPT_MS = 70
 ACCEPT_DROP_PX = 3
 CALM_MS = 1500          # hidden at least this long -> fade in; otherwise appear at once
 GLIDE_MS = 90           # a new width for the same card: the right edge glides there
+KEEP_MAX_S = 0.5        # an outdated card stands at most this long (the presenter decides sooner)
 
 
 def _ease_out(p: float) -> float:
@@ -591,8 +592,10 @@ def blit(hwnd, img: Image.Image, x: int, y: int, alpha: float, surfaces: dict) -
 class GhostOverlay:
     def __init__(self) -> None:
         self.offer_guard = lambda s: True
+        self.keep_guard = lambda s: False
         self.on_present = lambda s: None
         self._painted_offer = None
+        self._kept_since = None          # when the card on screen stopped being current
         self._proc = WNDPROC(self._wndproc)
         self._hinst = kernel32.GetModuleHandleW(None)
         wc = WNDCLASSEXW()
@@ -829,9 +832,22 @@ class GhostOverlay:
                 user32.TranslateMessage(ctypes.byref(msg))
                 user32.DispatchMessageW(ctypes.byref(msg))
             if self._painted_offer is not None and not self.offer_guard(self._painted_offer):
-                self.hide()
-                self._painted_offer = None
-                self.on_present(None)
+                # A key passed since this card was drawn. Withdrawing it here, a few ms
+                # before its successor arrived, made the card pop up anew on every key:
+                # it may stand (the presenter replaces or hides it) - but Tab no longer
+                # takes it, and another window or a pause ends it at once.
+                now = time.perf_counter()
+                if self._kept_since is None:
+                    self._kept_since = now
+                    self.on_present(None)
+                if not self.keep_guard(self._painted_offer) or now - self._kept_since > KEEP_MAX_S:
+                    self.hide()
+                    self._painted_offer = None
+                    self._kept_since = None
+            elif self._painted_offer is not None and self._kept_since is not None:
+                # the key confirmed the same suggestion: current again, Tab takes it
+                self._kept_since = None
+                self.on_present(self._painted_offer)
             pending = None
             try:
                 # Bound each drain so continuous updates cannot starve
@@ -858,9 +874,14 @@ class GhostOverlay:
                         if self.offer_guard(suggestion):
                             (self.show_bubble if mode == "bubble" else self.show)(*args)
                             self._painted_offer = suggestion
+                            self._kept_since = None
                             self.on_present(suggestion)
+                        elif self._painted_offer is not None and self.keep_guard(suggestion):
+                            pass    # already outdated by the next key: the card stays, its successor follows
                         else:
                             self.hide()
+                            self._painted_offer = None
+                            self._kept_since = None
                             self.on_present(None)
                     elif cmd == "show":
                         self.show(*payload)
@@ -873,6 +894,7 @@ class GhostOverlay:
                     elif cmd == "hide":
                         self.hide()
                         self._painted_offer = None
+                        self._kept_since = None
                         self.on_present(None)
             except Exception:
                 log.exception("Overlay-Befehl")

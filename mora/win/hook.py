@@ -1583,6 +1583,13 @@ class TypingAssistant:
                 and self._offer_epoch == self._input_epoch and self.enabled
                 and self._offer_target == foreground_target() and self.input_allowed())
 
+    def can_keep(self, suggestion) -> bool:
+        """May a card that is already on screen stay there while its successor is
+        computed? Only a key has passed since (Tab still never takes it: the key
+        cleared `_visible_offer`); another window, a pause or privacy end it at once."""
+        return (suggestion is not None and self.enabled
+                and self._offer_target == foreground_target() and self.input_allowed())
+
     def acknowledge_display(self, suggestion) -> None:
         if self.can_present(suggestion):
             self._visible_offer = suggestion
@@ -1784,11 +1791,17 @@ class TypingAssistant:
             sug = None
             # A newer key already invalidates this picture. Skip its search;
             # the last queued character will produce the current suggestion.
+            waiting = bool(self.engine.text)
             if ev.epoch == self._input_epoch and self.engine.text:
                 actions += self.engine.suggestion_actions(ch)
+                waiting = bool(getattr(self.engine, "_ai_pending", False))
             for a in actions:
                 if a[0] == "suggest":
                     sug = a[1]
+            if sug is None and waiting:
+                # No card YET: the model's answer or the next key's search is a few ms
+                # away. Hiding the card for that gap made it pop up anew on every key.
+                self._emit("wait")
             self._notify(sug)
 
     on_live_correction: Optional[Callable[[str, str, int], None]] = None

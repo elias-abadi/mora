@@ -121,6 +121,9 @@ class LocalEditor:
         return args, env
 
     def _spawn(self, args: list[str], env: Optional[dict] = None) -> subprocess.Popen:
+        if env is None:
+            from mora.ai.runtime import CACHE_RAM_MB      # no gigabytes of old prompts in RAM
+            env = dict(os.environ, LLAMA_ARG_CACHE_RAM=CACHE_RAM_MB)
         proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
                                 stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _BELOW_NORMAL)
         from mora.ai.procs import adopt

@@ -136,3 +136,77 @@ def test_a_gap_between_words_is_no_pause():
     _run(c, 400)                                    # space + first letters of the next word
     c.show_bubble("world", 1, 100, 100, 20, True)
     assert c.frames[-1] == (1.0, 0) and c._motion is None
+
+
+def _typing_presenter(form="hello", typed="he"):
+    import queue
+    import threading
+    from types import SimpleNamespace
+    from mora import main
+
+    p = main.Presenter.__new__(main.Presenter)
+    p._lock = threading.Lock()
+    p.ui = queue.Queue()
+    p.tracker = SimpleNamespace(request=lambda: None)
+    p._typed_since, p._jumped, p._edits_to_verify = "", False, 0
+    p._last_typed, p._calm_timer = 0.0, None
+    p._suggestion = SimpleNamespace(typed=typed, form=form, replaces=False)
+    p._card_extra, p._shown_form, p._stale = "", form, None
+    p._waiting, p._hold_until = False, 0.0
+    return p
+
+
+def test_no_card_yet_keeps_the_card_standing():
+    # 26 October: with the model on, every key first said "no card yet" and the card
+    # popped up anew ~50 ms later. Now it stands until its successor replaces it.
+    from types import SimpleNamespace
+    p = _typing_presenter()
+    old = p._suggestion
+    p.on_worker_event("typed", "l")
+    p.on_worker_event("wait", None)
+    p.on_worker_event("suggest", None)
+    assert p.ui.empty() and p._stale is old and p._suggestion is old
+    p.on_worker_event("suggest", SimpleNamespace(typed="hel", form="help", replaces=False))
+    assert p.ui.empty() and p._stale is None        # replaced in place, never hidden
+
+
+def test_a_held_card_goes_when_its_time_is_up():
+    import time
+    p = _typing_presenter()
+    p.on_worker_event("typed", "x")                 # no longer fits: the short hold
+    assert p.ui.empty() and p._hold_until - time.monotonic() <= p.HOLD_MISS_S
+    p._hold_until = time.monotonic() - 0.01         # the answer never came
+    p.on_worker_event("suggest", None)              # a real "nothing": hides at once
+    assert p.ui.get_nowait() == ("hide", None)
+
+
+def test_the_overlay_keeps_an_outdated_card_but_tab_does_not_take_it():
+    import queue
+    import threading
+
+    class _Loop(_Card):
+        def tick(self):
+            pass
+    c = _Loop()
+    current = {"ok": True}
+    shown = []
+    c.offer_guard = lambda s: current["ok"]
+    c.keep_guard = lambda s: True
+    c.on_present = shown.append
+    q = queue.Queue()
+    card = object()
+    q.put(("offer", ("bubble", ("hello", 2, 100, 100, 20, True), card)))
+    t = threading.Thread(target=c.run, args=(q, 5), daemon=True)
+    t.start()
+    time.sleep(0.05)
+    current["ok"] = False                           # a key: the card is no longer current
+    time.sleep(0.05)
+    assert c._visible and shown[-1] is None         # stands, but Tab no longer takes it
+    current["ok"] = True                            # the key confirmed the same card
+    time.sleep(0.05)
+    assert shown[-1] is card
+    current["ok"] = False
+    time.sleep(overlay.KEEP_MAX_S + 0.1)            # never confirmed: it goes after all
+    assert not c._visible
+    q.put(("quit", None))
+    t.join(1)

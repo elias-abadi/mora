@@ -91,3 +91,13 @@ def test_engine_learns_and_offers_own_phrase_only_with_consent():
         eng.reset(start_certain=True, clean_start=True)
         Screen(eng).type("Please let me know if that works for you. ")
     assert ai.phrases.seen == {}                              # nothing kept without consent
+
+
+def test_a_habit_at_the_start_of_a_field():
+    from mora.engine.phrase_memory import PhraseMemory, SHORT_CONTEXT_COUNT
+    mem = PhraseMemory()
+    for _ in range(SHORT_CONTEXT_COUNT):
+        mem.learn("Liebe Grüße, Eli")
+    got = mem.predict("")
+    assert got is not None and got[0] == "Liebe"
+    assert mem.continuation("", "Liebe").startswith(" Grüße")

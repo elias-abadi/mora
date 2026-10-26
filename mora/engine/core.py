@@ -1492,9 +1492,12 @@ class Engine:
     _AI_NOT_BEFORE = "@/\\._-:'\u2019#$%&"
 
     def ai_attach(self, ai) -> None:
-        """Connect the local model; for English it learns the user's own words."""
+        """Connect the local model; it learns the user's own words. English only until
+        26 October - from before the German model existed: German completion then
+        dropped every own word outside dict_de (a lexicon veto) and never preferred
+        the words someone really uses (eval/learning_curve.py)."""
         self.ai = ai
-        if ai is None or self.language != "en":
+        if ai is None:
             return
         previous = self.personal.on_trie_change
 
@@ -1784,7 +1787,11 @@ class Engine:
         if use_exact:
             # The model spells the word itself (mora/ai/complete.py): German 26 -> 37 %
             # keys saved and half the wrong cards against the lexicon estimate.
-            exact, is_exact = self.ai.completion_near(ctx, typed)
+            mem = getattr(self.ai, "phrases", None)
+            habit = (mem.candidates(screen[:len(screen) - len(typed)])
+                     if mem is not None and self._get("learn_phrases") and hasattr(mem, "candidates") else None)
+            exact, is_exact = (self.ai.completion_near(ctx, typed, habit=habit) if habit
+                               else self.ai.completion_near(ctx, typed))
             if not is_exact:
                 # computed in the background; meanwhile the answer for a shorter start,
                 # cut to the words that still fit (completion_near)

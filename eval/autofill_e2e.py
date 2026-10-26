@@ -160,9 +160,12 @@ def main():
                 if cur is not None and not NOACCEPT:
                     shown = cur.form.split() or [""]
                     first = shown[0]
-                    # whole: Tab takes the whole card (before 2026-10-19), so all of it must
-                    # be meant; otherwise Tab takes the first word
-                    k = len(shown) if WHOLE else 1
+                    # Tab takes the whole card (before 2026-10-19 and again since 2026-10-24,
+                    # Engine.TAB_WORD_BY_WORD off), so all of it must be meant; word by word
+                    # it takes the first word. Until 2026-10-26 this assumed word by word
+                    # although Tab inserted the whole phrase: the typist then typed the rest
+                    # again and phrase cards looked worse than they are.
+                    k = len(shown) if WHOLE or not getattr(Engine, "TAB_WORD_BY_WORD", False) else 1
                     want = tokens[i:i + k]
                     if shown[:k] == want and pos < len(word) and len(want) == k:
                         t0 = time.perf_counter()

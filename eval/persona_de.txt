@@ -1,0 +1,74 @@
+# A German writer with their own words and habits (handwritten, 2026-10-26).
+# eval/learning_curve.py: the first part trains, the rest is measured. The later
+# sentences reuse the writer's words and phrases, never a whole earlier sentence.
+Hey, kannst du mal schauen ob das Autofill jetzt richtig läuft?
+Ich will eigentlich nur, dass die Blase nicht mehr flackert.
+Das passt so, lass uns das so machen.
+Schau dir das mal an, die Kommasetzung ist wieder deutlich besser geworden.
+Kannst du mal schauen ob der Hotkey in WhatsApp funktioniert?
+Ich hab den Commit gerade gepusht, kannst du ihn dir anschauen?
+Die Notch sieht jetzt richtig gut aus, aber die Blase ist noch zu groß.
+Das Ganze muss eigentlich viel schneller laufen.
+Lass uns das morgen nochmal in Ruhe anschauen.
+Liebe Grüße, Eli
+Kannst du mal schauen ob mora beim Start hängt?
+Ich will eigentlich nur, dass die Korrektur zuverlässig funktioniert.
+Schau dir das mal an, das Autofill schlägt manchmal komische Wörter vor.
+Das passt so, ich teste das heute Abend nochmal.
+Die Kommasetzung bei langen Sätzen ist noch nicht ganz sauber.
+Ich hab gerade gemerkt, dass der Hotkey im Browser nicht reagiert.
+Lass uns das so machen, du baust das und ich teste es.
+Kannst du den Pullrequest bitte nochmal anschauen?
+Die Blase soll direkt über dem Wort stehen und nicht springen.
+Ich finde das eigentlich schon richtig gut so.
+Liebe Grüße, Eli
+Kannst du mal schauen ob die Notch im Vollbild verschwindet?
+Ich will eigentlich nur, dass mora meine Wörter lernt.
+Schau dir das mal an, beim schnellen Tippen kommt die Blase zu spät.
+Das passt so, aber die Animation könnte noch flüssiger sein.
+Ich hab den Commit rückgängig gemacht, weil der Hotkey kaputt war.
+Lass uns das so machen, erst die Kommasetzung und dann das Autofill.
+Die Korrektur in WhatsApp funktioniert jetzt deutlich besser.
+Kannst du mal schauen ob das auch auf dem Laptop läuft?
+Das Ganze fühlt sich jetzt viel flüssiger an.
+Liebe Grüße, Eli
+Kannst du mal schauen ob die Blase im dunklen Modus lesbar ist?
+Ich will eigentlich nur, dass das Autofill öfter richtig liegt.
+Schau dir das mal an, die Notch flackert beim Wechseln der Fenster.
+Das passt so, ich schreibe dir morgen nochmal.
+Lass uns das so machen, du schaust dir den Pullrequest an und ich teste.
+Ich hab gerade nochmal getestet und die Kommasetzung passt jetzt.
+Die Blase verschwindet manchmal mitten im Wort.
+Kannst du mal schauen ob mora auch auf einem alten Rechner flüssig läuft?
+Ich finde die neue Notch eigentlich richtig schön.
+Liebe Grüße, Eli
+Kannst du mal schauen ob der Hotkey nach dem Neustart noch geht?
+Ich will eigentlich nur, dass ich weniger tippen muss.
+Schau dir das mal an, das Autofill kennt meine Wörter jetzt.
+Das passt so, lass uns das heute noch fertig machen.
+Lass uns das so machen, ich schicke dir gleich den Commit.
+Die Kommasetzung im Englischen ist noch etwas schwächer.
+Ich hab gerade gesehen, dass die Blase in WhatsApp richtig steht.
+Kannst du den Pullrequest heute noch zusammenführen?
+Das Ganze läuft jetzt auch auf meinem Laptop flüssig.
+Liebe Grüße, Eli
+Kannst du mal schauen ob die Korrektur bei langen Wörtern hängt?
+Ich will eigentlich nur, dass die Notch ruhiger wird.
+Schau dir das mal an, mora schlägt jetzt meine eigenen Wörter vor.
+Das passt so, ich bin eigentlich sehr zufrieden.
+Lass uns das so machen, wir testen erst und dann committen wir.
+Ich hab den Hotkey nochmal geändert, weil er mit dem Browser kollidiert.
+Die Blase ploppt nicht mehr bei jedem Zeichen neu auf.
+Kannst du mal schauen ob das Autofill auch im Browser geht?
+Das Ganze ist jetzt deutlich schneller geworden.
+Liebe Grüße, Eli
+Kannst du mal schauen ob die Kommasetzung bei Nebensätzen stimmt?
+Ich will eigentlich nur, dass mora überall gleich gut funktioniert.
+Schau dir das mal an, die Blase ist jetzt viel ruhiger.
+Das passt so, lass uns morgen weitermachen.
+Lass uns das so machen, ich schreibe die Liste und du baust es.
+Ich hab gerade einen neuen Commit gemacht, der die Notch repariert.
+Die Korrektur erkennt jetzt auch meine Abkürzungen.
+Kannst du den Pullrequest bitte noch heute anschauen?
+Ich finde das Autofill inzwischen richtig hilfreich.
+Liebe Grüße, Eli

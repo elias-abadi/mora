@@ -43,6 +43,7 @@ MIN_COUNT = 2               # a phrase is one that came back at least once
 END = "."                   # every sentence end and line break, as a context token
 MIN_CONTEXT = 2             # tokens of context a prediction needs ...
 SHORT_CONTEXT_COUNT = 5     # ... unless the one-token habit was seen this often
+START = os.environ.get("MORA_PHRASE_START", "1") != "0"   # habits at the start of a field
 
 
 def _plain(tok: str) -> bool:
@@ -103,6 +104,10 @@ class PhraseMemory:
         toks = _tokens(text)
         if continues and self._tail:
             toks = self._tail + toks
+        elif START and toks and toks[0] != END:
+            # A fresh field starts like a sentence: "Liebe Grüße" or "Kannst du mal" as
+            # the very first words are habits too (predict reads an empty start as END).
+            toks = [END] + toks
         self._tail = [t for t in toks[-MAX_CONTEXT:] if t is not None]
         if self._tail and self._tail[-1] != END:
             self._tail.append(END)
@@ -115,8 +120,9 @@ class PhraseMemory:
                             break
                         if not gram[-1][0].isalpha() and gram[-1] != ",":
                             continue
-                        if not any(t[0].isalpha() for t in gram[:-1]) and len(gram) < 3:
-                            continue
+                        if (not any(t[0].isalpha() for t in gram[:-1]) and len(gram) < 3
+                                and gram[0] != END):
+                            continue        # "," -> word is no habit; a sentence start may be
                         h = self._h(gram)
                         entry = self.seen.setdefault(h, [0, now])
                         entry[0] += 1
@@ -169,6 +175,8 @@ class PhraseMemory:
             tail.insert(0, t.lower())
         if before.endswith("\n") and tail and tail[-1] != END:
             tail.append(END)
+        if START and not before.strip():
+            tail = [END]
         with self._lock:
             for k in range(min(MAX_CONTEXT, len(tail)), 0, -1):
                 nxt = self.next.get(tuple(tail[-k:]))
@@ -180,6 +188,33 @@ class PhraseMemory:
                         return None
                     return tok, n / (sum(nxt.values()) + 1.0), int(n), k
         return None
+
+    def candidates(self, before: str) -> dict[str, float]:
+        """Every word the user wrote after this context, with how sure (0..1) - not
+        only the top one: the model's own ranking is tilted towards them
+        (runtime.LocalAI.completion_near). Shorter contexts count half."""
+        if not self.enabled or not self.next:
+            return {}
+        tail = []
+        for t in reversed(_tokens(before[-200:])):
+            if t is None:
+                break
+            tail.insert(0, t.lower())
+        if START and not before.strip():
+            tail = [END]
+        out: dict[str, float] = {}
+        with self._lock:
+            for k in range(min(MAX_CONTEXT, len(tail)), 0, -1):
+                nxt = self.next.get(tuple(tail[-k:]))
+                if not nxt:
+                    continue
+                total = sum(nxt.values()) + 1.0
+                scale = 1.0 if k >= MIN_CONTEXT else 0.5
+                for tok, n in nxt.items():
+                    if tok[:1].isalpha():
+                        w = tok.lower()
+                        out[w] = max(out.get(w, 0.0), scale * n / total)
+        return out
 
     def continuation(self, before: str, first: str, bound: float = 0.5, words: int = 4) -> str:
         """Greedy continuation after `before` + `first` while the user's own phrases
@@ -247,15 +282,19 @@ class PhraseMemory:
         with self._lock:
             for ctx in list(self.next):
                 for tok in list(self.next[ctx]):
-                    if _contains(toks, list(ctx) + [tok.lower()]):
+                    seq = list(ctx) + [tok.lower()]
+                    while seq and seq[0] == END:        # the start of a field (START)
+                        seq = seq[1:]
+                    if seq and _contains(toks, seq):
                         del self.next[ctx][tok]
                         gone += 1
                 if not self.next[ctx]:
                     del self.next[ctx]
-            for i in range(len(toks)):
-                for n in range(2, MAX_CONTEXT + 2):
-                    if i + n <= len(toks):
-                        self.seen.pop(self._h(toks[i:i + n]), None)
+            for seq in (toks, [END] + toks):
+                for i in range(len(seq)):
+                    for n in range(2, MAX_CONTEXT + 2):
+                        if i + n <= len(seq):
+                            self.seen.pop(self._h(seq[i:i + n]), None)
             self._dirty = True
         self.save()
         return gone

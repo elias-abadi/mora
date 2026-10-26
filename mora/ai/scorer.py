@@ -12,6 +12,7 @@ top-k AND from the lexicon (all words within two edits, SymSpell-style).
 from __future__ import annotations
 
 import bisect
+from array import array
 import math
 import re
 from pathlib import Path
@@ -31,6 +32,10 @@ OWN_FLOOR_GAP = 3.0
 FORM_COST = -2.5
 import os as _os
 CAP_BY_BOUND = _os.environ.get("MORA_CAP_BOUND", "1") == "1"
+
+
+_LOW = (1 << 20) - 1                # word number (a lexicon has at most 80 000 words)
+_HIGH = ((1 << 64) - 1) ^ _LOW       # 44 bits of the deletion's hash
 
 
 class Lex:
@@ -54,13 +59,19 @@ class Lex:
             s += self.freq[w]
             cum.append(s)
         self.cum = cum
-        self.deletes: dict[str, list[str]] = {}
-        for w in self.freq:
+        # one deletion on the lexicon side, two on the typed side (`near`): a tenth of
+        # the memory of the symmetric index, measured 1.75 M -> 0.6 M keys. Kept as ONE
+        # sorted array of (hash of the deletion | word number): as a dict of lists the
+        # index took 135 MB per language (26 October), now ~6 MB, same answers.
+        self._words = list(self.freq)
+        packed = []
+        for i, w in enumerate(self._words):
             if len(w) >= 3:
-                # one deletion on the lexicon side, two on the typed side (`near`):
-                # a tenth of the memory of the symmetric index, measured 1.75 M -> 0.6 M keys
                 for d in self._dels(w, 1):
-                    self.deletes.setdefault(d, []).append(w)
+                    packed.append((hash(d) & _HIGH) | i)
+        packed.sort()
+        self._deletes = array("Q", packed)
+        del packed
         # The user's own words (mora's personal model): candidates like any other,
         # and a word of their own is never "corrected" away (see Scorer.correct).
         self.own: dict[str, int] = {}
@@ -127,11 +138,22 @@ class Lex:
             return 0
         return self.cum[j - 1] - (self.cum[i - 1] if i else 0)
 
+    def _deleted_to(self, d: str) -> list[str]:
+        """The lexicon words that become `d` by deleting at most one letter."""
+        h = hash(d) & _HIGH
+        arr, words = self._deletes, self._words
+        i = bisect.bisect_left(arr, h)
+        out = []
+        while i < len(arr) and arr[i] & _HIGH == h:
+            out.append(words[arr[i] & _LOW])
+            i += 1
+        return out
+
     def near(self, typed: str) -> set[str]:
         typed = typed.lower()
         out: set[str] = set()
         for d in self._dels(typed, 2):
-            out.update(self.deletes.get(d, ()))
+            out.update(self._deleted_to(d))
             out.update(self.own_deletes.get(d, ()))
         return out
 

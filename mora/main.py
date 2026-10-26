@@ -240,6 +240,32 @@ class Presenter:
         self._stale = None              # suggestion whose card no longer fits the typed text
         self._anchor = None             # (line y, typed, x): the card's place for this word
         self._mark = None               # (corrected word, text after it): line to draw
+        self._waiting = False           # the hook said: the next suggestion is on its way
+        self._hold_until = 0.0          # a stale card may stand until then
+
+    # A card whose successor is still being computed stays standing instead of being
+    # withdrawn: with the model on, every key first reported "no card yet" and ~50 ms
+    # later the new card - the card popped up anew on every character (user, 26 October).
+    # A card that still completes the typed text waits longer than one that no longer
+    # does; after that it goes. MORA_CARD_HOLD_MS (0 = hide at once as before).
+    HOLD_FIT_S = float(os.environ.get("MORA_CARD_HOLD_MS", "350")) / 1000.0
+    HOLD_MISS_S = min(HOLD_FIT_S, 0.12)
+    _waiting = False
+    _hold_until = 0.0
+
+    def _hold(self, s) -> None:
+        """Keep the card on screen as stale until its successor arrives (in place) or
+        the hold runs out (then the caret update hides it)."""
+        fits = s is not None and not s.replaces and self._still_fits(s.typed + self._card_extra)
+        self._stale = s
+        self._hold_until = time.monotonic() + (self.HOLD_FIT_S if fits else self.HOLD_MISS_S)
+        old = getattr(self, "_hold_timer", None)
+        if old is not None:
+            old.cancel()
+        timer = threading.Timer(self._hold_until - time.monotonic() + 0.01, self.tracker.request)
+        timer.daemon = True
+        self._hold_timer = timer
+        timer.start()
 
     # Optional calm typing: a suggestion appears only once typing pauses for this long.
     # Off by default (2026-10-18): at 150-250 ms per key the card vanished on nearly
@@ -344,13 +370,24 @@ class Presenter:
                     # again after the caret measurement (settle + lookup, 30-60 ms), so
                     # every non-fitting key showed 2-4 empty frames. Mark it stale; the
                     # caret update replaces it in place, or hides it if nothing new came.
-                    self._stale = s
+                    # The caret measurement can be quicker than the suggestion for this key:
+                    # it stands for a moment rather than vanishing just before it.
+                    if self.HOLD_FIT_S > 0:
+                        self._hold(s)
+                    else:
+                        self._stale = s
+            elif kind == "wait":
+                self._waiting = True
             elif kind == "jump":
                 self._jumped = True
                 self._edits_to_verify += 1
             elif kind == "suggest":
+                waiting, self._waiting = self._waiting, False
                 if payload is not None and payload is self._suggestion:
                     return             # the same suggestion again: leave it standing
+                if payload is None and waiting and self._shown_form and self.HOLD_FIT_S > 0:
+                    self._hold(self._suggestion)
+                    return             # the successor is on its way: no blink
                 if payload is None:
                     self._hide()
                 # a different suggestion is painted over the card in place (on_caret_update):
@@ -417,6 +454,9 @@ class Presenter:
         if self._mark is not None:
             # without a caret (field place) only a measured line, never an estimate
             self._draw_mark(None if field or held else rect, model)
+        if (suggestion is not None and suggestion is self._stale and self._shown_form
+                and self.settings.get("overlay") and time.monotonic() < self._hold_until):
+            return      # held: its successor replaces it in place, or the hold runs out
         if suggestion is None or not self.settings.get("overlay") or suggestion is self._stale:
             self._hide()
             return
@@ -1006,7 +1046,8 @@ def main() -> None:
             # German: its own model (mora-v2, trained on German and English text) and
             # the German lexicon - for autofill; corrections stay with mora's rules.
             local_ai_de = LocalAI(BASE_DIR / "dict_de.tsv", Channel(), model=LOCAL_AI_DE_MODEL,
-                                  threads=int(os.environ.get("MORA_LOCAL_AI_DE_THREADS") or 3))
+                                  threads=int(os.environ.get("MORA_LOCAL_AI_DE_THREADS")
+                                              or min(3, max(1, (os.cpu_count() or 2) // 2))))
             local_ai_de.on_result = local_ai.on_result
             local_ai_de.phrases = PhraseMemory(DATA_DIR / "phrases_de.bin")
             local_ai_de.lang = "de"
@@ -1425,6 +1466,7 @@ def main() -> None:
     overlay.on_tick = underlines.tick
     overlay.get_theme = lambda: control_center.ui.get("theme")
     overlay.offer_guard = assistant.can_present
+    overlay.keep_guard = assistant.can_keep
     overlay.on_present = lambda s: assistant.acknowledge_display(s) if s is not None else assistant.hide_offer()
     print(f"mora {APP_VERSION} is running · Writing language: {language} · Press Tab to accept.")
     print("Pause/resume: "

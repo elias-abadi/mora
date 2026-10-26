@@ -53,6 +53,11 @@ SLOTS = 4
 # A completion computed for a shorter start answers longer ones at once, normalised over
 # the mass that still fits the typed letters (completion_near). MORA_NEAR_MASS=0: old way.
 NEAR_MASS = os.environ.get("MORA_NEAR_MASS", "1") != "0"
+# The user's own words in the exact completion (completion_near). MORA_OWN_BOOST=0: off.
+OWN_BOOST = float(os.environ.get("MORA_OWN_BOOST", "1.0"))
+OWN_HALF = 3.0
+# ... and the words they wrote after the same context (MORA_PHRASE_BOOST=0: off).
+PHRASE_BOOST = float(os.environ.get("MORA_PHRASE_BOOST", "3.0"))
 # The exact completion publishes what it has after every round of its search (the card
 # can come before the search is done). MORA_PARTIAL=0: only the finished answer.
 PARTIAL = os.environ.get("MORA_PARTIAL", "1") != "0"
@@ -64,6 +69,11 @@ SPECULATE = os.environ.get("MORA_SPECULATE", "1") != "0"
 # Context per slot: 600 characters of text are ~160 tokens plus one word. 2048
 # per slot reserved ~330 MB of KV cache for nothing (765 -> ~470 MB working set).
 CTX_PER_SLOT = 512
+# llama-server keeps up to 8 GB of old prompt states in RAM by default (--cache-ram):
+# the German model grew to 2.3 GB private memory in a day of typing (26 October).
+# The slots' own KV cache already reuses the growing context. Set through the
+# environment, which older servers without the option ignore. MORA_AI_CACHE_RAM_MB.
+CACHE_RAM_MB = os.environ.get("MORA_AI_CACHE_RAM_MB", "64")
 # Exact word scores include the probability that the word ends there. Default: German
 # (64.7 -> 67.3 % fixed, eval/local_ai_bench.py --lang de); MORA_WORD_END=1/0 forces it.
 WORD_END = {"1": True, "0": False}.get(os.environ.get("MORA_WORD_END", ""))
@@ -154,6 +164,7 @@ class LocalAI:
         self.stats = {"corrections": 0, "changed": 0, "dists": 0, "ms_correct": 0.0, "ms_dist": 0.0,
                       "exact_calls": 0}
         self._own: dict[str, float] = {}
+        self._own_low: dict[str, float] = {}
 
     @property
     def _pool(self) -> ThreadPoolExecutor:
@@ -176,6 +187,10 @@ class LocalAI:
         """The user's own words (mora's personal model, learned from typing and the
         personal dictionary): candidates, a small bonus, and never corrected away."""
         self._own = dict(words)
+        low: dict[str, float] = {}
+        for w, c in words.items():
+            low[w.lower()] = max(low.get(w.lower(), 0.0), c)
+        self._own_low = low
         if self.lex is not None:
             self.lex.set_own(self._own)
 
@@ -217,10 +232,11 @@ class LocalAI:
             err = open(os.environ["MORA_AI_SERVER_LOG"], "ab")
         backend = os.environ.get("MORA_AI_BACKEND", "")   # "dll" = mora/ai/llama_dll.py, "server" = only the exe
         env = None
+        server_env = dict(os.environ, LLAMA_ARG_CACHE_RAM=CACHE_RAM_MB)
         if backend == "dll":
             args, env = self._dll_args(model, port)
         try:
-            self._proc = subprocess.Popen(args, stdout=err, stderr=err, env=env,
+            self._proc = subprocess.Popen(args, stdout=err, stderr=err, env=env or server_env,
                                           stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW | _PRIORITY)
         except OSError:
             # Smart App Control blocks llama-server.exe on some machines (WinError 4551)
@@ -339,7 +355,8 @@ class LocalAI:
         got, exact = self.completion_near(ctx, typed)
         return got if exact else None
 
-    def completion_near(self, ctx: str, typed: str) -> tuple[Optional[list], bool]:
+    def completion_near(self, ctx: str, typed: str,
+                        habit: Optional[dict] = None) -> tuple[Optional[list], bool]:
         """The completions of `typed`, and whether they were computed for exactly these
         letters. Otherwise from the longest shorter start already computed, cut to the
         words that still fit: one completion takes ~100-200 ms and a key comes every
@@ -369,6 +386,17 @@ class LocalAI:
                     have = math.log(sum(math.exp(v) for v in found.values()))
                     rest = math.log(max(math.exp(mass) - math.exp(have), 1e-12)) if mass > have else -30.0
                     pruned = rest
+        own = getattr(self, "_own_low", None)
+        if OWN_BOOST > 0 and own and found:
+            # The user's own words weigh more than words they never write (a cache
+            # model): up to 1 + OWN_BOOST times, half of that from OWN_HALF uses on.
+            found = {w: v + math.log1p(OWN_BOOST * own[w] / (own[w] + OWN_HALF)) if w in own else v
+                     for w, v in found.items()}
+        if habit and found and PHRASE_BOOST > 0:
+            # What the user wrote after exactly this context before (phrase_memory
+            # .candidates): up to 1 + PHRASE_BOOST times - their style, not only their words.
+            found = {w: v + math.log1p(PHRASE_BOOST * habit[w]) if w in habit else v
+                     for w, v in found.items()}
         return ranked(found, pruned, typed, n=3), n == len(p) and final
 
     def _consistent_mass(self, key: str, p: str) -> Optional[float]:
