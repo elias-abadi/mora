@@ -763,6 +763,8 @@ class AppWindow:
                     "spelling")
         self.toggle("autofill", "Complete words", "Shows the rest of a word · Tab accepts it", "autofill")
         self.toggle("commas", "Add commas", "German and English comma rules", "lines")
+        self.toggle("fix_case", "Fix capitalization",
+                    "Off: your upper and lower case stays - in corrections, completions and the AI shortcut")
         self.toggle("tab_space", "Space after Tab", "Keep typing right after accepting a completion")
         self.section("Suggestions")
         self.toggle("overlay", "Show suggestions", "The completion next to the cursor")

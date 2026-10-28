@@ -42,6 +42,7 @@ from mora.engine.personal import PersonalModel
 from mora.engine.recent import RecentWords
 from mora.engine.language_guess import APOSTROPHE_REPAIRS, NEVER_WORD_END, LanguageGuess
 from mora.engine.writing_patterns import FIXED_PHRASE, continuation, enumeration_positions
+from mora.keep_case import follow_case, keep_case
 
 log = logging.getLogger(__name__)
 
@@ -252,6 +253,7 @@ DEFAULTS: dict[str, Any] = {
     "autocorrect": True,
     "autofill": True,
     "commas": True,
+    "fix_case": True,
     "caution": 20.0,      # a destroyed word weighs as much as N missed errors
     # Attention cost of showing something, in keystrokes. Whatever stays below is
     # not shown (`decoder.show_cost`).
@@ -699,6 +701,7 @@ class Engine:
             else:
                 open_ = (self._grammar_word_edit() or self._pronoun_edit()
                          or self._contraction_edit() or self._mandatory_capital_edit() or lattice)
+            open_ = self._case_kept(open_, prev)
             if open_ is not None:
                 actions.append(self._apply(open_, prev))
             dec.fix_all()
@@ -742,7 +745,7 @@ class Engine:
             comma_limit = dec.o_comma
             dec.feed(ch, decide=False)
             dec.o_comma = comma_limit
-            pronoun = self._pronoun_edit() or self._contraction_edit()
+            pronoun = self._case_kept(self._pronoun_edit() or self._contraction_edit(), before)
             if pronoun is not None and not self._discarded(pronoun, before):
                 actions.append(self._apply(pronoun, before))
             self._stats_key(ch)
@@ -802,6 +805,7 @@ class Engine:
             edit = undo
         if edit is not None and self._abbreviation_capital(edit, before, ch):
             edit = None
+        edit = self._case_kept(edit, before)
         if edit is not None:
             actions.append(self._apply(edit, before))
             alt = before[edit.o_a:edit.o_b]
@@ -896,6 +900,7 @@ class Engine:
                         edit.p, comma=edit.comma)
         if edit is not None and not blocked:
             edit = self._together_with_dass(edit, comma_before)
+        edit = self._case_kept(edit, prev)
         if edit is not None:
             actions.append(self._apply(edit, prev, virtual=virtual))
         return actions
@@ -1629,6 +1634,10 @@ class Engine:
         i = job["abs"] - self._ai_cut
         if i < 0 or screen[i:i + len(text)] != text:
             return []
+        if not self._fix_case():
+            fixed = keep_case(text, fixed)
+            if fixed == text:
+                return []
         a = 0
         while a < min(len(text), len(fixed)) and text[a] == fixed[a]:
             a += 1
@@ -1683,6 +1692,10 @@ class Engine:
             # dropped - the shortcut revision still catches it.
             self.stats["ai_late"] = self.stats.get("ai_late", 0.0) + 1
             return []
+        if not self._fix_case():
+            best = follow_case(typed, best)
+            if best == typed:
+                return []
         if any(a.lower() == typed.lower() and b.lower() == best.lower() for a, b in self._rejected):
             return []
         if self.personal.undo_count(typed, best) or self.personal.undo_count(typed.lower(), best.lower()):
@@ -1981,6 +1994,19 @@ class Engine:
             return sug
         word = m.group()
         typed = sug.typed
+        if not self._fix_case():
+            # The writer's casing: the typed prefix stays as typed, the word follows it
+            # ("mon" -> "montag", not "Montag"); a card without prefix stays as it is.
+            if not typed:
+                return sug
+            form = follow_case(typed, word)
+            form = typed + form[len(typed):] if form[:len(typed)].lower() == typed.lower() else form
+            form += sug.form[len(word):]
+            if form == sug.form:
+                return sug
+            if previous is not None and previous.form == form and previous.typed == typed:
+                return previous
+            return Suggestion(form, typed, form[len(typed):], form[:len(typed)] != typed, sug.p)
         screen = self.ai_screen()
         before = screen[:len(screen) - len(typed)] if typed else screen
         model_case = None
@@ -2700,6 +2726,23 @@ class Engine:
         if target is None or target == word:
             return None
         return Edit(start, end, target, 1.0)
+
+    def _fix_case(self) -> bool:
+        # Missing from older settings files: on, as before the setting existed.
+        return self._get("fix_case") is not False
+
+    def _case_kept(self, edit: Optional[Edit], before: str) -> Optional[Edit]:
+        """`edit` without its casing changes when the writer switched them off
+        (setting `fix_case`, keep_case.py); None if nothing else is left."""
+        if edit is None or self._fix_case():
+            return edit
+        old = before[edit.o_a:edit.o_b]
+        text = keep_case(old, edit.text)
+        if text == old:
+            return None
+        if text == edit.text:
+            return edit
+        return Edit(edit.o_a, edit.o_b, text, edit.p, comma=edit.comma)
 
     def _apply(self, edit: Edit, before: str, virtual: int = 1) -> tuple:
         dec = self.decoder

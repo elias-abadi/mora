@@ -44,6 +44,9 @@ DEFAULTS: dict[str, Any] = {
     "autofill": True,
     "autocorrect": True,
     "commas": True,
+    # Off: mora never changes capitalisation - not in autocorrection, autofill or the
+    # AI revision; the writer's casing stays (keep_case.py).
+    "fix_case": True,
     # Backspace right after a correction undoes it (legacy behaviour). Off:
     # Backspace deletes one character, Ctrl+Z undoes (core.Engine.undo).
     "backspace_undo": False,
@@ -88,7 +91,7 @@ DEFAULTS: dict[str, Any] = {
 }
 
 _BOOLEAN_KEYS = {
-    "auto_language", "enabled", "autofill", "autocorrect", "commas",
+    "auto_language", "enabled", "autofill", "autocorrect", "commas", "fix_case",
     "tab_space", "overlay", "backspace_undo", "quiet_fullscreen", "local_ai", "sentence_check",
     "correction_mark", "learn_phrases",
 }

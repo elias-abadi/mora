@@ -42,6 +42,7 @@ import urllib.request
 
 log = logging.getLogger(__name__)
 
+from mora.keep_case import keep_case
 from mora.persistence import atomic_write_bytes
 
 
@@ -748,6 +749,14 @@ class AiImprover:
         return standard
 
     def improve(self, text: str) -> str:
+        revised = self._improve(text)
+        if self.get_setting is not None and self.get_setting("fix_case") is False:
+            # The writer's casing stays (keep_case.py); the model and mora's rules
+            # still fix everything else.
+            revised = keep_case(str(text or ""), revised)
+        return revised
+
+    def _improve(self, text: str) -> str:
         original = str(text or "")
         if not original.strip():
             raise AiError("Select some text first.")

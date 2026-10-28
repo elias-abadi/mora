@@ -163,6 +163,7 @@ WRITING_SETTINGS = (
     ("autofill", "Complete words", "toggle"),
     ("autocorrect", "Correct spelling", "toggle"),
     ("commas", "Add commas", "toggle"),
+    ("fix_case", "Fix capitalization", "toggle"),
     ("overlay", "Show suggestions", "toggle"),
     # "Underline uncertain words" is hidden: no part of the application provides
     # word positions on screen yet (UncertaintyUi.publish is never called). A
@@ -1771,7 +1772,7 @@ class ControlCenter(WorkspaceUi):
                 row_widgets.extend(extra)
             color = self.colors.CARD if item.action == "new" else (self.colors.DANGER if item.kind == "error" else self.colors.TEXT)
             short = {"enabled": "Assistance", "autofill": "Complete", "autocorrect": "Correction",
-                     "commas": "Commas",
+                     "commas": "Commas", "fix_case": "Capitalization",
                      "translation_target": "Translate to",
                      "tools_hotkey": "Tools shortcut", "ai_hotkey": "AI shortcut",
                      "translation_hotkey": "Translate shortcut",
