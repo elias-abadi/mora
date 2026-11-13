@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Typing assistance
+- German commas that only the end of the clause shows: infinitive groups
+  ("..., um den Bus zu erwischen"), relative clauses with both commas of an
+  inserted one, "bis/als/seit/während/damit" clauses, after an imperative, after
+  "Ja/Nein/Danke" and a greeting, "teuer, aber schön", noun enumerations. On
+  held-out hand-written sentences 51 % -> 88 % of the commas, no wrong ones
+  (docs/measurements/2026-11-13-commas.md).
+- No comma in comparisons any more ("genauso gut wie das andere", "schneller als
+  erwartet") and none inside the clause ("Falls du Fragen, hast ...").
+- Correct text is left alone in three more cases: "Bevor wir gehen, muss ich"
+  (was "müssen ich"), "was ich kochen soll" (was "koche soll"), "nicht mehr da."
+  (was "Da.").
+
 ### Interface
 - The suggestion card says less: only the word, smaller, and light on a light
   page ("Paper"). Settings -> Writing -> Card look brings back the capsule with
