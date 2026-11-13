@@ -180,7 +180,7 @@ def _return_arrow(size: int, rgb) -> Image.Image:
 
 def render_revision(state: str, *, font_px: int, background_dark: Optional[bool] = None,
                     title: str = "", detail: str = "", runs=(), seconds: int = 0,
-                    phase: float = 0.0, scale: float = 1.0):
+                    phase: float = 0.0, scale: float = 1.0, style=None):
     """(picture, x of the text start in it, the round button's box in it or None)
     for `state` ("working", "result" or "message").
 
@@ -188,6 +188,9 @@ def render_revision(state: str, *, font_px: int, background_dark: Optional[bool]
     `phase` (0..1). result: the revised text with the changes marked, wrapped, and
     the round replace button at the bottom right. message: one capsule line."""
     from mora.ui.notch_render import base_line
+    if style is not None and style is not overlay.CAPSULE:
+        return _render_quiet(state, style, font_px=font_px, background_dark=background_dark,
+                             title=title, detail=detail, runs=runs, phase=phase, scale=scale)
     regular, bold = overlay._bubble_fonts(font_px)
     small = overlay._bubble_fonts(max(9, font_px - 4))[0]
     C = overlay._card_colors(background_dark)
@@ -266,6 +269,112 @@ def render_revision(state: str, *, font_px: int, background_dark: Optional[bool]
     # the return key's arrow, not a check mark (user, 24 October: no checks anywhere)
     canvas.alpha_composite(_return_arrow(button, C["surface"]), box[:2])
     _cap(d, box[0] - gap - cap_w, (box[1] + box[3]) / 2, "enter", small, C)
+    return canvas, int(x0), box
+
+
+# The quiet look (user, 13 November: renew the thinking capsule and the suggestion it
+# makes, smaller, fewer elements). It follows the suggestion card's style
+# (overlay.CardStyle): its text size, its padding and, for "paper", the tone of the
+# page. Working is only the pulsing sparkle and three dots - no word, no "esc" cap.
+# The result is the revised text and ONE thing to press, a small return key at the
+# end of the last line; a row of its own only when the line is full.
+SPARKLE_ON_LIGHT = (26, 152, 66)        # the same green, dark enough for a light sheet
+
+
+def _quiet_metrics(style, font_px: int, regular):
+    ascent, descent = regular.getmetrics()
+    text_h = ascent + descent
+    pad_y = max(2, round(font_px * style.pad_y))
+    line_h = text_h + 2 * pad_y
+    pad_x = max(6, round(line_h * style.pad_x))
+    return ascent, text_h, line_h, pad_x
+
+
+def _render_quiet(state: str, style, *, font_px: int, background_dark, title: str, detail: str,
+                  runs, phase: float, scale: float):
+    from mora.ui.notch_render import base_line
+    regular, bold = overlay._bubble_fonts(font_px)
+    C = overlay._card_colors(background_dark, style)
+    light = C["surface"][0] > 128
+    green = SPARKLE_ON_LIGHT if light else SPARKLE_RGB
+    ascent, text_h, line_h, pad_x = _quiet_metrics(style, font_px, regular)
+    star = max(8, round(font_px * 0.78))
+    gap = max(4, round(font_px * 0.38))
+    pad = overlay.SHADOW_PAD
+
+    if state == "working":
+        # sparkle and three dots that light up one after the other
+        dot = max(2, round(font_px * 0.17))
+        step = dot + max(2, round(font_px * 0.2))
+        dots_w = 2 * step + dot
+        w = int(pad_x + star + gap + dots_w + pad_x)
+        canvas = _frame(w, line_h, line_h // 2, C)
+        middle = pad + line_h / 2
+        x = pad + pad_x
+        pulse = 0.45 + 0.55 * (0.5 + 0.5 * math.cos(2 * math.pi * phase))
+        canvas.alpha_composite(_sparkle(star, green, pulse), (int(x), int(round(middle - star / 2))))
+        x += star + gap
+        d = ImageDraw.Draw(canvas)
+        lit = int(phase * 3) % 3
+        for i in range(3):
+            shade = C["add"] if i == lit else C["typed"]
+            cx = x + i * step
+            d.ellipse((cx, middle - dot / 2, cx + dot, middle + dot / 2), fill=shade + (255,))
+        return canvas, int(round(x)), None
+
+    if state == "message":
+        label_w = bold.getlength(title)
+        note_w = regular.getlength(detail) + gap if detail else 0
+        w = int(pad_x + star + gap + label_w + note_w + pad_x)
+        canvas = _frame(w, line_h, line_h // 2, C)
+        d = ImageDraw.Draw(canvas)
+        middle = pad + line_h / 2
+        x = pad + pad_x
+        canvas.alpha_composite(_sparkle(star, green, 1.0), (int(x), int(round(middle - star / 2))))
+        x += star + gap
+        line_ = base_line(pad, line_h, bold)
+        d.text((x, line_), title, font=bold, fill=C["add"] + (255,), anchor="ls")
+        if detail:
+            d.text((x + label_w + gap, line_), detail, font=regular, fill=C["alt"] + (255,), anchor="ls")
+        return canvas, int(round(x)), None
+
+    # result
+    max_w = round(MAX_TEXT_W * scale * (style.text_ratio / overlay.CAPSULE.text_ratio))
+    lines = _layout_runs(list(runs), regular, max_w)[:MAX_LINES]
+    widths = [max((x + regular.getlength(t.rstrip()) for t, _k, x in line), default=0) for line in lines]
+    leading = max(2, round(font_px * 0.26))
+    key = max(13, round(text_h * 0.92))                 # the return key, a small rounded square
+    key_w = round(key * 1.25)
+    last_w = widths[-1] if widths else 0
+    inline = last_w + gap * 2 + key_w <= max_w          # room at the end of the last line
+    body_w = max(max(widths, default=0), last_w + gap * 2 + key_w if inline else key_w)
+    pad_top = max(4, round(font_px * 0.36))
+    rows = len(lines) + (0 if inline else 1)
+    h = int(2 * pad_top + rows * (text_h + leading) - leading)
+    w = int(pad_x + body_w + pad_x)
+    radius = min(line_h // 2, max(7, round(font_px * 0.62)))
+    canvas = _frame(w, h, radius, C)
+    d = ImageDraw.Draw(canvas)
+    x0, y = pad + pad_x, pad + pad_top
+    for line in lines:
+        base = y + ascent
+        for text, kind, x in line:
+            if kind == "gone":
+                shown = text.rstrip()
+                d.text((x0 + x, base), shown, font=regular, fill=C["typed"] + (255,), anchor="ls")
+                sy = round(base - ascent * 0.32)
+                d.line((x0 + x, sy, x0 + x + regular.getlength(shown), sy), fill=C["typed"] + (255,),
+                       width=max(1, font_px // 12))
+            else:
+                d.text((x0 + x, base), text, font=regular, fill=C["add"] + (255,), anchor="ls")
+        y += text_h + leading
+    row_top = y - (text_h + leading) if inline else y
+    ky = round(row_top + (text_h - key) / 2)
+    kx = pad + w - pad_x - key_w
+    box = (int(kx), int(ky), int(kx + key_w), int(ky + key))
+    d.rounded_rectangle(box, radius=max(3, key // 3), fill=C["add"] + (255,))
+    arrow = _return_arrow(key, C["surface"])
+    canvas.alpha_composite(arrow, (box[0] + (key_w - key) // 2, box[1]))
     return canvas, int(x0), box
 
 
@@ -380,6 +489,10 @@ class RevisionPreview:
         self.hwnd = None
         self.visible = False
         self.state = "hidden"            # hidden | working | result | message
+        # The suggestion card's style (control_center sets it from "card_style") and the
+        # tone of the page under the selection, for the "paper" look.
+        self.style_name: Optional[str] = None
+        self.background_dark: Optional[bool] = None
         self.on_visible: Optional[Callable[[bool], None]] = None
         self.rect: Optional[tuple[int, int, int, int]] = None     # on screen, read by the hook
         self.anchor, self.below = (0, 0), 20
@@ -457,20 +570,41 @@ class RevisionPreview:
         x, y = self.anchor
         area, scale = overlay.monitor_area(x, y)
         line = max(12, int(self.below))
-        font_px = overlay.card_font_px(line, scale)
+        style = self._style()
+        look = dict(style=style, background_dark=self.background_dark if style.tone == "page" else None)
+        font_px = overlay.card_font_px(line, scale, style)
         elapsed = time.monotonic() - self._started
         if self.state == "result":
-            img, _text_x, self._button = render_revision("result", font_px=font_px, runs=self._runs, scale=scale)
+            img, _text_x, self._button = render_revision("result", font_px=font_px, runs=self._runs,
+                                                         scale=scale, **look)
             if self._from is not None:
                 return (img,) + place_from_capsule(self._from, img.size, area)
             return (img,) + place_result(x, y, line, img.size, area)
         self._button = None
         if self.state == "message":
-            img, _text_x, _ = render_revision("message", font_px=font_px, title=self._msg[0], detail=self._msg[1])
+            img, _text_x, _ = render_revision("message", font_px=font_px, title=self._msg[0],
+                                              detail=self._msg[1], **look)
         else:
             img, _text_x, _ = render_revision("working", font_px=font_px, seconds=int(elapsed),
-                                              phase=(elapsed * 1000 % self.PULSE_MS) / self.PULSE_MS)
+                                              phase=(elapsed * 1000 % self.PULSE_MS) / self.PULSE_MS, **look)
         return (img,) + place_inline(x, y, line, img.size, area)
+
+    def _style(self):
+        """The suggestion card's style (setting "card_style"); the capsule without one."""
+        return overlay.CARD_STYLES.get(str(self.style_name or ""), overlay.CAPSULE)
+
+    def _page_tone(self) -> Optional[bool]:
+        """Is the page under the selection dark? Read once, before the capsule covers
+        it; None when the page is not one colour or cannot be read."""
+        try:
+            from mora.win.caret_win import CaretRect, sample_background
+            x, y = self.anchor
+            rgb = sample_background(CaretRect(int(x), int(y), max(12, int(self.below)), "uia"))
+        except Exception:
+            return None
+        if rgb is None:
+            return None
+        return 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 128
 
     GROW_MS = 260           # the capsule opening into the result
 
@@ -506,6 +640,8 @@ class RevisionPreview:
         """Shown the moment the shortcut is pressed; `original` may still be empty."""
         self.anchor, self.below = anchor, below
         self._accept, self._cancel = None, on_cancel
+        if self.state == "hidden":
+            self.background_dark = self._page_tone() if self._style().tone == "page" else None
         self.state = "working"
         self._started = time.monotonic()
         self._paint()
@@ -531,10 +667,12 @@ class RevisionPreview:
         pad = overlay.SHADOW_PAD
         final_box = (left + pad, top + pad, left + final.width - pad, top + final.height - pad)
         start = time.monotonic()
-        colors = overlay._card_colors(None)
+        style = self._style()
+        colors = overlay._card_colors(self.background_dark if style.tone == "page" else None, style)
         r0 = (self._from[3] - self._from[1]) // 2
-        r1 = min(r0, max(10, round(overlay.card_font_px(max(12, int(self.below)),
-                                                       overlay.monitor_area(*self.anchor)[1]) * 0.9)))
+        corner = (10, 0.9) if style is overlay.CAPSULE else (7, 0.62)
+        r1 = min(r0, max(corner[0], round(overlay.card_font_px(
+            max(12, int(self.below)), overlay.monitor_area(*self.anchor)[1], style) * corner[1])))
         capsule = self._capsule
 
         def frame():

@@ -2567,6 +2567,10 @@ class ControlCenter(WorkspaceUi):
                 self._revision_preview = RevisionPreview(self.root, self.tk)
                 self._revision_preview.on_visible = self._preview_visible
             anchor, below = self._preview_anchor()
+            try:
+                self._revision_preview.style_name = self.get("card_style")     # the card's look
+            except Exception:
+                self._revision_preview.style_name = None
             self._revision_preview.working(original, anchor, below, on_cancel=self._cancel_ai)
             return self._revision_preview
         except Exception:

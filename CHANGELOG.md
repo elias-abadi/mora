@@ -20,6 +20,11 @@ All notable changes to this project are documented here. The format follows
   (was "Da.").
 
 ### Interface
+- The AI revision follows the card's look: while it thinks, only a small
+  pulsing sparkle with three dots (no "Thinking", no "esc" cap); the result is
+  smaller, light on a light page, with one small return key at the end of the
+  text instead of an "enter" cap and a round button. Enter, Esc and the click
+  work as before; "Card look: Capsule" brings the old one back.
 - The suggestion card says less: only the word, smaller, and light on a light
   page ("Paper"). Settings -> Writing -> Card look brings back the capsule with
   the tab key or picks a look in between.
