@@ -770,6 +770,8 @@ class AppWindow:
         self.toggle("overlay", "Show suggestions", "The completion next to the cursor")
         self.choice("overlay_style", "Suggestion style", "A card above the word, or grey text after the cursor",
                     CYCLES["overlay_style"])
+        self.choice("card_style", "Card look", "From the capsule with the tab key down to only the word",
+                    CYCLES["card_style"])
         self.toggle("correction_mark", "Mark corrections", "A fine line under a corrected word, fading in 1.5 s")
         self.choice("style", "English contractions", "Leave them, write casually (I'm) or formally (I am)",
                     CYCLES["style"])

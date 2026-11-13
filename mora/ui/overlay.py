@@ -35,6 +35,7 @@ import logging
 import queue
 import time
 from ctypes import wintypes
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import Optional
 
@@ -269,10 +270,70 @@ SHADOW_BLUR = 3.5
 SHADOW_DROP = 2
 
 
-def _card_colors(background_dark: Optional[bool]) -> dict:
+@dataclass(frozen=True)
+class CardStyle:
+    """How much the suggestion card says. The revision card keeps the capsule."""
+    name: str = "capsule"
+    text_ratio: float = 0.72    # card text height / line height of the text below
+    min_px: int = 12            # at 100 % scaling
+    max_px: int = 18
+    pad_y: float = 0.24         # vertical padding / font size
+    pad_x: float = 0.50         # horizontal padding / card height (0.5 = the radius)
+    cap: str = "key"            # how Tab is named: "key" (pill with "tab"), "arrow", "none"
+    alts: bool = True           # other candidates behind the word
+    shadow: float = 1.0         # strength of the shadow
+    tone: str = "dark"          # "dark": always the dark capsule; "page": follows the page
+
+
+CARD_STYLES = {
+    # 19 October, feel lab variant A.
+    "capsule": CardStyle(),
+    # Quieter (user, 12 November: too many elements, smaller, more discreet): smaller
+    # text, tighter, a small arrow instead of the key cap, one word only.
+    "slim": CardStyle("slim", text_ratio=0.64, min_px=11, max_px=15, pad_y=0.17, pad_x=0.42,
+                      cap="arrow", alts=False, shadow=0.7),
+    # Only the word.
+    "minimal": CardStyle("minimal", text_ratio=0.64, min_px=11, max_px=15, pad_y=0.17, pad_x=0.42,
+                         cap="none", alts=False, shadow=0.7),
+    # Only the word, in the tone of the page it stands on (light on light, dark on dark).
+    "paper": CardStyle("paper", text_ratio=0.64, min_px=11, max_px=15, pad_y=0.17, pad_x=0.42,
+                       cap="none", alts=False, shadow=0.5, tone="page"),
+}
+CAPSULE = CARD_STYLES["capsule"]
+_style = CAPSULE
+# Any thread may name the wanted style here (main.Presenter, from the setting); the
+# overlay thread applies it before it draws the next card.
+requested_style = "capsule"
+
+
+def card_style() -> CardStyle:
+    return _style
+
+
+def set_card_style(name) -> CardStyle:
+    """Choose the suggestion card's style (setting "card_style"). Unknown names keep
+    the capsule. Clears the picture caches: they do not carry the style in their keys."""
+    global _style
+    style = name if isinstance(name, CardStyle) else CARD_STYLES.get(str(name or ""), CAPSULE)
+    if style != _style:
+        _style = style
+        _layout.cache_clear()
+        _card_image.cache_clear()
+    return _style
+
+
+def _card_colors(background_dark: Optional[bool], style: Optional[CardStyle] = None) -> dict:
+    style = style or CAPSULE
     island = appearance_palette("dark")
     deep = _neutral(island.CARD)[0]
     text, muted = _neutral(island.TEXT)[0], _neutral(island.MUTED)[0]
+    if style.tone == "page" and background_dark is False:
+        # A light card on a light page: a sheet with a hairline, dark text.
+        return {
+            "surface": _grey(250), "rim": 30, "rim_rgb": (0, 0, 0), "shadow": 0.16 * style.shadow,
+            "add": _grey(24), "typed": _grey(150), "later": _grey(96), "alt": _grey(130),
+            "divider": _grey(214), "cap": _grey(232), "cap_text": _grey(120),
+        }
     if background_dark is True:
         surface, rim, shadow = max(deep, 44), 34, 0.50
     elif background_dark is False:
@@ -280,7 +341,7 @@ def _card_colors(background_dark: Optional[bool]) -> dict:
     else:
         surface, rim, shadow = max(deep, 30), 22, 0.36
     return {
-        "surface": _grey(surface), "rim": rim, "shadow": shadow,
+        "surface": _grey(surface), "rim": rim, "rim_rgb": (255, 255, 255), "shadow": shadow * style.shadow,
         "add": _grey(text),                                   # what Tab adds now
         "typed": _grey(muted - 22),                           # already typed letters
         "later": _grey((text + muted) / 2),                   # a phrase's later words
@@ -321,15 +382,17 @@ def _layout(word: str, keep: int, take: int, fix: bool, next_word: bool,
     L.word_w = probe.textlength(word, font=bold)
     ascent, descent = bold.getmetrics()
     L.text_h = ascent + descent
-    pad_y = max(3, int(font_px * 0.24))
+    S = _style
+    pad_y = max(3, int(font_px * S.pad_y)) if S is CAPSULE else max(1, round(font_px * S.pad_y))
     L.height = L.text_h + 2 * pad_y
     L.radius = L.height // 2
-    L.pad_x = max(9, L.height // 2)                       # capsule: padding equal to the radius
+    # capsule: padding equal to the radius
+    L.pad_x = max(9, L.height // 2) if S is CAPSULE else max(6, round(L.height * S.pad_x))
     lead = 0
     if next_word:
         lead += max(2, round(font_px * .16)) + max(5, round(font_px * .35))
     L.lead = lead
-    L.alts = tuple(alts[:3])
+    L.alts = tuple(alts[:3]) if S.alts else ()
     L.alt_gap = max(10, round(font_px * 0.7))
     L.alt_ws = tuple(probe.textlength(a, font=regular) for a in L.alts)
     alt_w = (L.alt_gap + sum(L.alt_ws) + L.alt_gap * (len(L.alts) - 1)) if L.alts else 0
@@ -341,8 +404,35 @@ def _layout(word: str, keep: int, take: int, fix: bool, next_word: bool,
     # The cap sits a little into the right padding, the same distance from the edge
     # as from top and bottom - like the island's key cap.
     inset = max(2, L.pad_x // 3)
-    L.natural = int(round(L.content_w)) + 2 * L.pad_x + L.badge_gap + L.badge_w - inset
+    if S.cap == "none":
+        L.badge_w = L.badge_gap = 0
+        L.natural = int(round(L.content_w)) + 2 * L.pad_x
+    elif S.cap == "arrow":
+        L.badge_w = max(7, round(font_px * 0.62))
+        L.badge_gap = max(5, round(font_px * 0.42))
+        L.natural = int(round(L.content_w)) + 2 * L.pad_x + L.badge_gap + L.badge_w
+    else:
+        L.natural = int(round(L.content_w)) + 2 * L.pad_x + L.badge_gap + L.badge_w - inset
     return L
+
+
+@lru_cache(maxsize=16)
+def _tab_arrow(size: int, rgb: tuple) -> Image.Image:
+    """The Tab key's sign, an arrow running into a bar, `size` px square (4x supersampled)."""
+    n = size * 4
+    big = Image.new("L", (n, n), 0)
+    d = ImageDraw.Draw(big)
+    t = max(4, round(n * 0.11))                      # stroke
+    mid, right = n / 2, n - t / 2
+    tip = right - t * 1.6                            # the arrow stops short of the bar
+    head = n * 0.24
+    d.line((t / 2, mid, tip, mid), fill=255, width=t)
+    d.line((tip - head, mid - head, tip, mid), fill=255, width=t)
+    d.line((tip - head, mid + head, tip, mid), fill=255, width=t)
+    d.line((right, mid - n * 0.30, right, mid + n * 0.30), fill=255, width=t)
+    out = Image.new("RGBA", (size, size), tuple(rgb) + (0,))
+    out.putalpha(big.resize((size, size), Image.LANCZOS))
+    return out
 
 
 @lru_cache(maxsize=64)
@@ -357,7 +447,8 @@ def _card_image(word: str, keep: int, take: int, fix: bool, next_word: bool, alt
     """
     from mora.ui.notch_render import base_line
     L = _layout(word, keep, take, fix, next_word, alts, font_px)
-    C = _card_colors(background_dark)
+    S = _style
+    C = _card_colors(background_dark, S)
     w = L.natural if width <= 0 else max(L.height, int(width))
     h = L.height
     pad = SHADOW_PAD
@@ -373,7 +464,7 @@ def _card_image(word: str, keep: int, take: int, fix: bool, next_word: bool, alt
     if C["rim"]:
         rim = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
         ImageDraw.Draw(rim).rounded_rectangle((pad, pad, pad + w - 1, pad + h - 1), radius=L.radius,
-                                              outline=(255, 255, 255, C["rim"]), width=1)
+                                              outline=C["rim_rgb"] + (C["rim"],), width=1)
         canvas.alpha_composite(rim)
     # One baseline for word and key cap, centred on the capital letters
     # (notch_render.base_line). Otherwise the descender pushes the word one pixel
@@ -401,7 +492,7 @@ def _card_image(word: str, keep: int, take: int, fix: bool, next_word: bool, alt
         for alt, aw in zip(L.alts, L.alt_ws):
             d.text((ax, line_), alt, font=L.small, fill=C["alt"] + (255,), anchor="ls")
             ax += aw + L.alt_gap
-    inset = max(2, L.pad_x // 3)
+    inset = max(2, L.pad_x // 3) if S.cap == "key" else 0
     badge_x = pad + w - L.pad_x + inset - L.badge_w
     if w < L.natural:
         # gliding: text that does not fit yet fades out before the key cap
@@ -415,11 +506,15 @@ def _card_image(word: str, keep: int, take: int, fix: bool, next_word: bool, alt
         text.putalpha(ImageChops.multiply(text.getchannel("A"), clip))
     canvas.alpha_composite(text)
     d = ImageDraw.Draw(canvas)
-    badge_y = round(middle - L.badge_h / 2)
-    d.rounded_rectangle((badge_x, badge_y, badge_x + L.badge_w, badge_y + L.badge_h),
-                        radius=L.badge_h // 2, fill=C["cap"] + (255,))
-    d.text((badge_x + L.badge_w / 2, base_line(badge_y, L.badge_h, L.badge_font)), "tab",
-           font=L.badge_font, fill=C["cap_text"] + (255,), anchor="ms")
+    if S.cap == "key":
+        badge_y = round(middle - L.badge_h / 2)
+        d.rounded_rectangle((badge_x, badge_y, badge_x + L.badge_w, badge_y + L.badge_h),
+                            radius=L.badge_h // 2, fill=C["cap"] + (255,))
+        d.text((badge_x + L.badge_w / 2, base_line(badge_y, L.badge_h, L.badge_font)), "tab",
+               font=L.badge_font, fill=C["cap_text"] + (255,), anchor="ms")
+    elif S.cap == "arrow":
+        canvas.alpha_composite(_tab_arrow(L.badge_w, C["cap_text"]),
+                               (int(badge_x), int(round(middle - L.badge_w / 2))))
     return canvas, int(round(word_x))
 
 
@@ -482,12 +577,13 @@ def premultiplied_bgra(img: Image.Image) -> bytes:
 # Placement (pure, testable)
 # ---------------------------------------------------------------------------
 
-def card_font_px(line_height: int, scale: float = 1.0) -> int:
+def card_font_px(line_height: int, scale: float = 1.0, style: Optional[CardStyle] = None) -> int:
     """Card text size from the line: a little smaller than the text it belongs to,
     within 12-18 px at 100 % (scaled with the monitor). The old 22 px ceiling made
     the card shout next to large document text."""
-    lo, hi = round(12 * scale), round(18 * scale)
-    return max(lo, min(hi, int(round(line_height * 0.72))))
+    style = style or CAPSULE
+    lo, hi = round(style.min_px * scale), round(style.max_px * scale)
+    return max(lo, min(hi, int(round(line_height * style.text_ratio))))
 
 
 def place_card(x_word: int, y: int, line_height: int, size: tuple[int, int], word_x: int,
@@ -654,7 +750,7 @@ class GhostOverlay:
         if theme in ("light", "dark"):
             background_dark = theme == "dark"
         area, scale = monitor_area(x, y)
-        font_px = card_font_px(line_height, scale)
+        font_px = card_font_px(line_height, scale, _style)
         natural = card_width(word, keep, take, fix, next_word, tuple(alts), font_px)
         width = natural
         if self._glide is not None:
@@ -706,6 +802,7 @@ class GhostOverlay:
         if not word:
             self.hide()
             return
+        set_card_style(requested_style)
         args = ("bubble", word, typed_len, x, y, line_height, background_dark, next_word,
                 bool(fix), int(take), tuple(alts or ())[:3])
         if self._motion is not None and self._motion[0] == "accept":

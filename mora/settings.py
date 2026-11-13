@@ -64,6 +64,10 @@ DEFAULTS: dict[str, Any] = {
     # The card: grey inline text needs a font estimate per application and showed
     # nothing where that failed (tester, 17 October 2026).
     "overlay_style": "bubble",
+    # How much the card says (ui/overlay.CARD_STYLES): "capsule" (word, alternatives,
+    # tab key cap), "slim" (smaller, a small arrow for Tab), "minimal" (only the word),
+    # "paper" (only the word, light on a light page).
+    "card_style": "capsule",
     # Schreibhaltung: "neutral", "informal" (I am -> I'm) oder "formal"
     # (we'll -> we will). See english.EnglishContext.word_edit.
     "style": "neutral",
@@ -102,6 +106,7 @@ _LEGACY_VALUES = {
 _TEXT_KEYS = {"ai_prompt", "translation_prompt", "ai_endpoint", "ai_model"}
 _ENUMS = {
     "overlay_style": {"bubble", "inline"},
+    "card_style": {"capsule", "slim", "minimal", "paper"},
     "style": {"neutral", "informal", "formal"},
     "ai_mode": {"correct", "refine", "rewrite"},
     "ai_prompt_mode": {"standard", "custom"},
