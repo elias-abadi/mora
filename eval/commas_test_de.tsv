@@ -1,0 +1,166 @@
+# German comma cases, held-out part. Class <TAB> correct sentence.
+# Same classes and rules as commas_dev_de.tsv, other sentences. Report numbers from
+# this file; do not tune rules on it and do not move sentences between the two.
+dass	Ich finde es gut, dass ihr euch gemeldet habt.
+dass	Er hat erzählt, dass er eine neue Stelle hat.
+dass	Wir freuen uns, dass es geklappt hat.
+dass	Es kann sein, dass ich mich verspäte.
+dass	Sie hat gesagt, dass sie den Bericht fertig hat.
+dass	Ich habe gehört, dass die Vorlesung ausfällt.
+dass	Gut, dass du daran gedacht hast.
+dass	Mir war nicht klar, dass die Frist schon heute endet.
+weil	Ich bin zu spät gekommen, weil ich verschlafen habe.
+weil	Wir bleiben länger, weil noch viel zu tun ist.
+weil	Sie ruft später an, weil sie gerade im Meeting ist.
+weil	Das Projekt verzögert sich, weil ein Kollege krank ist.
+weil	Er fährt mit dem Rad, weil die Bahn streikt.
+wenn	Gib mir Bescheid, wenn du angekommen bist.
+wenn	Wir fangen an, wenn alle da sind.
+wenn	Ich wäre dir dankbar, wenn du mir helfen könntest.
+wenn	Du kannst mich anrufen, wenn etwas ist.
+wenn	Es geht schneller, wenn wir uns aufteilen.
+ob	Ich bin nicht sicher, ob ich das richtig verstanden habe.
+ob	Frag bitte nach, ob der Raum frei ist.
+ob	Sie überlegt noch, ob sie mitkommt.
+ob	Weißt du, ob der Laden heute offen hat?
+ob	Er hat nicht gesagt, ob er einverstanden ist.
+obwohl	Wir sind losgegangen, obwohl es geregnet hat.
+obwohl	Sie hat geholfen, obwohl sie selbst viel zu tun hatte.
+obwohl	Ich bin müde, obwohl ich lange geschlafen habe.
+temporal	Ich schreibe dir, sobald ich mehr weiß.
+temporal	Wir bleiben hier, bis der Regen aufhört.
+temporal	Er hat angerufen, nachdem du gegangen warst.
+temporal	Sie war noch klein, als ihre Familie umgezogen ist.
+temporal	Schau dir das an, bevor du dich entscheidest.
+temporal	Ich habe ihn nicht mehr gesehen, seit er weggezogen ist.
+temporal	Er kocht, während sie den Tisch deckt.
+temporal	Wir waren überrascht, als wir die Rechnung bekamen.
+final	Ich stelle mir einen Wecker, damit ich nicht verschlafe.
+final	Sprich bitte lauter, damit dich alle hören.
+final	Wir fahren früh los, damit wir nicht im Stau stehen.
+final	Sag einfach Bescheid, falls sich etwas ändert.
+final	Ich nehme den Laptop mit, falls ich arbeiten muss.
+vorfeld	Wenn du willst, können wir morgen reden.
+vorfeld	Weil ich krank war, konnte ich nicht kommen.
+vorfeld	Obwohl er müde war, hat er weitergearbeitet.
+vorfeld	Als wir losfuhren, schien noch die Sonne.
+vorfeld	Sobald du da bist, fangen wir an.
+vorfeld	Falls es nicht klappt, versuchen wir es morgen.
+vorfeld	Bevor ich es vergesse, hier ist noch der Link.
+vorfeld	Nachdem sie angerufen hatte, war ich beruhigt.
+vorfeld	Dass das so lange dauert, hätte ich nicht gedacht.
+vorfeld	Ob er kommt, ist noch offen.
+vorfeld	Während ich koche, kannst du den Tisch decken.
+vorfeld	Wenn ich das gewusst hätte, wäre ich früher gekommen.
+eingeschoben	Der Film, den wir gestern gesehen haben, war ziemlich lang.
+eingeschoben	Die Kollegin, die das Projekt leitet, ist heute nicht da.
+eingeschoben	Das Restaurant, das du empfohlen hast, war ausgebucht.
+eingeschoben	Mein Bruder, der in Berlin wohnt, besucht uns bald.
+eingeschoben	Die Aufgabe, die er mir gegeben hat, ist nicht leicht.
+eingeschoben	Wir sind, obwohl es schon dunkel war, noch weitergelaufen.
+eingeschoben	Der Vorschlag, den sie gemacht hat, klingt vernünftig.
+relativ	Das ist das Buch, das ich gerade lese.
+relativ	Gibt es jemanden, der mir helfen kann?
+relativ	Ich finde die Nachricht nicht, die du geschrieben hast.
+relativ	Das ist alles, was ich dazu weiß.
+relativ	Sie sucht eine Wohnung, die nicht so teuer ist.
+relativ	Hier sind die Unterlagen, die Sie angefordert haben.
+relativ	Er hat ein Auto, das kaum Benzin verbraucht.
+relativ	Das ist das Haus, in dem meine Großeltern gewohnt haben.
+relativ	Sie hat eine Kollegin, mit der sie sich gut versteht.
+relativ	Vieles, was er erzählt, ist übertrieben.
+relativ	Das ist ein Punkt, auf den wir achten müssen.
+frage	Ich verstehe nicht, warum das nicht geht.
+frage	Weißt du schon, wann du ankommst?
+frage	Sie hat mich gefragt, wo ich wohne.
+frage	Zeig mir mal, was du gemacht hast.
+frage	Ich bin gespannt, wie es weitergeht.
+frage	Er weiß nicht mehr, wem er das Buch geliehen hat.
+frage	Kannst du mir erklären, wie man das berechnet?
+frage	Es ist mir egal, wer das übernimmt.
+frage	Ich überlege gerade, was ich kochen soll.
+frage	Schreib mir bitte, wann du Zeit hast.
+infinitiv	Ich stehe früh auf, um joggen zu gehen.
+infinitiv	Er spart Geld, um sich ein Auto zu kaufen.
+infinitiv	Sie ist vorbeigelaufen, ohne mich zu grüßen.
+infinitiv	Wir treffen uns, um die Präsentation zu besprechen.
+infinitiv	Er hat unterschrieben, ohne den Vertrag zu lesen.
+infinitiv	Sie fährt lieber Rad, statt den Bus zu nehmen.
+infinitiv	Ich habe ihr geschrieben, um mich zu entschuldigen.
+infinitiv	Man kann das ändern, ohne alles neu zu machen.
+infinitiv	Anstatt zu warten, sind wir einfach losgegangen.
+infinitiv	Um Zeit zu sparen, haben wir ein Taxi genommen.
+aber	Die Wohnung ist klein, aber hell.
+aber	Ich wollte dich anrufen, aber mein Akku war leer.
+aber	Sie ist streng, aber fair.
+aber	Wir treffen uns nicht heute, sondern nächste Woche.
+aber	Das war keine Absicht, sondern ein Versehen.
+aber	Ich gehe jetzt schlafen, denn ich muss früh raus.
+aber	Er hat geklingelt, doch niemand hat aufgemacht.
+aber	Das Essen war einfach, aber lecker.
+aber	Ich habe gesucht, aber nichts gefunden.
+aber	Nicht ich, sondern er hat das gesagt.
+aber	Es hat geregnet, trotzdem sind wir gewandert.
+hauptsatz	Ich melde mich später, ich bin gerade unterwegs.
+hauptsatz	Das klingt gut, ich bin dabei.
+hauptsatz	Keine Sorge, ich kümmere mich darum.
+hauptsatz	Ich muss los, mein Bus kommt gleich.
+hauptsatz	Schau mal, ich habe etwas gefunden.
+hauptsatz	Das klappt heute nicht, ich habe zu viel zu tun.
+ohnedass	Ich glaube, sie hat das vergessen.
+ohnedass	Ich denke, das reicht für heute.
+ohnedass	Er sagt, er ist schon unterwegs.
+ohnedass	Ich finde, wir haben das gut gemacht.
+ohnedass	Sie meint, das Wetter wird besser.
+ohnedass	Ich hoffe, du hattest einen schönen Tag.
+ohnedass	Ich glaube, wir haben uns verfahren.
+reihe	Ich brauche Stifte, Papier und einen Ordner.
+reihe	Wir waren in Rom, Florenz und Venedig.
+reihe	Sie hat Mathe, Physik und Chemie belegt.
+reihe	Das Zimmer ist hell, ruhig und günstig.
+reihe	Pack bitte Handtücher, Sonnencreme und Wasser ein.
+anrede	Ja, das können wir so machen.
+anrede	Nein, ich habe heute keine Zeit.
+anrede	Danke, das hilft mir sehr.
+anrede	Hallo Jonas, wie läuft es bei dir?
+anrede	Nein, das war ich nicht.
+anrede	Klar, kein Problem.
+anrede	Hallo Frau Weber, anbei finden Sie die Unterlagen.
+keins	Das ist ja interessant.
+keins	Sie ist älter als ihr Bruder.
+keins	Wir kochen heute zusammen und schauen danach einen Film.
+keins	Schick mir das bitte so bald wie möglich.
+keins	Ich habe morgen leider einen Termin.
+keins	Bis Freitag muss die Arbeit fertig sein.
+keins	Während des Semesters habe ich wenig Zeit.
+keins	Seit letzter Woche bin ich wieder gesund.
+keins	Damit habe ich nicht gerechnet.
+keins	Was hast du am Wochenende vor?
+keins	Wie war dein Tag?
+keins	Ich kenne das schon.
+keins	Das hätte ich nicht erwartet.
+keins	Wir telefonieren dann morgen früh.
+keins	Er verdient weniger als seine Kollegen.
+keins	Der neue Laptop ist schneller als der alte.
+keins	Ich nehme Kaffee oder Tee.
+keins	Könntest du mir die Folien bitte heute noch schicken?
+keins	Das ist doch ganz einfach.
+keins	Sie ist am Samstag und Sonntag unterwegs.
+keins	Sie arbeitet als Ärztin in einem Krankenhaus.
+keins	Wo ist denn mein Handy?
+keins	Das weiß ich leider auch nicht.
+keins	Wir haben den Film schon gesehen.
+keins	Er kommt weder heute noch morgen.
+keins	Nach der Arbeit gehe ich noch zum Sport.
+keins	Vor dem Urlaub muss ich noch viel erledigen.
+keins	Das klingt genauso gut wie der erste Vorschlag.
+keins	Ich möchte das gern in Ruhe lesen.
+keins	Der Schlüssel liegt auf dem Tisch im Flur.
+keins	Wegen der Baustelle komme ich später.
+keins	Ich bin schon sehr gespannt auf das Ergebnis.
+keins	Wann sehen wir uns wieder?
+keins	Trotz des Regens war es ein schöner Tag.
+keins	Sie hat sowohl Zeit als auch Lust.
+keins	Die Prüfung war leichter als gedacht.
+keins	Ich will heute noch laufen gehen.
+keins	Wir haben lange nichts voneinander gehört.

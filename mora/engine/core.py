@@ -794,6 +794,12 @@ class Engine:
             position = dec.grammar.comma_edit(dec.text, dec.o_comma)
             if position is not None and not (dec.unsafe_first and position == 0):
                 edit = Edit(position, position, ",", 1.0, comma=True)
+                # An inserted clause needs both commas, and there is one edit per key: at
+                # the end of the sentence no later key would bring the second.
+                second = getattr(dec.grammar, "second_comma", None)
+                second = second(dec.text, position, dec.o_comma) if second else None
+                if second is not None and dec.text[second:second + 1] == " ":
+                    edit = Edit(position, second, "," + dec.text[position:second] + ",", 1.0, comma=True)
         if edit is not None and grammar_boundary and bool(self._get("autocorrect")):
             edit = self._together_with_dass(edit, comma_before)
         if edit is not None and self._discarded(edit, before):

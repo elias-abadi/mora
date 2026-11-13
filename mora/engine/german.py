@@ -13,6 +13,7 @@ from pathlib import Path
 
 from mora.app_paths import data_dir
 from typing import Optional
+from mora.engine import german_commas
 from mora.engine.writing_patterns import enumeration_positions, revision_limit as list_revision_limit
 
 WORDS = re.compile(r"[^\W\d_]+", re.UNICODE)
@@ -98,6 +99,20 @@ _AUXILIARY_FORMS = frozenset(
     "haben habe hast hat habt hatte hattest hatten hattet gehabt "
     "werden werde wirst wird werdet wurde wurdest wurden wurdet geworden "
     "tun tue tust tut getan".split())
+
+
+# First-person verb forms that are nearly always the adverb or the particle: "lange"
+# (langen), "bitte", "danke", "weile". As the supposed last verb of a subordinate
+# clause they put the comma into the clause: "obwohl ich lange, geschlafen habe",
+# "Dass das so lange, dauert ...".
+ADVERB_NOT_VERB = frozenset("lange bitte danke weile".split())
+
+
+# Adverbs of place and time that ADVERBS does not list. Like every closed class they
+# are capitalised in the corpus only at sentence start: after a quantifier "Er ist
+# nicht mehr da." became "... mehr Da."
+_PLACE_ADVERBS = frozenset("da dann danach davor damals drin drinnen draußen oben unten vorne "
+                           "hinten weg los daheim drüben".split())
 
 
 def _as_typed(template: str, target: str) -> str:
@@ -941,7 +956,7 @@ class GermanContext:
         # corpus only at sentence start.
         if (low in PARTICLES or low in ADVERBS or low in SUBORDINATORS
                 or low in COORDINATORS or low in CONNECTORS or low in QUESTION
-                or low in PREPOSITIONS or low in OBJECT_PRONOUNS):
+                or low in PREPOSITIONS or low in OBJECT_PRONOUNS or low in _PLACE_ADVERBS):
             return False
         return self.lex.noun_form_logp(low) is not None
 
@@ -1255,6 +1270,8 @@ class GermanContext:
     def has_finite(self, words):
         if any(w.lower() in self.forms and w.lower() not in self.lemmas for w in words):
             return True
+        if any(w.lower() in FINITE_EXTRA for w in words):
+            return True         # "Es wäre toll, wenn ...": the Konjunktiv is not in the table
         return any(a.lower() in PERSON and b.lower() in self.forms
                    and set(PERSON[a.lower()]).intersection(self.forms[b.lower()][0])
                    for a, b in zip(words, words[1:])) or any(
@@ -1381,7 +1398,8 @@ class GermanContext:
                 or lead in self.forms or lead in self.preterite_forms):
             return False
         verb = matches[i - 1].group()
-        if not verb[:1].islower() or not self._possibly_finite(verb.lower()):
+        if (not verb[:1].islower() or verb in ADVERB_NOT_VERB
+                or not self._possibly_finite(verb.lower())):
             return False
         for k in range(i - 2, 0, -1):
             between = text[matches[k].end():matches[k + 1].start()]
@@ -1549,7 +1567,12 @@ class GermanContext:
                             any(l in {"sein", "haben", "werden"} for l in self.forms[w.lower()][1]))
                            for w in tail):
                         people = None
-                    elif any(self._finite(w) for w in tail):
+                    elif any(self._finite(w) or (w.islower() and people and w.lower() in self.forms
+                                                 and people & set(self.forms[w.lower()][0]))
+                             for w in tail):
+                        # (Second part: the plural form looks like the base form. "Bevor wir
+                        # gehen muss ich" - "gehen" IS the finite verb of "wir", the clause is
+                        # over, and "muss" belongs to "ich". It became "müssen ich".)
                         # A clause has ONE finite verb. If it is already there, the subordinate clause
                         # is over and the word belongs to the main clause - whose subject only follows
                         # it ("obwohl es regnete, gingen WIR raus"). Before the preterite was known
@@ -1568,7 +1591,11 @@ class GermanContext:
             if people <= {2, 5} and any(word == forms[0] for _, forms in paradigms):
                 continue
             # A separable verb is not a single finite word in a main clause.
-            subordinate = bool(tokens and tokens[0].lower() in SUBORDINATORS)
+            # An indirect question is verb-final too: "..., was ich kochen soll" became
+            # "was ich koche soll" before the modal was typed. A question word directly
+            # followed by its subject is no direct question ("was koche ich").
+            subordinate = bool(tokens and (tokens[0].lower() in SUBORDINATORS or (
+                len(tokens) > 1 and tokens[0].lower() in QUESTION and tokens[1].lower() in PERSON)))
             if subordinate and word in self.lemmas and text[m.end():m.end()+1] not in {".", ",", ";", "!", "?"}:
                 # 'weil du heute kommen kannst': an infinitive may still
                 # acquire its modal. Only terminal punctuation resolves it.
@@ -1846,6 +1873,8 @@ class GermanContext:
         lead = right[0].lower()
         if lead in {"wie", "als"} and left[-1].lower() in {"so", "ebenso", "genauso", "mehr", "weniger", "besser", "schlechter", "anders"}:
             return False
+        if lead == "wie" and any(w.lower() in {"so", "ebenso", "genauso"} for w in left[-2:]):
+            return False        # "genauso gut wie das andere"
         if lead == "dass":
             # "dass" introduces a subordinate clause with its own subject. Without one it
             # is a misspelled "das" ("er hat dass gemacht") and gets no comma. Wait for the
@@ -1874,7 +1903,9 @@ class GermanContext:
             # er"). It only becomes a subordinate clause with its own finite verb - a bare
             # pronoun after it is not enough, otherwise "Er ist größer als ich" got a
             # comma.
-            return self.has_finite(right[1:])
+            # One word after it is the rest of the comparison ("schneller als erwartet",
+            # "besser als gedacht"), whatever verb form it looks like.
+            return len(right) > 2 and self.has_finite(right[1:])
         if lead in {"während", "bis", "damit"}:
             return (len(right) > 1 and right[1].lower() in PERSON) or self.has_finite(right[1:])
         return True
@@ -1902,6 +1933,10 @@ class GermanContext:
             if (matches[0].group().lower() in SUBORDINATORS
                     and "," not in text[:position] and len(words) >= 3
                     and following and matches[i + 1].end() < len(text)
+                    # A capital is a noun, not the clause's verb: "Falls du Fragen hast,
+                    # schreib ..." got its comma after "Fragen".
+                    and not left[-1].group()[:1].isupper()
+                    and words[-1] not in ADVERB_NOT_VERB
                     and self._boundary_after_prefield(words[-1], lead)):
                 return position
             prev = words[-1]
@@ -2006,4 +2041,16 @@ class GermanContext:
                     and following and following[0] in PERSON
                     and self.lex.noun_logp(words[-1]) is not None):
                 return position
-        return None
+        # Commas that only the finished clause shows (german_commas.py).
+        return german_commas.comma_edit(self, text, fixed)
+
+    def comma_limit(self, text: str, position: int) -> int:
+        return german_commas.comma_limit(self, text, position)
+
+    def second_comma(self, text: str, position: int, fixed: int):
+        """With a comma at `position`: is another one due right away (the closing comma
+        of an inserted clause)? Its position in `text`, behind the first, or None."""
+        after = self.comma_edit(text[:position] + "," + text[position:], fixed)
+        if after is None or after <= position + 1:
+            return None
+        return after - 1

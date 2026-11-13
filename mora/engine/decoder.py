@@ -904,7 +904,14 @@ class Decoder:
         # The comma barrier always moves along, even if the words before were already
         # fixed by an edit (then the shortcut below applies). Otherwise comma positions
         # ten words back would stay open.
-        self.o_comma = max(self.o_comma, pos)
+        comma_pos = pos
+        comma_limit = getattr(self.grammar, "comma_limit", None)
+        if comma_limit:
+            # Some commas are only certain once their clause has ended ("..., um den Bus
+            # zu erwischen"): the language may keep the COMMA position open longer than
+            # the words around it. It can only hold the barrier back, never push it on.
+            comma_pos = min(pos, comma_limit(self.text, pos))
+        self.o_comma = max(self.o_comma, comma_pos)
         if pos <= self.o_fixed:
             return
         logZ = self._mass()
