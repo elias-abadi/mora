@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Interface
+- The suggestion card says less: only the word, smaller, and light on a light
+  page ("Paper"). Settings -> Writing -> Card look brings back the capsule with
+  the tab key or picks a look in between.
 - A click on the tray icon opens a Windows 11 style quick settings flyout:
   autocorrect, autofill, commas, language, quiet in games, pause, settings and
   quit. It follows the taskbar's theme and edge and closes on Esc or a click
@@ -16,6 +19,11 @@ All notable changes to this project are documented here. The format follows
   About. Navigation on the left, light and dark following Windows.
 - The island at the top of the screen is no longer the way in; its tab is off
   by default and can be switched back on under App & shortcuts.
+
+### Diagnostics
+- mora measures how typing feels: key to application, key to card, how long a
+  card stands and how often it changes or flashes. Durations and counts only,
+  in `mora-status.json` under "feel"; `python tools/feel_report.py` prints them.
 
 ## [1.0.0] - 2026-10-10
 

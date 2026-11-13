@@ -145,6 +145,7 @@ class KeyEvent:
     cursor_epoch: int = 0
     delivered: bool = False
     private: bool = False
+    at: float = 0.0             # perf_counter when the pipeline took it (mora/feel.py)
 
     @property
     def is_modifier(self) -> bool:

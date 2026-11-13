@@ -37,6 +37,7 @@ enable_dpi_awareness()   # before the first window, otherwise the overlay sits o
 
 from mora.engine.core import Engine  # noqa: E402
 from mora.win.hook import TypingAssistant  # noqa: E402
+from mora.feel import FEEL  # noqa: E402
 from mora.ui import overlay as overlay_module  # noqa: E402
 from mora.ui.overlay import GhostOverlay  # noqa: E402
 from mora import shortcuts  # noqa: E402
@@ -487,7 +488,7 @@ class Presenter:
             self.shown += 1
             self._shown_form = suggestion.form
             keep, take, fix = self.card_parts(suggestion)
-            overlay_module.requested_style = self.settings.get("card_style") or "capsule"
+            overlay_module.requested_style = self.settings.get("card_style") or "paper"
             self.ui.put(("offer", ("bubble", (suggestion.form, keep,
                                     x_word, rect.y, rect.height, est.background_dark,
                                     suggestion.typed == "" and not suggestion.replaces,
@@ -1142,6 +1143,8 @@ def main() -> None:
             "shadow_desyncs": presenter.desyncs,
             "caret_repairs": presenter.caret_repairs,
             **assistant.diagnostic_snapshot(),
+            # How typing feels, durations and counts only (mora/feel.py).
+            "feel": FEEL.snapshot(),
         }
         content = json.dumps(payload, indent=2)
         if content == status_last["content"]:

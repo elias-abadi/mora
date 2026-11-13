@@ -41,6 +41,7 @@ from typing import Optional
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
+from mora.feel import FEEL
 from mora.win.target import font_metrics
 from mora.ui.appearance import palette as appearance_palette
 
@@ -301,8 +302,9 @@ CARD_STYLES = {
 }
 CAPSULE = CARD_STYLES["capsule"]
 _style = CAPSULE
-# Any thread may name the wanted style here (main.Presenter, from the setting); the
-# overlay thread applies it before it draws the next card.
+# Any thread may name the wanted style here (main.Presenter, from the setting, whose
+# default is "paper"); the overlay thread applies it before it draws the next card.
+# Without the app (tests, tools) the capsule stays.
 requested_style = "capsule"
 
 
@@ -821,6 +823,7 @@ class GhostOverlay:
             self._glide = None
         if not self._visible:
             self._shown_at = now
+        FEEL.card(not self._visible or last is None or last[0] != "bubble" or last[1] != word)
         self._last_args = args
         self._fading = False
         if calm:
@@ -863,6 +866,7 @@ class GhostOverlay:
         if self._visible and self._last_args is not None and self._last_args[0] == "bubble":
             self._motion = ("accept", time.perf_counter())
             self._glide = None
+        FEEL.card_gone(accepted=True)
 
     def hide(self, now: bool = False) -> None:
         if not now and self._visible and self._motion is not None and self._motion[0] == "accept":
@@ -870,6 +874,7 @@ class GhostOverlay:
         self._motion = None
         self._glide = None
         self._dy = 0
+        FEEL.card_gone()
         if self._visible:
             self._withdraw(self.hwnd)
             self._visible = False

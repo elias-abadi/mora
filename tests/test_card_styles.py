@@ -18,8 +18,9 @@ def _card(style, word="tomorrow", keep=3, line=20, dark=False, **kw):
     return overlay.render_card(word, keep, px, dark, **kw)[0]
 
 
-def test_capsule_is_the_default_and_unknown_names_fall_back():
-    assert settings.DEFAULTS["card_style"] == "capsule"
+def test_paper_is_the_default_and_unknown_names_fall_back():
+    assert settings.DEFAULTS["card_style"] == "paper"
+    assert overlay.requested_style == "capsule"            # without the app: as before
     assert overlay.set_card_style("nonsense") is overlay.CAPSULE
     assert overlay.set_card_style(None) is overlay.CAPSULE
     assert set(overlay.CARD_STYLES) == {"capsule", "slim", "minimal", "paper"}

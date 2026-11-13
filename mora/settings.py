@@ -66,8 +66,9 @@ DEFAULTS: dict[str, Any] = {
     "overlay_style": "bubble",
     # How much the card says (ui/overlay.CARD_STYLES): "capsule" (word, alternatives,
     # tab key cap), "slim" (smaller, a small arrow for Tab), "minimal" (only the word),
-    # "paper" (only the word, light on a light page).
-    "card_style": "capsule",
+    # "paper" (only the word, light on a light page). Paper since 13 November (user:
+    # fewer elements, smaller, more discreet).
+    "card_style": "paper",
     # Schreibhaltung: "neutral", "informal" (I am -> I'm) oder "formal"
     # (we'll -> we will). See english.EnglishContext.word_edit.
     "style": "neutral",

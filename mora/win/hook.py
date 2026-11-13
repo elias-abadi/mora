@@ -31,11 +31,13 @@ from typing import Callable, Optional
 
 from mora import shortcuts
 from mora.engine.core import Engine, is_word_char
+from mora.feel import FEEL
 from mora.win.llhook import (MARKER, VK_BACK, VK_CONTROL, VK_END, VK_LEFT, VK_MENU, VK_RETURN, VK_RIGHT,
                     VK_SHIFT, VK_TAB, KeyEvent,
                     LowLevelHook, MouseEvent, caps_on, foreground_layout, key_for_char,
                     is_altgr, modifier_held, scan_of, translate)
 
+VK_SPACE = 0x20
 VK_Z = 0x5A
 VK_ESCAPE = 0x1B
 VK_V = 0x56
@@ -761,6 +763,9 @@ class TypingAssistant:
                                      and not is_altgr(ev)):
             # Off: touch nothing, but keep counters and resets up to date
             return self._pass_through(ev)
+        if ev.down and not ev.is_modifier:
+            ev.at = time.perf_counter()
+            FEEL.key(ev.at, ev.vk in (VK_SPACE, VK_RETURN))
         self._queued += 1
         self.queue.put(("key", ev))
         return True
@@ -1294,6 +1299,8 @@ class TypingAssistant:
                     self._panic("Input injection raised an exception")
             finally:
                 self._tick_off(item)
+            if item[0] == "key" and item[1].at:
+                FEEL.delivered(item[1].at)
             dt = (time.perf_counter() - t0) * 1000
             self.worker_ms.append(dt)
             if len(self.worker_ms) > 2000:
