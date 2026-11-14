@@ -21,10 +21,12 @@ def test_without_a_style_and_with_the_capsule_nothing_changes():
     assert a[0].tobytes() == b[0].tobytes() and a[1:] == b[1:]
 
 
-def test_thinking_is_only_the_sparkle_and_dots():
+def test_thinking_is_only_three_dots():
     (old, _, _), (new, text_x, button) = _pair("working", phase=0.2)
-    assert button is None and new.height < old.height
-    assert new.width < old.width * 0.6          # no word, no "esc" cap
+    assert button is None and new.height <= old.height and new.width <= old.width
+    assert max(old.width, new.width) < 90       # no sparkle, no word, no "esc" cap
+    for img in (old, new):                      # nothing green: the dots are the text colour
+        assert all(abs(r - g) < 12 and abs(g - b_) < 12 for r, g, b_, a_ in img.getdata() if a_ > 200)
 
 
 def test_the_dots_move_with_the_phase_but_the_size_does_not():

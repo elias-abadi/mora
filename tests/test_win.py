@@ -231,6 +231,19 @@ class TestProtocol(unittest.TestCase):
         self.assertEqual(self.a.engine.text, "")
         self.assertIn(("reset", None), self.events)
 
+    def test_archived_tool_shortcuts_are_not_reported(self):
+        # Tool menu (F8), translation (F10), calculator (F7) and snippet shortcuts are
+        # archived (ARCHIVE.md): none of them is announced as a hotkey any more.
+        from mora import shortcuts
+        self.a.snippet_bindings = {shortcuts.Shortcut(0x31, ctrl=True, shift=True): "abc"}
+        with patch("mora.win.hook.foreground_target", return_value=123):
+            for vk in (0x77, 0x79, 0x76, 0x31):
+                self.a.on_hook_key(special(vk, ctrl=True, shift=True))
+                self.a.on_hook_key(special(vk, down=False))
+            while not self.a.queue.empty():
+                self.a._run_once()
+        self.assertEqual([e for e in self.events if e[0] == "hotkey"], [])
+
     def test_hotkeys_are_not_forwarded(self):
         # Ctrl+Alt+Q, as long as the layout gives the combination no character;
         # otherwise the fallback with Shift (see TestAltGr).
@@ -243,16 +256,6 @@ class TestProtocol(unittest.TestCase):
         self.assertIn(("hotkey", "quit"), self.events)
         self.assertEqual(self.screen.blocks, [])
 
-    def test_translation_hotkey_is_reserved_and_emitted_once(self):
-        with patch("mora.win.hook.foreground_target", return_value=123):
-            self.assertTrue(self.a.on_hook_key(special(0x79, ctrl=True, shift=True)))
-            self.a._run_once()
-            self.assertIn(("hotkey", "translate"), self.events)
-            before = self.events.count(("hotkey", "translate"))
-            self.assertTrue(self.a.on_hook_key(special(0x79, ctrl=True, shift=True)))
-            self.assertEqual(self.events.count(("hotkey", "translate")), before)
-            self.assertTrue(self.a.on_hook_key(special(0x79, down=False)))
-
     def test_pause_hotkey_works_while_assistance_is_disabled(self):
         self.values["enabled"] = False
         with patch("mora.win.hook.foreground_target", return_value=123):
@@ -263,20 +266,6 @@ class TestProtocol(unittest.TestCase):
             self.assertTrue(self.a.on_hook_key(special(0x7A, ctrl=True, shift=True)))
             self.assertEqual(self.events.count(("hotkey", "toggle")), before)
             self.assertTrue(self.a.on_hook_key(special(0x7A, down=False)))
-
-    def test_legacy_translation_hotkey_is_optional(self):
-        self.values["translation_hotkey"] = "ctrl_alt_t"
-        with patch("mora.win.hook.foreground_target", return_value=123):
-            self.assertTrue(self.a.on_hook_key(special(0x54, ctrl=True, alt=True)))
-            self.a._run_once()
-        self.assertIn(("hotkey", "translate"), self.events)
-
-    def test_recorded_translation_hotkey_uses_the_same_hook_path(self):
-        self.values["translation_hotkey"] = "custom:4B:5"
-        with patch("mora.win.hook.foreground_target", return_value=123):
-            self.assertTrue(self.a.on_hook_key(special(0x4B, ctrl=True, shift=True)))
-            self.a._run_once()
-        self.assertIn(("hotkey", "translate"), self.events)
 
     def test_disabled_translation_hotkey_is_not_reserved(self):
         self.values["translation_hotkey"] = "off"

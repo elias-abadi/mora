@@ -3,8 +3,8 @@
 It looks like the suggestion card (overlay.py, the capsule): a dark layered
 window drawn with Pillow that never takes the focus. The revision runs for a
 few seconds on the CPU, so a small capsule appears the moment the shortcut is
-pressed, right behind the last character of the selection - "Thinking" with a
-pulsing sparkle. When the model is done the capsule grows out of its place
+pressed, right behind the last character of the selection - three floating
+dots. When the model is done the capsule grows out of its place
 upwards into the revised text, which stands just above the line - the selected
 sentence stays readable (below the line when there is no room above): the new text white, the old words dark grey and struck
 through where they changed (user, 24 October), and a round button at the
@@ -41,7 +41,6 @@ MAX_TEXT_W = 440          # px at 100 %: the text column of the result card
 MAX_LINES = 8
 THINKING = "Thinking"
 _TOKEN = re.compile(r"\s+|[^\W_]+(?:['’][^\W_]+)*|[^\w\s]|_")
-SPARKLE_RGB = overlay.FIX_RGB             # the island's green, the AI's sign
 CLASS_NAME = "MoraRevision"
 
 
@@ -149,16 +148,31 @@ def _frame(w: int, h: int, radius: int, colors) -> Image.Image:
     return canvas
 
 
-def _sparkle(size: int, rgb, strength: float) -> Image.Image:
-    """A four-pointed star (the AI's sign), drawn as a polygon, 4x supersampled."""
+def _dots_metrics(font_px: int) -> tuple[int, int, int]:
+    """(dot diameter, distance between two dots, how far one rises)."""
+    dot = max(3, round(font_px * 0.24))
+    return dot, dot + max(3, round(font_px * 0.3)), max(2, round(font_px * 0.24))
+
+
+def _floating_dots(canvas: Image.Image, x: float, middle: float, font_px: int, rgb, phase: float) -> int:
+    """Three small dots that rise one after the other and settle again (user, 14
+    November: no sparkle, no word - three dots, white on black, floating in turn).
+    Drawn 4x supersampled so the rise is smooth below a pixel. Returns their width."""
+    dot, step, rise = _dots_metrics(font_px)
     s = 4
-    big = Image.new("L", (size * s, size * s), 0)
-    c, r, k = size * s / 2, size * s / 2, size * s * 0.13
-    pts = [(c, c - r), (c + k, c - k), (c + r, c), (c + k, c + k),
-           (c, c + r), (c - k, c + k), (c - r, c), (c - k, c - k)]
-    ImageDraw.Draw(big).polygon(pts, fill=int(255 * strength))
-    mask = big.resize((size, size), Image.LANCZOS)
-    return Image.merge("RGBA", tuple(Image.new("L", mask.size, v) for v in rgb) + (mask,))
+    w, h = 2 * step + dot, dot + 2 * rise + 2
+    big = Image.new("L", (w * s, h * s), 0)
+    d = ImageDraw.Draw(big)
+    for i in range(3):
+        t = (phase - i * 0.16) % 1.0
+        lift = math.sin(math.pi * t / 0.5) ** 2 if t < 0.5 else 0.0     # half the time at rest
+        cx, cy = (i * step + dot / 2) * s, (h / 2 - rise * lift) * s
+        r = dot * s / 2
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=int(255 * (0.45 + 0.55 * lift)))
+    mask = big.resize((w, h), Image.LANCZOS)
+    dots = Image.merge("RGBA", tuple(Image.new("L", mask.size, v) for v in rgb) + (mask,))
+    canvas.alpha_composite(dots, (int(round(x)), int(round(middle - h / 2))))
+    return w
 
 
 def _return_arrow(size: int, rgb) -> Image.Image:
@@ -184,8 +198,7 @@ def render_revision(state: str, *, font_px: int, background_dark: Optional[bool]
     """(picture, x of the text start in it, the round button's box in it or None)
     for `state` ("working", "result" or "message").
 
-    working: one capsule line "✦ Thinking…  esc", the sparkle pulsing with
-    `phase` (0..1). result: the revised text with the changes marked, wrapped, and
+    working: a capsule with three dots floating in turn with `phase` (0..1). result: the revised text with the changes marked, wrapped, and
     the round replace button at the bottom right. message: one capsule line."""
     from mora.ui.notch_render import base_line
     if style is not None and style is not overlay.CAPSULE:
@@ -199,34 +212,28 @@ def render_revision(state: str, *, font_px: int, background_dark: Optional[bool]
     pad_y = max(3, int(font_px * 0.24))
     line_h = text_h + 2 * pad_y                      # the suggestion card's height
     pad_x = max(9, line_h // 2)
-    star = max(9, round(font_px * 0.8))
     gap = max(6, round(font_px * 0.45))
-    inset = max(2, pad_x // 3)
     pad = overlay.SHADOW_PAD
 
-    if state in ("working", "message"):
-        dots = "." * (int(phase * 4) % 4) if state == "working" else ""
+    if state == "working":
+        dot, step, _rise = _dots_metrics(font_px)
+        w = int(pad_x + 2 * step + dot + pad_x)
+        canvas = _frame(w, line_h, line_h // 2, C)
+        _floating_dots(canvas, pad + pad_x, pad + line_h / 2, font_px, C["add"], phase)
+        return canvas, int(pad + pad_x), None
+
+    if state == "message":
         base = title or THINKING
-        label_w = bold.getlength(base + ("..." if state == "working" else ""))   # no jitter with the dots
-        # no seconds (user, 24 October): the pulse and the dots say it works
-        note = detail if state == "message" else ""
-        note_w = regular.getlength(note) + gap if note else 0
-        cap_w = _cap_size("esc", small)[0] if state == "working" else 0
-        w = int(pad_x + star + gap + label_w + note_w + (gap + cap_w - inset if cap_w else 0) + pad_x)
+        label_w = bold.getlength(base)
+        note_w = regular.getlength(detail) + gap if detail else 0
+        w = int(pad_x + label_w + note_w + pad_x)
         canvas = _frame(w, line_h, line_h // 2, C)
         d = ImageDraw.Draw(canvas)
-        middle = pad + line_h / 2
-        x = pad + pad_x
-        pulse = 0.45 + 0.55 * (0.5 + 0.5 * math.cos(2 * math.pi * phase)) if state == "working" else 1.0
-        canvas.alpha_composite(_sparkle(star, SPARKLE_RGB, pulse), (int(x), int(round(middle - star / 2))))
-        x += star + gap
-        text_x = x
+        text_x = pad + pad_x
         line_ = base_line(pad, line_h, bold)
-        d.text((x, line_), base + dots, font=bold, fill=C["add"] + (255,), anchor="ls")
-        if note:
-            d.text((x + label_w + gap, line_), note, font=regular, fill=C["alt"] + (255,), anchor="ls")
-        if cap_w:
-            _cap(d, pad + w - pad_x + inset - cap_w, middle, "esc", small, C)
+        d.text((text_x, line_), base, font=bold, fill=C["add"] + (255,), anchor="ls")
+        if detail:
+            d.text((text_x + label_w + gap, line_), detail, font=regular, fill=C["alt"] + (255,), anchor="ls")
         return canvas, int(round(text_x)), None
 
     # result: the revised text; where it changed, the old words dark grey and struck
@@ -275,12 +282,9 @@ def render_revision(state: str, *, font_px: int, background_dark: Optional[bool]
 # The quiet look (user, 13 November: renew the thinking capsule and the suggestion it
 # makes, smaller, fewer elements). It follows the suggestion card's style
 # (overlay.CardStyle): its text size, its padding and, for "paper", the tone of the
-# page. Working is only the pulsing sparkle and three dots - no word, no "esc" cap.
+# page. Working is only three floating dots - no sparkle, no word, no "esc" cap.
 # The result is the revised text and ONE thing to press, a small return key at the
 # end of the last line; a row of its own only when the line is full.
-SPARKLE_ON_LIGHT = (26, 152, 66)        # the same green, dark enough for a light sheet
-
-
 def _quiet_metrics(style, font_px: int, regular):
     ascent, descent = regular.getmetrics()
     text_h = ascent + descent
@@ -295,43 +299,28 @@ def _render_quiet(state: str, style, *, font_px: int, background_dark, title: st
     from mora.ui.notch_render import base_line
     regular, bold = overlay._bubble_fonts(font_px)
     C = overlay._card_colors(background_dark, style)
-    light = C["surface"][0] > 128
-    green = SPARKLE_ON_LIGHT if light else SPARKLE_RGB
     ascent, text_h, line_h, pad_x = _quiet_metrics(style, font_px, regular)
-    star = max(8, round(font_px * 0.78))
     gap = max(4, round(font_px * 0.38))
     pad = overlay.SHADOW_PAD
 
     if state == "working":
-        # sparkle and three dots that light up one after the other
-        dot = max(2, round(font_px * 0.17))
-        step = dot + max(2, round(font_px * 0.2))
-        dots_w = 2 * step + dot
-        w = int(pad_x + star + gap + dots_w + pad_x)
+        # only the three floating dots, in the card's text colour: dark on a light
+        # sheet, light on a dark one
+        dot, step, rise = _dots_metrics(font_px)
+        line_h = max(line_h, dot + 2 * rise + 4)        # room for the rise
+        pad_x = max(pad_x, line_h // 2)
+        w = int(pad_x + 2 * step + dot + pad_x)
         canvas = _frame(w, line_h, line_h // 2, C)
-        middle = pad + line_h / 2
-        x = pad + pad_x
-        pulse = 0.45 + 0.55 * (0.5 + 0.5 * math.cos(2 * math.pi * phase))
-        canvas.alpha_composite(_sparkle(star, green, pulse), (int(x), int(round(middle - star / 2))))
-        x += star + gap
-        d = ImageDraw.Draw(canvas)
-        lit = int(phase * 3) % 3
-        for i in range(3):
-            shade = C["add"] if i == lit else C["typed"]
-            cx = x + i * step
-            d.ellipse((cx, middle - dot / 2, cx + dot, middle + dot / 2), fill=shade + (255,))
-        return canvas, int(round(x)), None
+        _floating_dots(canvas, pad + pad_x, pad + line_h / 2, font_px, C["add"], phase)
+        return canvas, int(pad + pad_x), None
 
     if state == "message":
         label_w = bold.getlength(title)
         note_w = regular.getlength(detail) + gap if detail else 0
-        w = int(pad_x + star + gap + label_w + note_w + pad_x)
+        w = int(pad_x + label_w + note_w + pad_x)
         canvas = _frame(w, line_h, line_h // 2, C)
         d = ImageDraw.Draw(canvas)
-        middle = pad + line_h / 2
         x = pad + pad_x
-        canvas.alpha_composite(_sparkle(star, green, 1.0), (int(x), int(round(middle - star / 2))))
-        x += star + gap
         line_ = base_line(pad, line_h, bold)
         d.text((x, line_), title, font=bold, fill=C["add"] + (255,), anchor="ls")
         if detail:
@@ -482,7 +471,7 @@ class RevisionPreview:
     a thread of its own."""
 
     TICK_MS = 40            # animation frame while working
-    PULSE_MS = 1400         # one breath of the sparkle
+    PULSE_MS = 1400         # one round of the three dots
 
     def __init__(self, root, tk_module=None) -> None:
         self.root = root

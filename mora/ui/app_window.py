@@ -772,6 +772,8 @@ class AppWindow:
                     CYCLES["overlay_style"])
         self.choice("card_style", "Card look", "From the capsule with the tab key down to only the word",
                     CYCLES["card_style"])
+        self.choice("suggest_timing", "Suggestions appear", "Only when you pause for a moment, or with every key",
+                    CYCLES["suggest_timing"])
         self.toggle("correction_mark", "Mark corrections", "A fine line under a corrected word, fading in 1.5 s")
         self.choice("style", "English contractions", "Leave them, write casually (I'm) or formally (I am)",
                     CYCLES["style"])

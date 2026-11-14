@@ -135,6 +135,7 @@ CYCLES = {
     **shortcuts.CHOICES,
     "overlay_style": [("Card", "bubble"), ("Inline", "inline")],
     "card_style": [("Capsule", "capsule"), ("Slim", "slim"), ("Word only", "minimal"), ("Paper", "paper")],
+    "suggest_timing": [("At once", "instant"), ("After a pause", "pause")],
     # English contractions: neutral leaves them as typed.
     "style": [("Neutral", "neutral"), ("Casual", "informal"), ("Formal", "formal")],
     # How far the AI may intervene in the selection (ai_improver.MODES). "Correct"

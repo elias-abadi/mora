@@ -412,6 +412,11 @@ def _imperative_main_clause(ctx, text, toks, fixed) -> Optional[int]:
     from mora.engine.german import PERSON, QUESTION, SUBORDINATORS
     if len(toks) < 3 or not _imperative(ctx, toks[0]) or ctx.has_finite([t.word for t in toks[:1]]):
         return None
+    # "weil" looks like the imperative of "weilen", "wenn", "als", "in" ... open a clause
+    # of their own: "weil ich sie gehen sehe" got a comma after "ich"
+    if (toks[0].low in SUBORDINATORS or toks[0].low in CLAUSE_BREAK or toks[0].low in QUESTION
+            or toks[0].low in PREPOSITIONS or toks[0].low in PERSON):
+        return None
     for k in range(2, len(toks)):
         cue = toks[k]
         if not cue.done or "," in text[:cue.start]:

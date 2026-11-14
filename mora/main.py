@@ -274,6 +274,18 @@ class Presenter:
     # every key and faded back in - slow and restless. Now it is there the moment the
     # suggestion is, and a new suggestion replaces it in place. MORA_SUGGEST_DELAY_MS.
     HESITATE = float(os.environ.get("MORA_SUGGEST_DELAY_MS", "0")) / 1000.0
+    # Setting "suggest_timing" = "pause" (user, 14 November: the card coming up all the
+    # time while writing disturbs): nothing while the keys flow, the card after this
+    # long without a key. Longer than the gap between two keys of fluent typing, so it
+    # does not come and go between them; a card that stands stays while it still fits.
+    PAUSE_S = 0.2
+
+    @property
+    def hesitate(self) -> float:
+        if self.HESITATE > 0:
+            return self.HESITATE
+        settings = getattr(self, "settings", None)
+        return self.PAUSE_S if settings is not None and settings.get("suggest_timing") == "pause" else 0.0
 
     FIELD_CONTEXT_CHARS = 0 if os.environ.get("MORA_FIELD_CONTEXT") == "0" else 1500
 
@@ -346,12 +358,12 @@ class Presenter:
         return keep, take, fix
 
     def _calm(self) -> bool:
-        return time.monotonic() - self._last_typed < self.HESITATE
+        return time.monotonic() - self._last_typed < self.hesitate
 
     def _after_pause(self) -> None:
         if self._calm_timer is not None:
             self._calm_timer.cancel()
-        timer = threading.Timer(self.HESITATE + 0.02, self.tracker.request)
+        timer = threading.Timer(self.hesitate + 0.02, self.tracker.request)
         timer.daemon = True
         self._calm_timer = timer
         timer.start()
@@ -361,7 +373,7 @@ class Presenter:
         with self._lock:
             if kind == "typed":
                 self._typed_since += payload
-                if self.HESITATE > 0:
+                if self.hesitate > 0:
                     self._last_typed = time.monotonic()
                 s = self._suggestion
                 self._card_extra += payload
@@ -410,7 +422,9 @@ class Presenter:
         if kind in ("typed", "jump", "suggest"):
             fast = getattr(self.tracker, "request_quick", None) if quick else None
             (fast or self.tracker.request)()
-        if kind == "suggest" and payload is not None and self.HESITATE > 0:
+        # the pause is counted from the last key, not from the suggestion: a key that
+        # keeps the same suggestion would otherwise leave no timer to show it
+        if kind in ("typed", "suggest") and self._suggestion is not None and self.hesitate > 0:
             self._after_pause()
 
     # ---- from the caret thread
@@ -465,11 +479,16 @@ class Presenter:
         steady = bool(self._shown_form) and suggestion.form.lower() == self._shown_form.lower()
         if held and steady:
             return      # the card stands where it belongs: leave it there
-        if self.HESITATE > 0 and self._calm() and not steady:
+        if self.hesitate > 0 and self._calm() and not steady:
             self._hide()   # still typing: the timer asks again after the pause
             return
         est = model.estimate()
-        if self.settings.get("overlay_style") != "inline" or suggestion.typed == "":
+        # Inline (grey text after the cursor) needs the field's font: where the estimate
+        # is not sure, or the suggestion changes typed letters (a repair has no suffix
+        # to show), the card stands in - before, the suggestion was withheld there.
+        inline = (self.settings.get("overlay_style") == "inline" and suggestion.typed != ""
+                  and est.show and not field and not self.card_parts(suggestion)[2])
+        if not inline:
             # Card above the word: needs only the caret, no font estimate. x = left edge of
             # the typed word, from the target model (advance widths); if unknown, the card
             # sits at the caret.
@@ -495,11 +514,8 @@ class Presenter:
                                     fix, take, tuple(getattr(suggestion, "alternatives", None) or ())[:3]),
                                    suggestion)))
             return
-        if not est.show:
-            self.withheld += 1
-            self._hide()
-            return
         self.shown += 1
+        self._shown_form = ""           # no card stands: nothing to hold in place
         self.ui.put(("offer", ("show", (suggestion.suffix, rect.x, rect.y, rect.height, int(round(est.font_px)),
                               est.family, est.background_dark, 0), suggestion)))
 

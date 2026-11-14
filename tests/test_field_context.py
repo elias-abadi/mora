@@ -122,26 +122,13 @@ class ContextControls(UiCase):
 
 
 class ToolShortcut(unittest.TestCase):
-    def test_full_gesture_swallowed_once_even_when_disabled(self):
-        from mora.win.hook import TypingAssistant
-        from test_win import engine, special
-        events = []
-        app = TypingAssistant(engine(), lambda k: False, listener=lambda k,v: events.append((k,v)))
-        with patch("mora.win.hook.foreground_target", return_value=7):
-            self.assertTrue(app.on_hook_key(special(0x77, ctrl=True, shift=True)))
-            self.assertTrue(app.on_hook_key(special(0x77, ctrl=True, shift=True)))
-            self.assertTrue(app.on_hook_key(special(0x77, down=False)))
-            while not app.queue.empty():
-                app._run_once()
-        self.assertEqual(events.count(("hotkey", "tools")), 1)
-        self.assertNotIn("tools", app._hotkeys_down)
 
     def test_live_worker_dispatches_both_shortcuts_once(self):
         import threading
         from unittest.mock import Mock
         from mora.win.hook import TypingAssistant
         from test_win import special
-        for vk, action in ((0x77, "tools"), (0x78, "ai")):
+        for vk, action in ((0x78, "ai"),):            # the tool menu is archived (ARCHIVE.md)
             with self.subTest(action=action):
                 events = []
                 app = TypingAssistant(Mock(), lambda _key: False,

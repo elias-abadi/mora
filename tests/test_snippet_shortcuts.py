@@ -28,18 +28,6 @@ class _Root:
 
 
 class HookPassesTheWindow(unittest.TestCase):
-    def test_snippet_notice_carries_the_window(self):
-        from mora.win.hook import TypingAssistant
-        events = []
-        app = TypingAssistant(Mock(), lambda _k: False,
-                              listener=lambda kind, value: events.append((kind, value)))
-        app.snippet_bindings = {shortcuts.Shortcut(0x71, ctrl=True, alt=True): "abc"}
-        with patch("mora.win.hook.foreground_target", return_value=4242):
-            self.assertTrue(app.on_hook_key(_key_cap(0x71, ctrl=True, alt=True)))
-            self.assertTrue(app.on_hook_key(_key_cap(0x71, down=False)))
-            while not app.queue.empty():
-                app._run_once()
-        self.assertIn(("hotkey", ("snippet", "abc", 4242)), events)
 
     def test_window_change_before_processing_drops_shortcut(self):
         from mora.win.hook import TypingAssistant

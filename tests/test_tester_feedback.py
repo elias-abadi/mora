@@ -171,35 +171,6 @@ class SnippetShortcuts(unittest.TestCase):
         self.assertIsNone(shortcuts.snippet_gesture_problem(S(0x75)))                      # F6
         self.assertIsNone(shortcuts.snippet_gesture_problem(S(0x31, win=True, alt=True)))
 
-    def test_hook_swallows_shortcut_once_and_reports_snippet(self):
-        from mora.win.hook import TypingAssistant
-        events = []
-        app = TypingAssistant(Mock(), lambda _k: False,
-                              listener=lambda kind, value: events.append((kind, value)))
-        app.snippet_bindings = {shortcuts.Shortcut(0x31, ctrl=True, shift=True): "abc"}
-        with patch("mora.win.hook.foreground_target", return_value=7):
-            self.assertTrue(app.on_hook_key(_key_cap(0x31, ctrl=True, shift=True)))
-            self.assertTrue(app.on_hook_key(_key_cap(0x31, ctrl=True, shift=True)))  # repeat
-            self.assertTrue(app.on_hook_key(_key_cap(0x31, down=False)))
-            # Without Shift this is a different shortcut that belongs to the application.
-            self.assertFalse(app.on_hook_key(_key_cap(0x31, ctrl=True)))
-            while not app.queue.empty():
-                app._run_once()
-        self.assertEqual(events.count(("hotkey", ("snippet", "abc", 7))), 1)
-        self.assertNotIn("snippet", app._hotkeys_down)
-
-    def test_hook_reports_calculator_shortcut(self):
-        from mora.win.hook import TypingAssistant
-        events = []
-        app = TypingAssistant(Mock(), lambda _k: False,
-                              listener=lambda kind, value: events.append((kind, value)))
-        with patch("mora.win.hook.foreground_target", return_value=7):
-            self.assertTrue(app.on_hook_key(_key_cap(0x76, ctrl=True, shift=True)))
-            self.assertTrue(app.on_hook_key(_key_cap(0x76, down=False)))
-            while not app.queue.empty():
-                app._run_once()
-        self.assertEqual(events.count(("hotkey", "calc")), 1)
-
     def test_insert_types_without_deleting(self):
         'Use Ctrl+V since typed blocks were garbled in Notepad (25 September 2026).'
         from mora.win.hook import TypingAssistant, VK_BACK, VK_V

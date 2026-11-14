@@ -7,6 +7,15 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Typing assistance
+- The revision's working sign is three small dots that rise in turn, in the
+  card's text colour (white on the dark capsule, dark on a light sheet). The
+  green sparkle is gone, also from the short messages.
+- New setting "Suggestions appear": at once (default) or only after a short
+  pause in typing.
+- With the suggestion style "Inline", the card stands in where the field's font
+  is not known or the suggestion repairs typed letters; before, nothing showed.
+- Fixed: "weil ich sie gehen sehe" got a comma after "ich" ("weil" was read as
+  an imperative).
 - German commas that only the end of the clause shows: infinitive groups
   ("..., um den Bus zu erwischen"), relative clauses with both commas of an
   inserted one, "bis/als/seit/während/damit" clauses, after an imperative, after

@@ -69,6 +69,10 @@ DEFAULTS: dict[str, Any] = {
     # "paper" (only the word, light on a light page). Paper since 13 November (user:
     # fewer elements, smaller, more discreet).
     "card_style": "paper",
+    # When the card comes: "instant" - with every suggestion (default: after a pause it
+    # felt too slow, user, 14 November), "pause" - only once typing rests for a moment
+    # (main.Presenter.PAUSE_S).
+    "suggest_timing": "instant",
     # Schreibhaltung: "neutral", "informal" (I am -> I'm) oder "formal"
     # (we'll -> we will). See english.EnglishContext.word_edit.
     "style": "neutral",
@@ -108,6 +112,7 @@ _TEXT_KEYS = {"ai_prompt", "translation_prompt", "ai_endpoint", "ai_model"}
 _ENUMS = {
     "overlay_style": {"bubble", "inline"},
     "card_style": {"capsule", "slim", "minimal", "paper"},
+    "suggest_timing": {"pause", "instant"},
     "style": {"neutral", "informal", "formal"},
     "ai_mode": {"correct", "refine", "rewrite"},
     "ai_prompt_mode": {"standard", "custom"},
