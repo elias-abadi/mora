@@ -4,18 +4,27 @@ A local typing assistant for Windows. mora corrects typos, spaces, capitalizatio
 and commas while you write, offers word completions, and learns your vocabulary.
 German and English are included, with automatic language switching.
 
-![mora's native tools, settings, snippets and calculator in light and dark themes](docs/screenshots/mora-keyboard-overview.png)
+![mora's suggestion card while typing: completions, typo fixes, next word and phrases, on light and dark pages](docs/screenshots/mora-cards-hero.png)
 
 mora is an early 1.0 release. Application compatibility and language quality
 have limits, described under [Known limits](#known-limits). The code is MIT
 licensed; the bundled language data have separate Creative Commons licenses,
 detailed in [Language data](docs/DATA.md).
 
+> **State of `main`:** since 1.0, development has focused on writing help while
+> typing: a small local AI model on the CPU for autofill and autocorrection,
+> better German commas, and a quieter suggestion card. The extra tools from 1.0
+> (snippets, calculator, translation) are switched off on `main`; see
+> [ARCHIVE.md](ARCHIVE.md). The changes are listed under *Unreleased* in the
+> [changelog](CHANGELOG.md). The rest of this README describes the 1.0 release.
+
+![mora 1.0 tools window and settings in light and dark themes](docs/screenshots/mora-keyboard-overview.png)
+
 ## Install and start
 
 Windows 10 or 11, 64-bit. The installer includes Python and both language models.
 
-1. Run `mora-setup-1.0.0.exe` from the release assets. Installation is per user
+1. Run `mora-setup-1.0.0.exe` from the [release assets](https://github.com/elias-abadi/mora/releases/latest). Installation is per user
    and requires no administrator rights. Builds are not code-signed, so
    SmartScreen asks for confirmation. Windows Smart App Control blocks unsigned
    applications entirely; on such PCs, [run mora from source](#run-from-source).

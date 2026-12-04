@@ -174,7 +174,7 @@ def test_a_held_card_goes_when_its_time_is_up():
     import time
     p = _typing_presenter()
     p.on_worker_event("typed", "x")                 # no longer fits: the short hold
-    assert p.ui.empty() and p._hold_until - time.monotonic() <= p.HOLD_MISS_S
+    assert p.ui.empty() and p._hold_until - time.monotonic() <= p.HOLD_MISS_S + 1e-6  # float rounding
     p._hold_until = time.monotonic() - 0.01         # the answer never came
     p.on_worker_event("suggest", None)              # a real "nothing": hides at once
     assert p.ui.get_nowait() == ("hide", None)

@@ -16,6 +16,7 @@ suite never reads or writes the real profile.
     python tools/run_tests.py --only core      files with "core" in the name
     python tools/run_tests.py --skip design    leave out files with "design"
     python tools/run_tests.py --report out.txt also write a report file
+    python tools/run_tests.py --retries 1      rerun a failed file once (CI)
 """
 from __future__ import annotations
 
@@ -108,6 +109,9 @@ def main() -> int:
     # seven minutes; anything beyond ten is a hang, not work.
     ap.add_argument("--timeout", type=float, default=600.0)
     ap.add_argument("--report", default=None, help="also write the report to this file")
+    # Shared CI runners occasionally fail a Tk or timing test that passes on a
+    # desktop. A retried file is marked "flaky" in the report, never hidden.
+    ap.add_argument("--retries", type=int, default=0, help="rerun a failed file up to N times")
     args = ap.parse_args()
 
     files = select(args.only, args.skip)
@@ -116,6 +120,7 @@ def main() -> int:
         return 2
     lines: list[str] = []
     failed: list[dict] = []
+    flaky: list[str] = []
     passed = skipped = expected_failures = peak_all = 0
     started = time.perf_counter()
     for i, path in enumerate(files, 1):
@@ -124,6 +129,13 @@ def main() -> int:
             print(lines[-1], flush=True)
             continue
         r = run_file(path, args.timeout)
+        attempts = 0
+        while r["code"] != 0 and attempts < args.retries:
+            attempts += 1
+            print(f"  retry {attempts}/{args.retries}: {path.name}", flush=True)
+            r = run_file(path, args.timeout)
+        if attempts and r["code"] == 0:
+            flaky.append(path.name)
         passed += r["passed"]
         skipped += r["skipped"]
         expected_failures += r["xfailed"]
@@ -146,6 +158,8 @@ def main() -> int:
         f"peak memory of a single file: {peak_all / 1e6:.0f} MB" if peak_all
         else "peak memory not measured (install psutil)",
     ]
+    if flaky:
+        summary.append(f"flaky (failed, then passed on retry): {', '.join(flaky)}")
     print("\n".join(summary))
     for r in failed:
         print(f"\n----- {r['file']} (exit code {r['code']}) -----")

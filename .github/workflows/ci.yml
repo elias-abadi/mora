@@ -27,7 +27,7 @@ jobs:
       - name: Compile sources
         run: python -m compileall -q mora tests tools eval
       - name: Run isolated test files
-        run: python tools/run_tests.py --report test-report.txt
+        run: python tools/run_tests.py --retries 1 --report test-report.txt
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
