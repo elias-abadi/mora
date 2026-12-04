@@ -150,7 +150,9 @@ python tools/run_tests.py --report test-report.txt
 The test runner starts one process per test file with a temporary profile, which
 keeps COM and Tk state isolated. On 10 October 2026, 1,072 tests passed in 96 files, plus one documented
 expected failure (an editor that changes text without exposing it). GitHub Actions runs the suite on
-Python 3.11 and 3.12, and a tagged build produces the installer after its
+Python 3.11 and 3.12. Four files that drive real windows and keystrokes, and one
+case that depends on the German keyboard layout, need a desktop session; they run
+locally only and are listed as "not run on CI" in the report. A tagged build produces the installer after its
 packaged self-test passes.
 
 ## Known limits

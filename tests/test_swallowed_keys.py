@@ -1,4 +1,5 @@
 'Headless regression tests for the swallowed-key benchmark; no SendInput calls.'
+import os
 import unittest
 
 from eval.swallowed_keys import QUEUE_PANIC, run, run_case
@@ -37,6 +38,11 @@ class TestSwallowed(unittest.TestCase):
             ("i'm ready now.", "I'm ready now.", 1537941228, "en"),
         ):
             with self.subTest(language=language):
+                if language == "en" and os.environ.get("GITHUB_ACTIONS") == "true":
+                    # The apostrophe is resolved through the system keyboard
+                    # layout (ToUnicodeEx); the runner's US layout differs from
+                    # the German desktop layout this case was recorded on.
+                    self.skipTest("depends on the desktop keyboard layout")
                 old = run_case(sentence, intended, "tsf", "tsf", seed,
                                language=language, tsf_old=True)
                 new = run_case(sentence, intended, "tsf", "tsf", seed,

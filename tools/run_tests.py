@@ -41,6 +41,17 @@ INTERACTIVE: dict[str, str] = {
     "test_ai_selection_e2e.py": "needs an interactive foreground window",
 }
 
+# Files that drive real windows, focus and keystrokes. They pass on a desktop
+# but not on a hosted CI runner, which has no interactive session. They run
+# locally and are listed as "not run on CI" in the report there.
+DESKTOP_ONLY: dict[str, str] = {
+    "test_input_stress.py": "sustained real keystrokes; too slow on a CI runner",
+    "test_live_typing.py": "types into a real foreground window",
+    "test_shell.py": "needs the Tk ribbon of an interactive session",
+    "test_ui_feedback.py": "needs the Tk ribbon of an interactive session",
+}
+ON_CI = os.environ.get("GITHUB_ACTIONS") == "true"
+
 COUNT = re.compile(r"(\d+) (passed|failed|skipped|error|errors|xfailed|xpassed)")
 
 
@@ -126,6 +137,10 @@ def main() -> int:
     for i, path in enumerate(files, 1):
         if path.name in INTERACTIVE:
             lines.append(f"  --   {path.name:<44} not run: {INTERACTIVE[path.name]}")
+            print(lines[-1], flush=True)
+            continue
+        if ON_CI and path.name in DESKTOP_ONLY:
+            lines.append(f"  --   {path.name:<44} not run on CI: {DESKTOP_ONLY[path.name]}")
             print(lines[-1], flush=True)
             continue
         r = run_file(path, args.timeout)
