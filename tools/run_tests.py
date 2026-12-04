@@ -45,6 +45,7 @@ INTERACTIVE: dict[str, str] = {
 # but not on a hosted CI runner, which has no interactive session. They run
 # locally and are listed as "not run on CI" in the report there.
 DESKTOP_ONLY: dict[str, str] = {
+    "test_e2e.py": "types real keys; the runner's US layout turns ö into ` and : into >",
     "test_input_stress.py": "sustained real keystrokes; too slow on a CI runner",
     "test_live_typing.py": "types into a real foreground window",
     "test_shell.py": "needs the Tk ribbon of an interactive session",
