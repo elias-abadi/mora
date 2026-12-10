@@ -1,24 +1,35 @@
 # mora
 
-A local typing assistant for Windows. mora corrects typos, spaces, capitalization
-and commas while you write, offers word completions, and learns your vocabulary.
-German and English are included, with automatic language switching.
+**A typing assistant for Windows that fixes typos, capitalization and German commas
+as you type, entirely offline.**
 
 ![mora's suggestion card while typing: completions, typo fixes, next word and phrases, on light and dark pages](docs/screenshots/mora-cards-hero.png)
 
-mora is an early 1.0 release. Application compatibility and language quality
-have limits, described under [Known limits](#known-limits). The code is MIT
-licensed; the bundled language data have separate Creative Commons licenses,
-detailed in [Language data](docs/DATA.md).
+**Why it's interesting**
 
-> **State of `main`:** since 1.0, development has focused on writing help while
-> typing: a small local AI model on the CPU for autofill and autocorrection,
-> better German commas, and a quieter suggestion card. The extra tools from 1.0
-> (snippets, calculator, translation) are switched off on `main`; see
-> [ARCHIVE.md](ARCHIVE.md). The changes are listed under *Unreleased* in the
-> [changelog](CHANGELOG.md). The rest of this README describes the 1.0 release.
+- **One model, one rule.** Typos, missing spaces, capitalization, commas and
+  completions are not five separate features. mora reads them all from the same
+  noisy-channel model. One decision rule handles every edit: wrongly changing a
+  correct word counts 20 times worse than leaving a typo.
+  ([How it works](#how-it-works))
+- **Measured, not claimed.** 1,072 tests and regression collections in both
+  languages. Correct text is left alone in 327 of 327 cases. Decoding takes 1.6 ms
+  per keystroke at the median (p99: 8.4 ms).
+  ([Measurements](#measurements))
+- **Private by design.** Ordinary typing never leaves the machine. Password fields
+  are excluded from processing at the input hook. Only aggregate counts are stored,
+  never typed sentences.
+- **Learns your hands.** When you backspace and retype, mora learns which keys you
+  tend to confuse. When you undo, it learns which corrections you don't want.
 
-![mora 1.0 tools window and settings in light and dark themes](docs/screenshots/mora-keyboard-overview.png)
+[Download the installer](https://github.com/elias-abadi/mora/releases/latest)
+(Windows 10/11, no admin rights) · [Architecture](docs/ARCHITECTURE.md) ·
+[Design constraints](DESIGN.md)
+
+> mora 1.0 is an early release with documented [limits](#known-limits).
+> Work since 1.0 focuses on typing help only: better German commas (51 % → 88 % on
+> held-out sentences, no wrong commas) and a quieter suggestion card. See the
+> [changelog](CHANGELOG.md).
 
 ## Install and start
 
@@ -54,6 +65,8 @@ Ctrl+L focuses search, Ctrl+, opens settings, Alt+Left goes back, and Ctrl+N
 creates a snippet.
 
 ## Writing and tools
+
+![mora 1.0 tools window and settings in light and dark themes](docs/screenshots/mora-keyboard-overview.png)
 
 - Contextual correction can revise up to two recent words. Correct text is
   protected by an asymmetric cost rule: a wrong correction costs more than a
@@ -110,6 +123,36 @@ The first source launch builds model snapshots; subsequent launches reuse them.
 Install the German and English Windows spelling language packs for the native
 spell-checker path. The local decoder also works without these providers.
 Stop with `python -m mora --quit` or the tray menu.
+
+## How it works
+
+The idea in one sentence: the text you meant passed through a noisy channel
+(fingers, layout, haste) on its way to the keyboard. mora searches for the most
+probable intended text given everything typed so far, including what came
+*after* the mistake.
+
+- **Channel model.** Wrong keys are weighted by keyboard distance. Swapped,
+  missing or extra keys, spaces, Shift and commas are all edit operations with
+  their own probabilities. A double error is just two operations.
+- **Language model.** Word frequencies plus n-grams from one million news
+  sentences per language, with a character model for unknown words. That
+  character model makes German compounds like *Krimihandlung* cheap and
+  *Krimhandlung* expensive. A thin grammar layer adds evidence that two words of
+  context cannot give, such as verb agreement and *its/it's*.
+- **Incremental decoding.** On every key, a lattice is updated over the whole
+  sentence, not just the current word. That lets the next word decide an
+  uncertain correction: *deonnch gibt* → *dennoch gibt*. A word stays open for
+  at most two words.
+- **Decision rule.** An edit happens only if
+  `P(fix) · benefit > (1 − P(fix)) · cost of destroying a correct word`.
+  With a cost ratio of 20:1, the threshold is about 95 %. Rules like "never touch
+  short words" or "protect names" follow from this rule and are not hard-coded.
+- **Safe input path.** A low-level keyboard hook only stamps and queues events.
+  A worker thread owns the engine and re-injects keys in order. If the worker
+  fails or falls behind, mora drains the queue and gets out of the way.
+
+Details, including the learning rules and the threading budget, are in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Measurements
 
