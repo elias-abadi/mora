@@ -1,5 +1,11 @@
 # The mora film
 
+![The mora film: typing, completing, correcting, how mora decides, the measurements and privacy.](../media/film.webp)
+
+**[Download it with sound](https://github.com/elias-abadi/mora/raw/main/docs/media/mora-film.mp4)** (MP4, 1080p60, 5 MB)
+
+## How it is made
+
 One minute, drawn entirely in code. `film.js` is a function of time: `draw(t)` paints the
 frame at second `t` on a canvas. Open `film.html` in a browser to watch it without sound.
 

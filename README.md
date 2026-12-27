@@ -3,9 +3,9 @@
 **A typing assistant for Windows that fixes typos, capitalization and German commas
 while you type. Entirely offline.**
 
-[![A typed sentence, "I type fatser than I spell", corrects itself, then the mora logo appears. Click to watch the film.](docs/media/hero.webp)](docs/media/mora-film.mp4)
+[![A typed sentence, "I type fatser than I spell", corrects itself, then the mora logo appears. Click to watch the film.](docs/media/hero.webp)](docs/film/README.md)
 
-**[Watch the film](docs/media/mora-film.mp4)** (1 minute, with sound) ·
+**[Watch the film](docs/film/README.md)** (1 minute) ·
 **[Download for Windows](https://github.com/elias-abadi/mora/releases/latest)** (10/11, no admin rights) ·
 [Architecture](docs/ARCHITECTURE.md)
 
@@ -39,7 +39,7 @@ code that draws it.</sub>
 
 ![327 of 327 correct texts were left untouched. One keystroke takes 1.6 ms, about a tenth of a 60 Hz frame.](docs/media/measured.webp)
 
-| | |
+| Result | |
 | --- | --- |
 | **327 of 327** | correct texts left untouched |
 | **197 of 205** | expected corrections made |
