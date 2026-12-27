@@ -3,11 +3,15 @@
 **A typing assistant for Windows that fixes typos, capitalization and German commas
 while you type. Entirely offline.**
 
-[![A typed sentence, "I type fatser than I spell", corrects itself, then the mora logo appears. Click to watch the film.](docs/media/hero.webp)](docs/film/README.md)
+[![A typed sentence, "I type fatser than I spell", corrects itself, then the mora logo appears. Click to watch the film.](docs/media/hero.webp)](#the-film)
 
-**[Watch the film](docs/film/README.md)** (1 minute) ·
+**[Watch the film](#the-film)** (1 minute, with sound) ·
 **[Download for Windows](https://github.com/elias-abadi/mora/releases/latest)** (10/11, no admin rights) ·
 [Architecture](docs/ARCHITECTURE.md)
+
+## The film
+
+https://github.com/user-attachments/assets/2c69f970-28b0-4a3f-9c79-97319e1438c3
 
 ## What it does
 

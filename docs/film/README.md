@@ -1,8 +1,8 @@
 # The mora film
 
-![The mora film: typing, completing, correcting, how mora decides, the measurements and privacy.](../media/film.webp)
+https://github.com/user-attachments/assets/2c69f970-28b0-4a3f-9c79-97319e1438c3
 
-**[Download it with sound](https://github.com/elias-abadi/mora/raw/main/docs/media/mora-film.mp4)** (MP4, 1080p60, 5 MB)
+**[Download](https://github.com/elias-abadi/mora/raw/main/docs/media/mora-film.mp4)** (MP4, 1080p60, 5 MB)
 
 ## How it is made
 
