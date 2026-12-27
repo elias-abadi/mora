@@ -22,5 +22,5 @@ python record.py
 node render.mjs video film.mp4 60 6   # lossless parts, listed in film.mp4.txt
 node render.mjs stills stills 4.2     # single frames; also writes events.json
 python audio.py                       # soundtrack, timed to events.json
-ffmpeg -f concat -safe 0 -i film.mp4.txt -i audio.wav -af volume=-2.5dB -vf "scale=in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p" -c:v libx264 -crf 17 -colorspace bt709 -c:a aac mora-film.mp4
+ffmpeg -f concat -safe 0 -i film.mp4.txt -i audio.wav -vf "scale=in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p" -c:v libx264 -crf 17 -colorspace bt709 -c:a aac mora-film.mp4
 ```
