@@ -1,35 +1,62 @@
 # mora
 
 **A typing assistant for Windows that fixes typos, capitalization and German commas
-as you type, entirely offline.**
+while you type. Entirely offline.**
 
-![mora's suggestion card while typing: completions, typo fixes, next word and phrases, on light and dark pages](docs/screenshots/mora-cards-hero.png)
+[![A typed sentence, "I type fatser than I spell", corrects itself, then the mora logo appears. Click to watch the film.](docs/media/hero.webp)](docs/media/mora-film.mp4)
 
-**Why it's interesting**
+**[Watch the film](docs/media/mora-film.mp4)** (1 minute, with sound) ·
+**[Download for Windows](https://github.com/elias-abadi/mora/releases/latest)** (10/11, no admin rights) ·
+[Architecture](docs/ARCHITECTURE.md)
 
-- **One model, one rule.** Typos, missing spaces, capitalization, commas and
-  completions are not five separate features. mora reads them all from the same
-  noisy-channel model. One decision rule handles every edit: wrongly changing a
-  correct word counts 20 times worse than leaving a typo.
-  ([How it works](#how-it-works))
-- **Measured, not claimed.** 1,072 tests and regression collections in both
-  languages. Correct text is left alone in 327 of 327 cases. Decoding takes 1.6 ms
-  per keystroke at the median (p99: 8.4 ms).
-  ([Measurements](#measurements))
-- **Private by design.** Ordinary typing never leaves the machine. Password fields
-  are excluded from processing at the input hook. Only aggregate counts are stored,
-  never typed sentences.
-- **Learns your hands.** When you backspace and retype, mora learns which keys you
-  tend to confuse. When you undo, it learns which corrections you don't want.
+## What it does
 
-[Download the installer](https://github.com/elias-abadi/mora/releases/latest)
-(Windows 10/11, no admin rights) · [Architecture](docs/ARCHITECTURE.md) ·
-[Design constraints](DESIGN.md)
+![Three examples: Tab completes "questions", the space bar turns "recieved" into "received", and a comma appears in "Ich glaube, dass er morgen kommt."](docs/media/typing.webp)
 
-> mora 1.0 is an early release with documented [limits](#known-limits).
-> Work since 1.0 focuses on typing help only: better German commas (51 % → 88 % on
-> held-out sentences, no wrong commas) and a quieter suggestion card. See the
-> [changelog](CHANGELOG.md).
+- **Finishes the word.** A small card shows the suggestion, Tab takes it.
+- **Fixes the typo.** Wrong, swapped, missing and extra letters, missing spaces and
+  capitalization. Ctrl+Z takes a correction back, and mora learns from it.
+- **Adds the comma.** German commas, placed once the clause makes them clear.
+
+It works in ordinary text fields across Windows, in German and English.
+
+## How it decides
+
+![The typo "fatser" could be "faster" (74%) or "father" (25%). After the next word, "than", "faster" reaches 99.97% and the word is corrected.](docs/media/decision.webp)
+
+You type *fatser*. That could be *faster* (74%) or *father* (25%), so mora waits.
+Then you type *than*. Now *faster* is at 99.97%, and the word is corrected.
+
+The bar is 95% because breaking a correct word counts 20 times worse than missing a
+typo. Letters, spaces, capitals and commas all go through this same rule.
+[More on the model](#how-it-works)
+
+<sub>These are the decoder's real probabilities. Every correction and suggestion in the
+film was recorded from mora's engine; [docs/film](docs/film) has the recording and the
+code that draws it.</sub>
+
+## Measured
+
+![327 of 327 correct texts were left untouched. One keystroke takes 1.6 ms, about a tenth of a 60 Hz frame.](docs/media/measured.webp)
+
+| | |
+| --- | --- |
+| **327 of 327** | correct texts left untouched |
+| **197 of 205** | expected corrections made |
+| **1.6 ms** | median decoding time per keystroke (p99: 8.4 ms) |
+| **1,072** | tests passing |
+
+The texts are regression collections, not an accuracy estimate for arbitrary writing.
+[Full tables, raw data and how to reproduce them](#measurements)
+
+## Private by design
+
+- Ordinary typing is processed on your PC and never leaves it.
+- Password fields are excluded from correction and learning.
+- mora stores counts, never the sentences you type.
+
+Only the optional AI and translation tools can use the network, and only on text you
+select. [Details](#privacy)
 
 ## Install and start
 
@@ -49,6 +76,9 @@ opens tools, pauses assistance and quits. **Settings → Writing** controls typi
 features and language; appearance, shortcuts and optional tools have their own
 settings. Starting with Windows is an explicit setting.
 
+<details>
+<summary><b>All shortcuts</b></summary>
+
 | Default shortcut | Action |
 |---|---|
 | Tab | Accept the visible completion |
@@ -63,6 +93,8 @@ settings. Starting with Windows is an explicit setting.
 Shortcuts can be recorded in settings. Inside tools, Tab moves focus,
 Ctrl+L focuses search, Ctrl+, opens settings, Alt+Left goes back, and Ctrl+N
 creates a snippet.
+
+</details>
 
 ## Writing and tools
 
@@ -141,7 +173,7 @@ probable intended text given everything typed so far, including what came
   context cannot give, such as verb agreement and *its/it's*.
 - **Incremental decoding.** On every key, a lattice is updated over the whole
   sentence, not just the current word. That lets the next word decide an
-  uncertain correction: *deonnch gibt* → *dennoch gibt*. A word stays open for
+  uncertain correction: *fatser than* → *faster than*. A word stays open for
   at most two words.
 - **Decision rule.** An edit happens only if
   `P(fix) · benefit > (1 − P(fix)) · cost of destroying a correct word`.
@@ -199,6 +231,10 @@ locally only and are listed as "not run on CI" in the report. A tagged build pro
 packaged self-test passes.
 
 ## Known limits
+
+mora 1.0 is an early release. The main branch already has better German commas (51% to
+88% on held-out sentences, no wrong commas) and a quieter suggestion card; the film shows
+the card of 1.0. See the [changelog](CHANGELOG.md).
 
 mora uses local statistical context and grammar hints. It cannot resolve every
 meaning-based error, distant reference or ambiguous comma. Correction benchmarks
